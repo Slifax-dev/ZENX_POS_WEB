@@ -1,4 +1,4 @@
-import { configureStore } from '@reduxjs/toolkit'
+﻿import { configureStore } from '@reduxjs/toolkit'
 import { toast } from 'sonner'
 import api from '../api/apiServices.js'
 import { getMethod, postMethod, sessionEvents, setAuthToken } from '../api/axiosInstance.js'
@@ -25,6 +25,12 @@ store.subscribe(() => {
   const current = store.getState().auth
   const old = previous
   previous = current
+  if (current.user !== old.user) {
+    try {
+      if (current.user) sessionStorage.setItem('zenxpos.user', JSON.stringify(current.user))
+      else sessionStorage.removeItem('zenxpos.user')
+    } catch { toast.warning('Unable to cache profile.') }
+  }
   if (current.token !== old.token) {
     setAuthToken(current.token)
     try {
@@ -44,7 +50,10 @@ store.subscribe(() => {
   }
 })
 
-function expire() { store.dispatch(clearUser()) }
+function expire() {
+  store.dispatch(clearUser())
+  try { sessionStorage.removeItem('zenxpos.user') } catch { /* Storage disabled */ }
+}
 function renew() { store.dispatch(requireRenewal()) }
 sessionEvents.addEventListener('sessionExpired', expire)
 sessionEvents.addEventListener('renewalRequired', renew)
@@ -63,6 +72,8 @@ export async function restoreSession() {
     return
   }
   if (!token || store.getState().auth.token) return
+  let saved
+  try { saved = JSON.parse(sessionStorage.getItem('zenxpos.user')) } catch { /* Refresh from server */ }
   store.dispatch(startRestore(token))
   const pending = () => {
     const state = store.getState().auth
@@ -72,9 +83,34 @@ export async function restoreSession() {
     const response = await getMethod(api.zenxposGetPermissions)
     if (!pending()) return
     if (response?.success && response.data?.user) {
-      store.dispatch(setUser({ user: response.data.user, token }))
+      store.dispatch(setUser({ user: { ...saved, ...response.data.user, permissions: response.data.user.permissions || [] }, token }))
     } else expire()
-  } catch {
-    if (pending()) expire()
+  } catch (error) {
+    if (!pending()) return
+    if (saved && !error.response) store.dispatch(setUser({ user: saved, token }))
+    else expire()
   }
+}
+
+function expiry(user) {
+  return user?.contract?.endDate || user?.endDate || user?.expiryDate ||
+    user?.licenseExpiryDate || user?.subscriptionEndDate
+}
+
+export async function finishLogin(user) {
+  const token = user.token
+  store.dispatch(startRestore(token))
+  let licenseExpiryDate = expiry(user)
+  if (!licenseExpiryDate) {
+    try {
+      licenseExpiryDate = expiry((await getMethod(api.zenxposGetProfile))?.data)
+    } catch {
+      // Profile enrichment is optional. The interceptor handles revoked sessions.
+    }
+  }
+  const auth = store.getState().auth
+  if (auth.token !== token) return
+  store.dispatch(setUser({ token, user: {
+    ...user, licenseExpiryDate, renewalRequired: auth.renewalRequired || Boolean(user.renewalRequired),
+  } }))
 }

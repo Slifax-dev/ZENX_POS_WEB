@@ -1,0 +1,109 @@
+﻿import { businessMoment } from '../../utils/serverClock'
+import { useEffect, useRef, useState } from 'react'
+import api from '../../api/apiServices'
+import { postMethod } from '../../api/axiosInstance'
+import artwork from '../../assets/login.png'
+import logo from '../../assets/zenxpos_logo.png'
+import portrait from '../../assets/loginZenxpos.png'
+
+export function AuthCard({ children }) {
+  return <main className="auth-bg grid min-h-dvh place-items-center p-3">
+    <section className="auth-card flex w-full max-w-[480px] overflow-hidden rounded-[20px] bg-white">
+      <img alt="" src={artwork} className="auth-art hidden w-[38%] object-cover" />
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col justify-center px-5 py-6 sm:px-7">
+          <img alt="ZenxPOS" src={portrait} className="mx-auto mb-7 max-w-[80%] landscape:hidden" />
+          {children}
+        </div>
+      </div>
+    </section>
+  </main>
+}
+
+export function Heading({ children }) {
+  return <>
+    <h1 className="mb-5 text-center text-[30px] text-black">{children}</h1>
+    <img src={logo} alt="ZenxPOS" className="compact-logo mx-auto mb-3 hidden w-36" />
+  </>
+}
+
+export function Terms({ defaultChecked = true, className = 'my-4 justify-center text-black' }) {
+  return <div className={'flex flex-wrap items-center gap-1 text-sm ' + className}>
+    <label className="flex items-center gap-1"><input name="terms" type="checkbox" defaultChecked={defaultChecked} />I agree to the</label>
+    <a className="text-primary underline" href="https://www.zenxpos.com/privacy-policy/" target="_blank" rel="noreferrer">Terms &amp; Conditions</a>
+  </div>
+}
+
+export function Dialog({ title, close, busy, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return <dialog ref={ref} aria-label={title} onCancel={e => {
+    e.preventDefault()
+    if (!busy) close()
+  }} className="m-auto w-[min(92vw,420px)] rounded-2xl p-6 text-primary-dark backdrop:bg-black/50">
+    <h2 className="mb-4 text-xl font-bold">{title}</h2>
+    <div className="grid gap-4 wrap-anywhere">{children}</div>
+  </dialog>
+}
+
+export function Feedback({ error }) {
+  return error && <p role="alert" className="mt-1 text-sm text-red-600">{String(error)}</p>
+}
+
+export function Forgot({ initial, close }) {
+  const [mobile, setMobile] = useState(/^\d{10}$/.test(initial) ? initial : '')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    if (!/^[6-9]\d{9}$/.test(mobile)) return setError('Enter a valid 10-digit mobile number.')
+    setBusy(true)
+    try {
+      const result = await postMethod(api.zenxposForgot, { mobile })
+      if (result.success === false) return setError(result.errors || result.message || 'Request failed')
+      setMessage(result.message || 'Your password reset request was sent to your administrator.')
+    } catch (err) {
+      setError(err.response?.data?.errors || err.message)
+    } finally { setBusy(false) }
+  }
+  return <Dialog title={message ? 'Request sent' : 'Forgot Password?'} close={close} busy={busy}>
+    {message ? <p role="status">{message}</p> : <form onSubmit={submit}>
+      <label>Registered phone number
+        <input className="field" placeholder="Enter registered phone number" inputMode="numeric" value={mobile}
+          onChange={e => { setMobile(e.target.value.replace(/\D/g, '').slice(0,10)); setError('') }} />
+      </label>
+      <Feedback error={error} />
+      <button disabled={busy} className="primary mt-4">{busy ? 'Sending...' : 'Send Request'}</button>
+    </form>}
+    <button disabled={busy} onClick={close}>{message ? 'Back to login' : 'Cancel'}</button>
+  </Dialog>
+}
+
+export function DeviceNotice({ notice, close, proceed }) {
+  const [confirm, setConfirm] = useState(false)
+  const device = notice.activeDevice || {}
+  const limit = Number(notice.deviceLimit) || 1
+  const loggedInAt = businessMoment(device.loggedInAt)
+  const name = device.deviceName || (device.platform ? device.platform + ' device' : 'Another device')
+  return <Dialog title={confirm ? 'Sign out on ' + name + '?' : 'Already logged in on another device'} close={close}>
+    {confirm ? <>
+      <p>{name}{limit === 1 && ' and any earlier signed-in devices'} will be logged out right away. Anything not yet saved on {name} may be lost.</p>
+      <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Only do this if {name} is yours and unavailable. If you don't recognise it, change your password after signing in.</p>
+      <button className="primary" onClick={proceed}>Proceed anyway</button>
+      <button onClick={() => setConfirm(false)}>Go back</button>
+    </> : <>
+      <p>{limit === 1 ? 'This account can be used on one device at a time and is currently active on:' : 'All ' + limit + ' devices are in use, including:'}</p>
+      <div className="rounded-xl bg-slate-50 p-4"><strong>{name}</strong>
+        <p>{device.location || 'Unknown location'}</p>
+        {loggedInAt && <p>Logged in {loggedInAt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
+      </div>
+      {notice.canSignOutOtherDevice === true && <button className="primary" onClick={() => setConfirm(true)}>Sign out on {name}</button>}
+      <button onClick={close}>OK</button>
+    </>}
+  </Dialog>
+}

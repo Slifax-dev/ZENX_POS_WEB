@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 @font-face {
   font-family: "Figtree";
@@ -46,4 +46,29 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
   }
+}
+
+.auth-bg {
+  background: center / cover url('./assets/splash_vertical.png');
+}
+.auth-card { height: min(760px, 94dvh, 100dvh - 24px); }
+@media (orientation: landscape) {
+  .auth-bg { background-image: url('./assets/splash_background.png'); }
+  .auth-card { max-width: 450px; height: min(560px, 94dvh, 100dvh - 24px); }
+}
+@media (orientation: landscape) and (height < 600px) {
+  .compact-logo { display: block; }
+}
+@media (orientation: landscape) and (height >= 600px) {
+  .auth-card { max-width: 920px; }
+  .auth-art { display: block; }
+}
+@layer components {
+  .field {
+    @apply flex min-h-11 w-full min-w-0 items-center gap-3 border-b border-line text-primary-dark focus-within:border-primary;
+  }
+  .field input { @apply h-11 min-w-0 flex-1 outline-none placeholder:text-muted; }
+  .primary { @apply min-h-11 w-full rounded-[7px] bg-primary px-3 py-2 text-white hover:bg-primary-dark disabled:opacity-60; }
+  .auth-card input[type=checkbox] { @apply size-4 accent-primary; }
+  button:enabled { cursor: pointer; }
 }
