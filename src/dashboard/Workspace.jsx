@@ -3,7 +3,22 @@ import { ICON_MAP, iconUrl } from './icons'
 import { useEffect, useCallback, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ChevronDown, ArrowLeftRight, LockKeyhole } from 'lucide-react'
+import {
+  Search,
+  PanelLeftOpen,
+  X,
+  Layers3,
+  ChartNoAxesCombined,
+  Boxes,
+  Wallet,
+  PackageOpen,
+  Undo2,
+  Tags,
+  LayoutGrid,
+  ChevronDown,
+  ArrowLeftRight,
+  LockKeyhole,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import lightLogo from '../assets/zenxpos_light_logo.png'
 import api from '../api/apiServices'
@@ -35,13 +50,52 @@ const posItem = (label) => ({
   path: pathFor(ROUTE_MAP[label]),
 })
 
-function Drawer({ groups, current, switchTo, locked, trial, onClose, open }) {
+const sectionIcons = {
+  Masters: Layers3,
+  Reports: ChartNoAxesCombined,
+  Stock: Boxes,
+  Expenses: Wallet,
+  'Orders & Receiving': PackageOpen,
+  'Returns & Notes': Undo2,
+  'Supplier Payments': Wallet,
+  Promotions: Tags,
+}
+
+function Drawer({
+  groups,
+  current,
+  switchTo,
+  locked,
+  trial,
+  onClose,
+  open,
+  compact,
+  expand,
+}) {
   const [expanded, setExpanded] = useState(
     groups.find((g) => g.items.some((i) => i.path === current.path))?.title
   )
+  const [search, setSearch] = useState('')
+  const query = compact ? '' : search.trim().toLowerCase()
+  const filtered = groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        (group.title + ' ' + item.label).toLowerCase().includes(query)
+      ),
+    }))
+    .filter((group) => group.items.length)
+  const mode = current.area ? 'Switch to Masters' : 'Switch to Purchase'
+  const hint = current.area
+    ? 'Billing, masters, stock, reports'
+    : locked
+    ? 'Upgrade to Premium'
+    : trial
+    ? 'Trial ends ' + trial
+    : 'PO, GRN, invoices, returns'
   return (
-    <div className="retail-drawer flex h-full flex-col text-white">
-      <div className="flex h-20 shrink-0 items-center justify-between px-6">
+    <div className="retail-drawer" data-compact={compact}>
+      <div className="drawer-brand flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="brand-icon">
             <svg
@@ -74,97 +128,159 @@ function Drawer({ groups, current, switchTo, locked, trial, onClose, open }) {
           aria-label="Close menu"
           onClick={onClose}
         >
-          ✕
+          <X size={18} />
         </button>
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 pb-4">
-        {current.area && (
-          <p className="p-3 text-xs tracking-widest text-blue-200">PURCHASE</p>
+      {compact ? (
+        <button
+          className="drawer-row"
+          aria-label="Expand menu"
+          title="Expand menu"
+          onClick={expand}
+        >
+          <PanelLeftOpen size={19} />
+        </button>
+      ) : (
+        <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-slate-400 focus-within:border-blue-400">
+          <Search size={17} />
+          <input
+            type="search"
+            aria-label="Search menu"
+            placeholder="Search menu"
+            className="min-w-0 flex-1 text-[13px] text-white outline-none placeholder:text-slate-400"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && search) {
+                e.preventDefault()
+                setSearch('')
+              }
+            }}
+          />
+        </label>
+      )}
+      <nav
+        className="min-h-0 flex-1 space-y-1 overflow-y-auto"
+        aria-label="Main menu"
+      >
+        {!compact && (
+          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">
+            {query ? 'Results' : current.area ? 'Purchase' : 'Main menu'}
+          </p>
         )}
-        {groups.map(({ title, items }) => {
-          const multiple = items.length > 1
-          const show = !multiple || expanded === title
+        {!filtered.length && (
+          <p className="px-3 text-sm text-slate-300">No matching screens</p>
+        )}
+        {filtered.map(({ title, items }) => {
+          const group = items.length > 1
+          const show = !group || (!compact && (query || expanded === title))
+          const Icon = sectionIcons[title] || LayoutGrid
           return (
-            <div key={title} className="mb-1">
-              {multiple && (
+            <div key={title}>
+              {group && !query && (
                 <button
-                  aria-expanded={show}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-3 font-semibold hover:bg-white/10"
-                  onClick={() => setExpanded(show ? null : title)}
+                  className="drawer-row"
+                  title={title}
+                  aria-label={title}
+                  aria-expanded={!!show}
+                  data-selected={items.some((i) => i.path === current.path)}
+                  onClick={() => {
+                    if (compact) expand()
+                    setExpanded(show ? null : title)
+                  }}
                 >
-                  {title}
-                  <ChevronDown size={16} className={show ? 'rotate-180' : ''} />
+                  <Icon size={19} />
+                  {!compact && (
+                    <>
+                      {title}
+                      <ChevronDown
+                        size={15}
+                        className={show ? 'ml-auto rotate-180' : 'ml-auto'}
+                      />
+                    </>
+                  )}
                 </button>
               )}
-              {show &&
-                items.map((item) => {
-                  const active = item.path === current.path
-                  const icon = ICON_MAP[item.label]
-                  const file =
-                    item.icon ||
-                    (active && icon?.active) ||
-                    icon?.default ||
-                    'HelpIcon'
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={onClose}
-                      aria-current={active ? 'page' : undefined}
-                      className={
-                        'flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium ' +
-                        (multiple ? 'ml-3 ' : '') +
-                        (active ? 'retail-active' : 'hover:bg-white/10')
-                      }
-                    >
-                      <img
-                        className="size-5 object-contain"
-                        alt=""
-                        src={iconUrl(file)}
-                      />
-                      {item.label}
-                    </Link>
-                  )
-                })}
+              {show && (
+                <div className={group && !query ? 'drawer-children' : ''}>
+                  {items.map((item) => {
+                    const active = item.path === current.path
+                    const icon = ICON_MAP[item.label]
+                    const file =
+                      item.icon ||
+                      (active && icon?.active) ||
+                      icon?.default ||
+                      'HelpIcon'
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        aria-label={item.label}
+                        title={item.label}
+                        onClick={() => {
+                          setSearch('')
+                          onClose()
+                        }}
+                        aria-current={active ? 'page' : undefined}
+                        className="drawer-row"
+                      >
+                        <img
+                          className="size-[19px] shrink-0 object-contain"
+                          alt=""
+                          src={iconUrl(file)}
+                        />
+                        {!compact && item.label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )
         })}
       </nav>
-      {switchTo && (
-        <Link
-          to={switchTo}
-          onClick={onClose}
-          className="mx-3 flex items-center gap-3 rounded-xl bg-white/10 p-3 text-sm hover:bg-white/15"
-        >
-          {locked && !current.area ? (
-            <LockKeyhole size={18} />
-          ) : (
-            <ArrowLeftRight size={18} />
+      <div className="space-y-3">
+        {switchTo && (
+          <Link
+            to={switchTo}
+            onClick={onClose}
+            className="drawer-row drawer-switch"
+            aria-label={mode}
+            title={mode}
+          >
+            {locked && !current.area ? (
+              <LockKeyhole size={20} />
+            ) : (
+              <ArrowLeftRight size={20} />
+            )}
+            {!compact && (
+              <div>
+                {mode}
+                <p className="mt-1 text-[11px] font-normal text-blue-200">
+                  {hint}
+                </p>
+              </div>
+            )}
+          </Link>
+        )}
+        <div className="flex items-center justify-between border-t border-white/10 pt-3">
+          {!compact && (
+            <button
+              className="pl-2 text-xs text-slate-400 hover:text-white"
+              onClick={() => open('About ZenxPOS')}
+            >
+              ZenxPOS Web v{version}
+            </button>
           )}
-          <div>
-            Switch to {current.area ? 'Masters' : 'Purchase'}
-            <p className="text-xs text-blue-200">
-              {current.area
-                ? 'Billing, masters, stock, reports'
-                : locked
-                ? 'Upgrade to Premium'
-                : trial
-                ? 'Free trial · ends ' + trial
-                : 'PO, GRN, invoices, returns'}
-            </p>
-          </div>
-        </Link>
-      )}
-      <div className="flex items-center justify-between px-5 py-4">
-        <button
-          className="text-xs text-blue-200"
-          onClick={() => open('About ZenxPOS')}
-        >
-          ZenxPOS Web v{version}
-        </button>
-        <button onClick={() => open('Logout')} aria-label="Logout">
-          <img src={iconUrl('LogoutIcon')} className="size-5" alt="" />
-        </button>
+          <button
+            className="grid h-10 w-11 place-items-center rounded-xl bg-red-400/10 hover:bg-red-400/20"
+            onClick={() => open('Logout')}
+            aria-label="Logout"
+            title="Logout"
+          >
+            <img src={iconUrl('LogoutIcon')} className="size-5" alt="" />
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -172,7 +288,7 @@ function Drawer({ groups, current, switchTo, locked, trial, onClose, open }) {
 
 function Header({ user, title, menu, open, renewal }) {
   return (
-    <header className="flex min-h-20 items-center gap-3 border-b border-white/15 bg-white/5 px-4 sm:px-7">
+    <header className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-white/15 bg-[#263d65] px-4 sm:px-7">
       <button aria-label="Toggle menu" onClick={menu}>
         <img className="size-6" alt="" src={iconUrl('menuIcon')} />
       </button>
@@ -337,9 +453,11 @@ export default function Workspace({ renewal }) {
     setDrawer(false)
     setDialog((prev) => prev || name)
   }, [])
-  const sidebar = (
+  const sidebar = (compact) => (
     <Drawer
       key={pathname}
+      compact={compact}
+      expand={() => setCollapsed(false)}
       current={current}
       groups={current.area ? purchase : pos}
       onClose={close}
@@ -364,11 +482,14 @@ export default function Workspace({ renewal }) {
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       />
-      {!collapsed && (
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 lg:block">
-          {sidebar}
-        </aside>
-      )}
+      <aside
+        className={
+          'sticky top-0 hidden h-dvh shrink-0 lg:block ' +
+          (collapsed ? 'w-[78px]' : 'w-[258px]')
+        }
+      >
+        {sidebar(collapsed)}
+      </aside>
       {drawer && (
         <dialog
           ref={(node) => {
@@ -380,7 +501,7 @@ export default function Workspace({ renewal }) {
           }}
           className="m-0 bg-[#172b50] h-dvh max-h-none w-72 backdrop:bg-slate-950/50"
         >
-          {sidebar}
+          {sidebar(false)}
         </dialog>
       )}
       <div className="min-w-0 flex-1">
@@ -395,7 +516,7 @@ export default function Workspace({ renewal }) {
               : setDrawer(true)
           }
         />
-        <main className="mx-auto max-w-[1680px] p-4 sm:p-6">
+        <main className="mx-auto max-w-[1680px] p-4 sm:px-6 sm:py-5">
           <Routes>
             {pages.map((page) => (
               <Route

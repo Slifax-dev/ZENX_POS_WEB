@@ -246,8 +246,8 @@ export default function Login() {
         </section>
       </main>
       {forgot && <Forgot initial={emailOrMobile} close={() => setForgot(false)} />}
+      {notice && <DeviceNotice notice={notice} close={() => setNotice(null)}
+        proceed={() => login({ ...notice.params, signOutOtherDevice: true })} />}
     </div>
-    {notice && <DeviceNotice notice={notice} close={() => setNotice(null)}
-      proceed={() => login({ ...notice.params, signOutOtherDevice: true })} />}
   </>
 }

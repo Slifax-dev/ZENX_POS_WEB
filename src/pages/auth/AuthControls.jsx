@@ -1,6 +1,6 @@
 ﻿import { businessMoment } from '../../utils/serverClock'
 import { useEffect, useRef, useState } from 'react'
-import { CircleCheck, KeyRound, Phone } from 'lucide-react'
+import { CircleCheck, KeyRound, MonitorSmartphone, Phone } from 'lucide-react'
 import api from '../../api/apiServices'
 import { postMethod } from '../../api/axiosInstance'
 import artwork from '../../assets/login.png'
@@ -74,7 +74,7 @@ export function Forgot({ initial, close }) {
     } finally { setBusy(false) }
   }
   return <Dialog title={message ? 'Request sent' : 'Forgot Password?'} close={close} busy={busy}
-    className="reset-dialog" icon={<div className="brand-icon mb-4" aria-hidden="true">
+    className="login-dialog" icon={<div className="brand-icon mb-4" aria-hidden="true">
       {message ? <CircleCheck /> : <KeyRound />}
     </div>}>
     {message ? <p role="status">{message}</p> : <form onSubmit={submit}>
@@ -101,20 +101,23 @@ export function DeviceNotice({ notice, close, proceed }) {
   const limit = Number(notice.deviceLimit) || 1
   const loggedInAt = businessMoment(device.loggedInAt)
   const name = device.deviceName || (device.platform ? device.platform + ' device' : 'Another device')
-  return <Dialog title={confirm ? 'Sign out on ' + name + '?' : 'Already logged in on another device'} close={close}>
+  const canSignOut = notice.canSignOutOtherDevice === true
+  const secondary = 'text-sm text-blue-200 hover:text-white'
+  return <Dialog className='login-dialog device-dialog' icon={<div className='brand-icon mb-4' aria-hidden='true'><MonitorSmartphone size={22} /></div>}
+    title={confirm ? 'Sign out on ' + name + '?' : 'Already logged in on another device'} close={close}>
     {confirm ? <>
       <p>{name}{limit === 1 && ' and any earlier signed-in devices'} will be logged out right away. Anything not yet saved on {name} may be lost.</p>
-      <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Only do this if {name} is yours and unavailable. If you don't recognise it, change your password after signing in.</p>
-      <button className="primary" onClick={proceed}>Proceed anyway</button>
-      <button onClick={() => setConfirm(false)}>Go back</button>
+      <p className="rounded-lg border border-amber-300/30 bg-amber-400/10 p-3 device-warning">Only do this if {name} is yours and unavailable. If you don't recognise it, change your password after signing in.</p>
+      <button className='sign-in' onClick={proceed}>Proceed anyway</button>
+      <button className={secondary} onClick={() => setConfirm(false)}>Go back</button>
     </> : <>
       <p>{limit === 1 ? 'This account can be used on one device at a time and is currently active on:' : 'All ' + limit + ' devices are in use, including:'}</p>
-      <div className="rounded-xl bg-slate-50 p-4"><strong>{name}</strong>
+      <div className="rounded-xl border border-white/15 bg-white/10 p-4"><strong>{name}</strong>
         <p>{device.location || 'Unknown location'}</p>
         {loggedInAt && <p>Logged in {loggedInAt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
       </div>
-      {notice.canSignOutOtherDevice === true && <button className="primary" onClick={() => setConfirm(true)}>Sign out on {name}</button>}
-      <button onClick={close}>OK</button>
+      {canSignOut && <button className='sign-in' onClick={() => setConfirm(true)}>Sign out on {name}</button>}
+      <button className={canSignOut ? secondary : 'sign-in'} onClick={close}>OK</button>
     </>}
   </Dialog>
 }

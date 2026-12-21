@@ -30,8 +30,8 @@ export default function Dashboard({ user, pages, canSee, open }) {
   }, [warn, open])
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-2xl font-bold tracking-tight sm:text-3xl">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <h2 className="mr-auto text-2xl font-bold tracking-tight sm:text-[26px]">
           Welcome,{' '}
           <span className="text-[#78aaff]">{user.name || user.userName}</span>
         </h2>
@@ -44,7 +44,7 @@ export default function Dashboard({ user, pages, canSee, open }) {
             AI Brief
           </button>
         )}
-        <span className="flex items-center gap-2 text-sm text-[#c8dbf6]">
+        <span className="flex items-center gap-2 text-xs sm:text-sm text-[#c8dbf6]">
           <CalendarDays size={16} />
           Business Date · {format(businessNow(), 'dd-MMM-yyyy')}
         </span>
@@ -59,7 +59,7 @@ export default function Dashboard({ user, pages, canSee, open }) {
         )}
       </div>
       {canSee ? (
-        <Suspense fallback={<p>Loading dashboard?</p>}>
+        <Suspense fallback={<p>Loading dashboard...</p>}>
           <Reports pages={pages} refresh={refresh} />
         </Suspense>
       ) : (

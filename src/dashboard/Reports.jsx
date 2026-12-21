@@ -24,7 +24,7 @@ const money = (value) =>
     currency: 'INR',
   })
 const colors = ['#679eff', '#ab8cff', '#5bdfcd', '#7BA8E0', '#A8C5F0']
-const panel = 'retail-panel min-w-0 p-4 sm:p-5'
+const panel = 'retail-panel min-w-0 p-4 sm:px-5'
 function Comparison({ series }) {
   const [period, setPeriod] = useState('Weekly')
   const points = (series?.[period.toLowerCase()] || []).map((p) => ({
@@ -33,7 +33,7 @@ function Comparison({ series }) {
   }))
   return (
     <section className={panel}>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-bold">Sales Comparison</h2>
         <div className="flex rounded-lg bg-black/20 p-1">
           {['Weekly', 'Monthly', 'Yearly'].map((key) => (
@@ -49,7 +49,7 @@ function Comparison({ series }) {
         </div>
       </div>
       {points.length ? (
-        <ResponsiveContainer width="100%" height={235}>
+        <ResponsiveContainer width="100%" height={184}>
           <BarChart data={points}>
             <defs>
               <linearGradient id="sales" x1="0" y1="0" x2="0" y2="1">
@@ -92,7 +92,7 @@ function Comparison({ series }) {
           </BarChart>
         </ResponsiveContainer>
       ) : (
-        <p className="grid h-56 place-items-center text-[#c5d6ef]">
+        <p className="grid h-44 place-items-center text-[#c5d6ef]">
           No sales for this period.
         </p>
       )}
@@ -110,8 +110,9 @@ function Collections({ rows = [] }) {
   return (
     <section className={panel}>
       <h2 className="font-bold">Today’s Payment Collection</h2>
-      <div className="my-4 flex flex-wrap justify-between rounded-lg bg-blue-400/15 p-3 text-sm text-blue-100">
-        Total Collection <b>{money(total)}</b>
+      <div className="mt-2 mb-4 flex flex-wrap gap-1 items-baseline justify-between border-b border-white/10 pb-3 text-sm text-blue-200">
+        Total Collection{' '}
+        <b className="text-xl text-white tabular-nums">{money(total)}</b>
       </div>
       {!payments.length && (
         <p className="text-center text-[#c5d6ef]">No payments</p>
@@ -123,13 +124,16 @@ function Collections({ rows = [] }) {
               data={payments}
               isAnimationActive={false}
               dataKey="value"
-              innerRadius={44}
+              innerRadius={49}
+              stroke="none"
+              paddingAngle={payments.length > 1 ? 3 : 0}
+              cornerRadius={5}
               outerRadius={69}
             />
             <Tooltip formatter={money} />
           </PieChart>
         )}
-        <div className="grow space-y-2">
+        <div className="grow space-y-3">
           {payments.map((p, i) => (
             <div key={i} className="flex items-center gap-2 text-sm">
               <span
@@ -168,11 +172,15 @@ function Orders({ rows = [] }) {
           </thead>
           <tbody className="divide-y divide-white/10">
             {rows.map((r, i) => (
-              <tr key={r.id ?? i}>
-                <td>{r.bill}</td>
+              <tr className="hover:bg-white/5 tabular-nums" key={r.id ?? i}>
+                <td className="font-semibold text-blue-200">{r.bill}</td>
                 <td>{r.qty}</td>
                 <td>{money(r.amount)}</td>
-                <td>{r.payment}</td>
+                <td>
+                  <span className="rounded-full bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+                    {r.payment}
+                  </span>
+                </td>
                 <td>{r.name}</td>
                 <td>{r.type}</td>
               </tr>
@@ -245,7 +253,7 @@ export default function Reports({ pages, refresh }) {
           Yesterday’s day close is pending. Review day close →
         </Link>
       )}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+      <div className="metrics grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ['Today’s Sales', money(data.totalSales), 'DashboardSaleIcon'],
           ['Today’s Expenses', null, 'OutIcon'],
@@ -257,16 +265,18 @@ export default function Reports({ pages, refresh }) {
           ['Today’s Bills', data.totalBills ?? 0, 'DashboardBillIcon'],
         ].map(([label, value, icon]) => (
           <section key={label} className={panel + ' [overflow-wrap:anywhere]'}>
-            <div className="mb-3 flex items-center justify-between gap-1 text-sm font-medium text-[#c5d6ef]">
+            <div className="mb-1 flex items-center justify-between gap-1 text-xs sm:text-sm font-medium text-[#d5e3ff]">
               {label}
-              <img
-                className="size-6 object-contain brightness-0 invert opacity-90"
-                alt=""
-                src={iconUrl(icon)}
-              />
+              <span className="metric-icon">
+                <img
+                  className="size-5 object-contain brightness-0 invert"
+                  alt=""
+                  src={iconUrl(icon)}
+                />
+              </span>
             </div>
             {value === null ? (
-              <div className="space-y-1 text-sm font-semibold">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold tabular-nums">
                 <p>
                   <span className="text-emerald-300">IN </span>
                   {money(data.income?.totalIncome)}
@@ -277,14 +287,14 @@ export default function Reports({ pages, refresh }) {
                 </p>
               </div>
             ) : (
-              <b className="text-lg tracking-tight sm:text-2xl">{value}</b>
+              <b className="metric-number">{value}</b>
             )}
             {icon === 'DashboardSaleIcon' && (
               <p
                 className={
                   percent < 0
-                    ? 'text-xs text-red-300'
-                    : 'text-xs text-emerald-300'
+                    ? 'inline-block ml-2 text-xs text-red-300'
+                    : 'inline-block ml-2 text-xs text-emerald-300'
                 }
               >
                 {percent > 0 ? '+' : ''}
@@ -294,14 +304,12 @@ export default function Reports({ pages, refresh }) {
           </section>
         ))}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <Shortcuts pages={pages} canSee />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(365px,2fr)]">
         <Comparison series={data.salesComparison} />
-        <Shortcuts pages={pages} canSee />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)]">
-        <Orders rows={data.recentOrders} />
         <Collections rows={data.paymentSummary} />
       </div>
+      <Orders rows={data.recentOrders} />
     </>
   )
 }

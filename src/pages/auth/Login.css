@@ -423,7 +423,7 @@
     animation: shine 4s infinite;
   }
 
-  .reset-dialog {
+  .login-dialog {
     color: white;
     background: linear-gradient(145deg, #354f7af5, #192b50f5);
     border: 1px solid #ffffff38;
@@ -433,13 +433,16 @@
     animation: containerEnter .25s ease;
   }
 
-  .reset-dialog::backdrop {
+  .login-dialog::backdrop {
     background: #050e248c;
     backdrop-filter: blur(6px);
   }
 
-  .reset-dialog h2 { font-size: 24px; margin-bottom: 0; }
-  .reset-dialog p:not([role="alert"]) { color: #c8d8ee; font-size: 14px; line-height: 1.5; }
+  .login-dialog h2 { font-size: 24px; margin-bottom: 0; }
+  .device-dialog h2 { margin-bottom: 12px; overflow-wrap: anywhere; }
+  .device-dialog p.device-warning { color: #ffe2a8; }
+  .device-dialog .sign-in { height: auto; min-height: 46px; padding: 10px 16px; }
+  .login-dialog p:not([role="alert"]) { color: #c8d8ee; font-size: 14px; line-height: 1.5; }
 
   .secure-note {
     text-align: center;

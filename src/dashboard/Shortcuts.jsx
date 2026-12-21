@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 const actions = [
   ['Sales/Billing', 'DashboardBillingIcon', 'Sales/Billing'],
   ['Day Close', 'FillDayIcon', 'Day Close'],
-  ['Products', 'FillProductIcon', 'Products Management'],
+  ['Products', 'FillProductIcon', 'Products'],
   ['Customer', 'DashboardCustomerIcon', 'Add Customers'],
   ['Payment Collection', 'FillPaymentCollectionIcon', 'Payment Collection'],
   ['Expenses Entry', 'AddExpensesIcon', 'Add Expenses'],
@@ -21,19 +21,19 @@ export default function Shortcuts({ pages, canSee }) {
   )
     return <p>No actions available.</p>
   return (
-    <section className="retail-panel p-4 text-white">
-      <h2 className="mb-3 font-semibold">Quick actions</h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-2">
+    <section className="quick-links text-white">
+      <h2 className="sr-only">Quick actions</h2>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {actions.map(([label, icon, title]) => {
           if (!canSee && label === 'Expenses Entry') label = 'Expenses Heads'
           const page = pages.find((p) => p.label === label)
           if (!canSee && !page) return null
           const style =
-            'flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 transition-colors p-2 text-center text-sm font-medium'
+            'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 transition-colors p-2 text-center text-xs font-semibold'
           const content = (
             <>
               <img
-                className="size-6 object-contain brightness-0 invert"
+                className="size-5 shrink-0 object-contain brightness-0 invert"
                 alt=""
                 src={iconUrl(icon)}
               />
@@ -44,12 +44,21 @@ export default function Shortcuts({ pages, canSee }) {
             <Link
               key={label}
               to={page.path}
-              className={style + ' hover:bg-white/20'}
+              className={
+                style +
+                (label === 'Sales/Billing'
+                  ? ' retail-active'
+                  : ' hover:bg-white/15')
+              }
             >
               {content}
             </Link>
           ) : (
-            <button key={label} className={style + ' opacity-40'} disabled>
+            <button
+              key={label}
+              className={style + ' opacity-60 cursor-not-allowed'}
+              disabled
+            >
               {content}
             </button>
           )
