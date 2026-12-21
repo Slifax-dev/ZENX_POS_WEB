@@ -12,7 +12,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
       proxy: { '/api/': { target, changeOrigin: true } },
     }
   }
-  // Vercel rewrites /api requests to the production backend.
+  // Vercel proxies /api through the rewrite in vercel.json.
   if (config.server || (command === 'build' && env.VERCEL === '1')) {
     config.define = { 'import.meta.env.VITE_API_BASE_URL': 'window.location.origin' }
   }
