@@ -2,7 +2,7 @@
 import { toast } from 'sonner'
 import api from '../../api/apiServices'
 import { getMethod, postMethod } from '../../api/axiosInstance'
-import { AuthCard, Heading, Terms, Feedback, Dialog } from './AuthControls'
+import { Terms, Feedback, Dialog } from './AuthControls'
 
 const empty = {
   businessName: '',
@@ -64,9 +64,8 @@ export default function Register({ close }) {
     } finally { setBusy(false) }
   }
 
-  return <AuthCard>
-    <Heading>Register your business</Heading>
-    <form onSubmit={check}>
+  return <>
+    <form className="registration" onSubmit={check}>
       <div className="grid gap-3 text-sm sm:grid-cols-2">
         {Object.entries(fields).map(([key, label], index) => {
           const Input = key === 'businessTypeId' ? 'select' : ['address','notes'].includes(key) ? 'textarea' : 'input'
@@ -86,9 +85,8 @@ export default function Register({ close }) {
           </label>
         })}
       </div>
-      <Terms />
-      <button className="primary">Submit Registration</button>
-      <p className="mt-4 text-center text-sm">Already have an account? <button className="underline" type="button" onClick={close}>Sign in</button></p>
+      <Terms className="terms my-4 justify-center" />
+      <button className="sign-in">Submit Registration</button>
     </form>
     {review && <Dialog title="Review your details" busy={busy} close={() => setReview(false)}>
       <dl>{Object.entries(fields).map(([key,label]) => <div key={key} className="border-b border-line py-1">
@@ -102,5 +100,5 @@ export default function Register({ close }) {
       <p>Thanks {values.contactPersonName}. We've received your request for {values.businessName}. Our team will call you on {values.mobile} within 1 business day.</p>
       <button className="primary" onClick={close}>Back to login</button>
     </Dialog>}
-  </AuthCard>
+  </>
 }

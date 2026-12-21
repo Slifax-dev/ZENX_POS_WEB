@@ -1,0 +1,65 @@
+<svg viewBox="0 0 440 280" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="store" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#68a8ff"/>
+                <stop offset="1" stop-color="#5269df"/>
+            </linearGradient>
+            <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#263e6c"/>
+                <stop offset="1" stop-color="#172a4d"/>
+            </linearGradient>
+        </defs>
+
+        <!-- Store -->
+        <rect x="70" y="48" width="280" height="190" rx="12"
+              fill="#dbeaff" opacity=".12" stroke="#8dbbff" stroke-opacity=".5"/>
+        <path d="M60 90L95 35H325L360 90Z"
+              fill="url(#store)"/>
+        <path d="M75 90H345V105H75Z" fill="#9fc9ff"/>
+
+        <!-- Store shelves -->
+        <rect x="91" y="115" width="115" height="105" rx="5"
+              fill="#dceaff" opacity=".15"/>
+        <rect x="215" y="115" width="118" height="105" rx="5"
+              fill="#dceaff" opacity=".15"/>
+
+        <path d="M91 165H206M215 165H333M91 193H206M215 193H333"
+              stroke="#a5caff" stroke-width="3" opacity=".7"/>
+
+        <!-- Products -->
+        <rect x="105" y="130" width="18" height="30" rx="3" fill="#ffc56f"/>
+        <rect x="131" y="137" width="18" height="23" rx="3" fill="#7fe0ca"/>
+        <rect x="158" y="127" width="22" height="33" rx="3" fill="#f58c9d"/>
+        <rect x="229" y="130" width="20" height="30" rx="3" fill="#8cafff"/>
+        <rect x="260" y="137" width="18" height="23" rx="3" fill="#ffc56f"/>
+        <rect x="290" y="126" width="22" height="34" rx="3" fill="#7fe0ca"/>
+
+        <rect x="105" y="172" width="20" height="18" rx="3" fill="#8cafff"/>
+        <rect x="137" y="173" width="20" height="17" rx="3" fill="#ffc56f"/>
+        <rect x="167" y="172" width="22" height="18" rx="3" fill="#7fe0ca"/>
+
+        <rect x="229" y="172" width="20" height="18" rx="3" fill="#f58c9d"/>
+        <rect x="260" y="172" width="20" height="18" rx="3" fill="#8cafff"/>
+        <rect x="291" y="172" width="20" height="18" rx="3" fill="#ffc56f"/>
+
+        <!-- POS counter -->
+        <path d="M70 220H360L383 240H50Z" fill="#83b5ff"/>
+        <rect x="160" y="187" width="100" height="48" rx="7"
+              fill="url(#screen)" stroke="#8dbbff" stroke-width="2"/>
+        <rect x="170" y="195" width="80" height="28" rx="3" fill="#71aaff"/>
+        <path d="M180 205H238M180 212H222" stroke="white" stroke-width="3" opacity=".8"/>
+
+        <!-- Shopping trolley -->
+        <path d="M350 165H395L386 208H360Z"
+              fill="none" stroke="#b6d5ff" stroke-width="4"
+              stroke-linejoin="round"/>
+        <path d="M345 155L352 165M362 208L356 220M386 208L391 220"
+              stroke="#b6d5ff" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="358" cy="225" r="5" fill="#ffc56f"/>
+        <circle cx="389" cy="225" r="5" fill="#ffc56f"/>
+
+        <!-- Decorative circles -->
+        <circle cx="55" cy="45" r="7" fill="#8bbcff"/>
+        <circle cx="380" cy="90" r="5" fill="#a28aff"/>
+        <path d="M40 145L48 137L56 145L48 153Z" fill="#8ce5d2"/>
+    </svg>
