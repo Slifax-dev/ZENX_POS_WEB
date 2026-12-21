@@ -310,7 +310,7 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate font-bold">{user.businessName || 'ZenxPOS'}</p>
+        <p className="truncate text-sm font-bold">{user.businessName || 'ZenxPOS'}</p>
         <p className="truncate text-xs text-[color:var(--muted-color)]">
           {[user.city, user.address].filter(Boolean).join(', ')}
         </p>
@@ -345,7 +345,7 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
             alt=""
             src={iconUrl('account')}
           />
-          <span className="hidden max-w-40 truncate sm:block">
+          <span className="hidden max-w-40 truncate text-sm sm:block">
             {user.name || user.userName}
           </span>
           <img className="size-3" alt="" src={iconUrl('UpArrow')} />

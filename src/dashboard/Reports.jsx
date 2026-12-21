@@ -253,7 +253,7 @@ export default function Reports({ pages, refresh }) {
     <>
       {pending && day && (
         <Link
-          className="block rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+          className="block rounded-lg bg-amber-50 p-3 text-xs text-amber-900"
           to={day.path}
         >
           Yesterday’s day close is pending. Review day close →

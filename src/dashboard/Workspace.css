@@ -153,13 +153,13 @@
   width: 27px;
 }
 .retail-workspace .brand-logo {
-  width: 132px;
+  width: 116px;
   height: auto;
 }
 .retail-workspace .brand-subtitle {
   color: var(--muted-color);
-  font-size: 10px;
-  letter-spacing: 2px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
   margin-top: 4px;
 }
 .retail-workspace .retail-panel {

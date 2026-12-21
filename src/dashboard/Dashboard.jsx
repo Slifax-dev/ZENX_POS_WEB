@@ -31,7 +31,7 @@ export default function Dashboard({ user, pages, canSee, open }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <h2 className="mr-auto text-2xl font-bold tracking-tight sm:text-[26px]">
+        <h2 className="mr-auto text-xl font-bold tracking-tight sm:text-[22px]">
           Welcome,{' '}
           <span className="text-[color:var(--blue)]">{user.name || user.userName}</span>
         </h2>
