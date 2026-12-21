@@ -21,7 +21,7 @@ export default function Shortcuts({ pages, canSee }) {
   )
     return <p>No actions available.</p>
   return (
-    <section className="quick-links text-white">
+    <section className="quick-links text-[color:var(--text-color)]">
       <h2 className="sr-only">Quick actions</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {actions.map(([label, icon, title]) => {
@@ -29,7 +29,7 @@ export default function Shortcuts({ pages, canSee }) {
           const page = pages.find((p) => p.label === label)
           if (!canSee && !page) return null
           const style =
-            'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 transition-colors p-2 text-center text-xs font-semibold'
+            'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--input-bg)] transition-colors p-2 text-center text-xs font-semibold'
           const content = (
             <>
               <img
@@ -48,7 +48,7 @@ export default function Shortcuts({ pages, canSee }) {
                 style +
                 (label === 'Sales/Billing'
                   ? ' retail-active'
-                  : ' hover:bg-white/15')
+                  : ' hover:bg-[var(--table-hover)]')
               }
             >
               {content}

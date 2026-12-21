@@ -23,7 +23,13 @@ const money = (value) =>
     style: 'currency',
     currency: 'INR',
   })
-const colors = ['#679eff', '#ab8cff', '#5bdfcd', '#7BA8E0', '#A8C5F0']
+function paymentColor(mode) {
+  const name = String(mode).trim().toLowerCase()
+  if (name === 'cash') return '#4385ff'
+  if (name.includes('upi')) return '#21c99a'
+  if (name.includes('card')) return '#f5a94c'
+  return '#9b75ef'
+}
 const panel = 'retail-panel min-w-0 p-4 sm:px-5'
 function Comparison({ series }) {
   const [period, setPeriod] = useState('Weekly')
@@ -41,7 +47,7 @@ function Comparison({ series }) {
               key={key}
               aria-pressed={key === period}
               onClick={() => setPeriod(key)}
-              className="rounded-md px-3 py-1.5 text-xs font-semibold text-[#c5d6ef] retail-period"
+              className="rounded-md px-3 py-1.5 text-xs font-semibold text-[color:var(--muted-color)] retail-period"
             >
               {key}
             </button>
@@ -53,13 +59,13 @@ function Comparison({ series }) {
           <BarChart data={points}>
             <defs>
               <linearGradient id="sales" x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="#9276ff" />
-                <stop offset="100%" stopColor="#5dc9ff" />
+                <stop stopColor="#4b88ff" />
+                <stop offset="100%" stopColor="#4b88ff" stopOpacity=".32" />
               </linearGradient>
             </defs>
             <CartesianGrid
               vertical={false}
-              stroke="rgba(255,255,255,.15)"
+              stroke="var(--border-color)"
               strokeDasharray="4 4"
             />
             <XAxis
@@ -67,20 +73,20 @@ function Comparison({ series }) {
               axisLine={false}
               tickLine={false}
               fontSize={12}
-              tick={{ fill: '#b7c8e1' }}
+              tick={{ fill: 'var(--muted-color)' }}
             />
             <YAxis
               axisLine={false}
               tickLine={false}
               fontSize={12}
-              tick={{ fill: '#b7c8e1' }}
+              tick={{ fill: 'var(--muted-color)' }}
               tickFormatter={(v) =>
                 '₹' + v.toLocaleString('en-IN', { notation: 'compact' })
               }
             />
             <Tooltip
               formatter={(v) => [money(v), 'Sales']}
-              cursor={{ fill: 'rgba(255,255,255,.06)' }}
+              cursor={{ fill: 'var(--table-hover)' }}
             />
             <Bar
               isAnimationActive={false}
@@ -92,7 +98,7 @@ function Comparison({ series }) {
           </BarChart>
         </ResponsiveContainer>
       ) : (
-        <p className="grid h-44 place-items-center text-[#c5d6ef]">
+        <p className="grid h-44 place-items-center text-[color:var(--muted-color)]">
           No sales for this period.
         </p>
       )}
@@ -101,21 +107,21 @@ function Comparison({ series }) {
 }
 
 function Collections({ rows = [] }) {
-  const payments = rows.map((p, i) => ({
+  const payments = rows.map((p) => ({
     name: p.paymentMode,
     value: Number(p.amount) || 0,
-    fill: colors[i % colors.length],
+    fill: paymentColor(p.paymentMode),
   }))
   const total = payments.reduce((sum, p) => sum + p.value, 0)
   return (
     <section className={panel}>
       <h2 className="font-bold">Today’s Payment Collection</h2>
-      <div className="mt-2 mb-4 flex flex-wrap gap-1 items-baseline justify-between border-b border-white/10 pb-3 text-sm text-blue-200">
+      <div className="mt-2 mb-4 flex flex-wrap gap-1 items-baseline justify-between border-b border-[var(--border-color)] pb-3 text-sm text-[color:var(--muted-color)]">
         Total Collection{' '}
-        <b className="text-xl text-white tabular-nums">{money(total)}</b>
+        <b className="text-xl text-[color:var(--text-color)] tabular-nums">{money(total)}</b>
       </div>
       {!payments.length && (
-        <p className="text-center text-[#c5d6ef]">No payments</p>
+        <p className="text-center text-[color:var(--muted-color)]">No payments</p>
       )}
       <div className="flex flex-wrap items-center justify-around gap-3">
         {total > 0 && (
@@ -156,7 +162,7 @@ function Orders({ rows = [] }) {
       <h2 className="mb-4 font-bold">Today’s Recent Orders</h2>
       <div className="max-h-72 overflow-auto">
         <table className="w-full whitespace-nowrap text-left text-sm [&_td]:p-3 [&_th]:p-3">
-          <thead className="sticky top-0 bg-[#2b4167] text-xs text-[#c5d6ef]">
+          <thead className="sticky top-0 bg-[var(--dropdown-bg)] text-xs text-[color:var(--muted-color)]">
             <tr>
               {[
                 'Bill No.',
@@ -170,14 +176,14 @@ function Orders({ rows = [] }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/10">
+          <tbody className="divide-y divide-[var(--border-color)]">
             {rows.map((r, i) => (
-              <tr className="hover:bg-white/5 tabular-nums" key={r.id ?? i}>
-                <td className="font-semibold text-blue-200">{r.bill}</td>
+              <tr className="hover:bg-[var(--table-hover)] tabular-nums" key={r.id ?? i}>
+                <td className="font-semibold text-[color:var(--muted-color)]">{r.bill}</td>
                 <td>{r.qty}</td>
                 <td>{money(r.amount)}</td>
                 <td>
-                  <span className="rounded-full bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+                  <span className="rounded-full bg-[rgba(32,201,151,.12)] px-3 py-1 text-xs font-semibold text-[#20b98e]">
                     {r.payment}
                   </span>
                 </td>
@@ -189,7 +195,7 @@ function Orders({ rows = [] }) {
         </table>
       </div>
       {!rows.length && (
-        <p className="py-8 text-center text-[#c5d6ef]">
+        <p className="py-8 text-center text-[color:var(--muted-color)]">
           No orders recorded today.
         </p>
       )}
@@ -265,24 +271,24 @@ export default function Reports({ pages, refresh }) {
           ['Today’s Bills', data.totalBills ?? 0, 'DashboardBillIcon'],
         ].map(([label, value, icon]) => (
           <section key={label} className={panel + ' [overflow-wrap:anywhere]'}>
-            <div className="mb-1 flex items-center justify-between gap-1 text-xs sm:text-sm font-medium text-[#d5e3ff]">
+            <div className="mb-1 flex items-center justify-between gap-1 text-xs sm:text-sm font-medium text-[color:var(--muted-color)]">
               {label}
               <span className="metric-icon">
-                <img
-                  className="size-5 object-contain brightness-0 invert"
-                  alt=""
-                  src={iconUrl(icon)}
+                <span
+                  aria-hidden="true"
+                  className="size-5"
+                  style={{ '--metric-image': 'url("' + iconUrl(icon) + '")' }}
                 />
               </span>
             </div>
             {value === null ? (
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold tabular-nums">
                 <p>
-                  <span className="text-emerald-300">IN </span>
+                  <span className="text-[color:var(--green)]">IN </span>
                   {money(data.income?.totalIncome)}
                 </p>
                 <p>
-                  <span className="text-rose-300">OUT </span>
+                  <span className="text-[color:var(--red)]">OUT </span>
                   {money(data.expenses?.totalExpense)}
                 </p>
               </div>
@@ -293,8 +299,8 @@ export default function Reports({ pages, refresh }) {
               <p
                 className={
                   percent < 0
-                    ? 'inline-block ml-2 text-xs text-red-300'
-                    : 'inline-block ml-2 text-xs text-emerald-300'
+                    ? 'inline-block ml-2 text-xs text-[color:var(--red)]'
+                    : 'inline-block ml-2 text-xs text-[color:var(--green)]'
                 }
               >
                 {percent > 0 ? '+' : ''}

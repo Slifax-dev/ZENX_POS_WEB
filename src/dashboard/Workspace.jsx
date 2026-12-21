@@ -4,6 +4,8 @@ import { useEffect, useCallback, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import {
+  Sun,
+  Moon,
   Search,
   PanelLeftOpen,
   X,
@@ -141,13 +143,13 @@ function Drawer({
           <PanelLeftOpen size={19} />
         </button>
       ) : (
-        <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-slate-400 focus-within:border-blue-400">
+        <label className="flex items-center gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--input-bg)] px-3 py-2.5 text-[color:var(--muted-color)] focus-within:border-blue-400">
           <Search size={17} />
           <input
             type="search"
             aria-label="Search menu"
             placeholder="Search menu"
-            className="min-w-0 flex-1 text-[13px] text-white outline-none placeholder:text-slate-400"
+            className="min-w-0 flex-1 text-[13px] text-[color:var(--text-color)] outline-none placeholder:text-[color:var(--muted-color)]"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -164,12 +166,12 @@ function Drawer({
         aria-label="Main menu"
       >
         {!compact && (
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">
+          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[color:var(--muted-color)]">
             {query ? 'Results' : current.area ? 'Purchase' : 'Main menu'}
           </p>
         )}
         {!filtered.length && (
-          <p className="px-3 text-sm text-slate-300">No matching screens</p>
+          <p className="px-3 text-sm text-[color:var(--muted-color)]">No matching screens</p>
         )}
         {filtered.map(({ title, items }) => {
           const group = items.length > 1
@@ -256,17 +258,17 @@ function Drawer({
             {!compact && (
               <div>
                 {mode}
-                <p className="mt-1 text-[11px] font-normal text-blue-200">
+                <p className="mt-1 text-[11px] font-normal text-[color:var(--muted-color)]">
                   {hint}
                 </p>
               </div>
             )}
           </Link>
         )}
-        <div className="flex items-center justify-between border-t border-white/10 pt-3">
+        <div className="flex items-center justify-between border-t border-[var(--border-color)] pt-3">
           {!compact && (
             <button
-              className="pl-2 text-xs text-slate-400 hover:text-white"
+              className="pl-2 text-xs text-[color:var(--muted-color)] hover:text-[color:var(--text-color)]"
               onClick={() => open('About ZenxPOS')}
             >
               ZenxPOS Web v{version}
@@ -286,9 +288,17 @@ function Drawer({
   )
 }
 
-function Header({ user, title, menu, open, renewal }) {
+const headerTitles = {
+  BillingScreen: 'SALES/BILLING',
+  AuditLogScreen: 'AUDIT LOG REPORT',
+  AddStockAdjustmentScreen: 'Stock Adjustments',
+  AddStockTransferInScreen: 'Transfer-IN',
+  AddStockTransferOutScreen: 'Transfer-OUT',
+}
+
+function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
   return (
-    <header className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-white/15 bg-[#263d65] px-4 sm:px-7">
+    <header className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-[var(--border-color)] px-4 sm:px-7">
       <button aria-label="Toggle menu" onClick={menu}>
         <img className="size-6" alt="" src={iconUrl('menuIcon')} />
       </button>
@@ -301,11 +311,21 @@ function Header({ user, title, menu, open, renewal }) {
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold">{user.businessName || 'ZenxPOS'}</p>
-        <p className="truncate text-xs text-[#b7c8e1]">
+        <p className="truncate text-xs text-[color:var(--muted-color)]">
           {[user.city, user.address].filter(Boolean).join(', ')}
         </p>
       </div>
-      <h1 className="hidden flex-1 text-lg font-bold xl:block">{title}</h1>
+      {title && (
+        <h1 className="hidden flex-1 text-lg font-bold xl:block">{title}</h1>
+      )}
+      <button
+        type="button"
+        className="theme-toggle"
+        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        onClick={toggleTheme}
+      >
+        {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+      </button>
       <details
         className="relative"
         onBlur={(e) => {
@@ -321,7 +341,7 @@ function Header({ user, title, menu, open, renewal }) {
           aria-label="Account menu"
         >
           <img
-            className="size-10 rounded-full bg-white/10 p-2"
+            className="size-10 rounded-full bg-[var(--input-bg)] p-2"
             alt=""
             src={iconUrl('account')}
           />
@@ -330,7 +350,7 @@ function Header({ user, title, menu, open, renewal }) {
           </span>
           <img className="size-3" alt="" src={iconUrl('UpArrow')} />
         </summary>
-        <div className="absolute right-0 z-20 mt-3 w-52 rounded-xl border border-white/15 bg-[#22395e] p-2 shadow-xl">
+        <div className="absolute right-0 z-20 mt-3 w-52 rounded-xl border border-[var(--border-color)] bg-[var(--dropdown-bg)] p-2 shadow-xl">
           {[
             !renewal && 'Change Password',
             !renewal && user.isAdmin === 1 && 'Subscription',
@@ -341,7 +361,7 @@ function Header({ user, title, menu, open, renewal }) {
             .map((name) => (
               <button
                 key={name}
-                className="block w-full rounded-lg p-3 text-left text-sm hover:bg-white/10"
+                className="block w-full rounded-lg p-3 text-left text-sm hover:bg-[var(--table-hover)]"
                 onClick={(e) => {
                   e.target.closest('details').open = false
                   open(name)
@@ -372,6 +392,22 @@ export default function Workspace({ renewal }) {
   const user = useSelector((s) => s.auth.user) ?? { permissions: [] }
   const dispatch = useDispatch()
   const { pathname } = useLocation()
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('zenxpos-theme') === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    try {
+      localStorage.setItem('zenxpos-theme', next)
+    } catch {
+      // Storage may be disabled in private browsing.
+    }
+  }
   const [plan, setPlan] = useState({})
   const [drawer, setDrawer] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -477,7 +513,7 @@ export default function Workspace({ renewal }) {
     />
   )
   return (
-    <div className="retail-workspace flex min-h-dvh">
+    <div data-theme={theme} className="retail-workspace flex min-h-dvh">
       <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
@@ -499,15 +535,17 @@ export default function Workspace({ renewal }) {
           onClick={(e) => {
             if (e.target === e.currentTarget) close()
           }}
-          className="m-0 bg-[#172b50] h-dvh max-h-none w-72 backdrop:bg-slate-950/50"
+          className="m-0 bg-[var(--dropdown-bg)] h-dvh max-h-none w-72 backdrop:bg-slate-950/50"
         >
           {sidebar(false)}
         </dialog>
       )}
       <div className="min-w-0 flex-1">
         <Header
+          theme={theme}
+          toggleTheme={toggleTheme}
           user={user}
-          title={current.label}
+          title={headerTitles[current.name]}
           renewal={renewal}
           open={open}
           menu={() =>
@@ -560,7 +598,7 @@ export default function Workspace({ renewal }) {
                       )}
                       {!renewal && (
                         <Link
-                          className="block font-semibold text-blue-200 underline"
+                          className="block font-semibold text-[color:var(--muted-color)] underline"
                           to={home}
                         >
                           Back to Dashboard

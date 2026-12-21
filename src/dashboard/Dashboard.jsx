@@ -33,7 +33,7 @@ export default function Dashboard({ user, pages, canSee, open }) {
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <h2 className="mr-auto text-2xl font-bold tracking-tight sm:text-[26px]">
           Welcome,{' '}
-          <span className="text-[#78aaff]">{user.name || user.userName}</span>
+          <span className="text-[color:var(--blue)]">{user.name || user.userName}</span>
         </h2>
         {canSee && user.aiEnabled !== false && (
           <button
@@ -44,13 +44,13 @@ export default function Dashboard({ user, pages, canSee, open }) {
             AI Brief
           </button>
         )}
-        <span className="flex items-center gap-2 text-xs sm:text-sm text-[#c8dbf6]">
+        <span className="flex items-center gap-2 text-xs sm:text-sm text-[color:var(--muted-color)]">
           <CalendarDays size={16} />
           Business Date · {format(businessNow(), 'dd-MMM-yyyy')}
         </span>
         {canSee && (
           <button
-            className="rounded-xl border border-white/15 bg-white/10 p-2.5 hover:bg-white/20"
+            className="rounded-xl border border-[var(--border-color)] bg-[var(--input-bg)] p-2.5 hover:bg-[var(--table-hover)]"
             aria-label="Refresh dashboard"
             onClick={() => setRefresh((n) => n + 1)}
           >
