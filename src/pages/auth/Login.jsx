@@ -7,6 +7,7 @@ import { postMethod } from '../../api/axiosInstance'
 import { finishLogin } from '../../redux/store'
 import { Terms, Feedback, Forgot, DeviceNotice } from './AuthControls'
 import retailStore from '../../assets/retail-store.svg'
+import lightLogo from '../../assets/zenxpos_light_logo.png'
 import './Login.css'
 import Register from './Register'
 
@@ -168,7 +169,7 @@ export default function Login() {
               </svg>
             </div>
             <div>
-              <div className="brand-name">Zenx<span>POS</span></div>
+              <img src={lightLogo} alt="ZenxPOS" width="338" height="82" className="brand-logo" />
               <div className="brand-subtitle">RETAIL MANAGEMENT</div>
             </div>
           </div>
@@ -238,17 +239,14 @@ export default function Login() {
               </div>
               <button disabled={busy} className="sign-in">{busy ? 'Signing in...' : 'Sign In  →'}</button>
             </form>}
-            <div className="secure-note">
-              <span>&#9679;</span> Secure Login &nbsp; | &nbsp; Protected Access
-            </div>
             <div className="login-footer">
-              Powered by <strong>ZenxPOS</strong> &nbsp; &middot; &nbsp; Retail Management Platform
+              Powered by <strong>Slifax Pvt Ltd</strong> &nbsp; &middot; &nbsp; Retail Management Platform
             </div>
           </div>
         </section>
       </main>
+      {forgot && <Forgot initial={emailOrMobile} close={() => setForgot(false)} />}
     </div>
-    {forgot && <Forgot initial={emailOrMobile} close={() => setForgot(false)} />}
     {notice && <DeviceNotice notice={notice} close={() => setNotice(null)}
       proceed={() => login({ ...notice.params, signOutOtherDevice: true })} />}
   </>

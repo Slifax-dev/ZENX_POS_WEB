@@ -1,5 +1,6 @@
 ﻿import { businessMoment } from '../../utils/serverClock'
 import { useEffect, useRef, useState } from 'react'
+import { CircleCheck, KeyRound, Phone } from 'lucide-react'
 import api from '../../api/apiServices'
 import { postMethod } from '../../api/axiosInstance'
 import artwork from '../../assets/login.png'
@@ -30,11 +31,11 @@ export function Heading({ children }) {
 export function Terms({ defaultChecked = true, className = 'my-4 justify-center text-black' }) {
   return <div className={'flex flex-wrap items-center gap-1 text-sm ' + className}>
     <label className="flex items-center gap-1"><input name="terms" type="checkbox" defaultChecked={defaultChecked} />I agree to the</label>
-    <a className="text-primary underline" href="https://www.zenxpos.com/privacy-policy/" target="_blank" rel="noreferrer">Terms &amp; Conditions</a>
+    <a className="text-primary underline" href="https://www.zenxpos.com/terms-conditions" target="_blank" rel="noreferrer">Terms &amp; Conditions</a>
   </div>
 }
 
-export function Dialog({ title, close, busy, children }) {
+export function Dialog({ title, close, busy, children, className = '', icon }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -44,7 +45,8 @@ export function Dialog({ title, close, busy, children }) {
   return <dialog ref={ref} aria-label={title} onCancel={e => {
     e.preventDefault()
     if (!busy) close()
-  }} className="m-auto w-[min(92vw,420px)] rounded-2xl p-6 text-primary-dark backdrop:bg-black/50">
+  }} className={'m-auto w-[min(92vw,420px)] rounded-2xl p-6 text-primary-dark backdrop:bg-black/50 ' + className}>
+    {icon}
     <h2 className="mb-4 text-xl font-bold">{title}</h2>
     <div className="grid gap-4 wrap-anywhere">{children}</div>
   </dialog>
@@ -71,16 +73,25 @@ export function Forgot({ initial, close }) {
       setError(err.response?.data?.errors || err.message)
     } finally { setBusy(false) }
   }
-  return <Dialog title={message ? 'Request sent' : 'Forgot Password?'} close={close} busy={busy}>
+  return <Dialog title={message ? 'Request sent' : 'Forgot Password?'} close={close} busy={busy}
+    className="reset-dialog" icon={<div className="brand-icon mb-4" aria-hidden="true">
+      {message ? <CircleCheck /> : <KeyRound />}
+    </div>}>
     {message ? <p role="status">{message}</p> : <form onSubmit={submit}>
-      <label>Registered phone number
-        <input className="field" placeholder="Enter registered phone number" inputMode="numeric" value={mobile}
-          onChange={e => { setMobile(e.target.value.replace(/\D/g, '').slice(0,10)); setError('') }} />
-      </label>
-      <Feedback error={error} />
-      <button disabled={busy} className="primary mt-4">{busy ? 'Sending...' : 'Send Request'}</button>
+      <p className="mb-5">Enter your registered mobile number to request a password reset from your administrator.</p>
+      <div className="form-group">
+        <label htmlFor="reset-mobile">Registered mobile number</label>
+        <div className="input-wrap">
+          <Phone className="input-icon" size={16} aria-hidden="true" />
+          <input id="reset-mobile" placeholder="Enter 10-digit mobile number" inputMode="numeric"
+            autoComplete="tel-national" value={mobile} aria-invalid={!!error} disabled={busy}
+            onChange={e => { setMobile(e.target.value.replace(/\D/g, '').slice(0,10)); setError('') }} />
+        </div>
+        <Feedback error={error} />
+      </div>
+      <button disabled={busy} className="sign-in">{busy ? 'Sending...' : 'Send Request'}</button>
     </form>}
-    <button disabled={busy} onClick={close}>{message ? 'Back to login' : 'Cancel'}</button>
+    <button className={message ? 'sign-in' : 'text-sm text-blue-200 hover:text-white'} disabled={busy} onClick={close}>{message ? 'Back to login' : 'Cancel'}</button>
   </Dialog>
 }
 
