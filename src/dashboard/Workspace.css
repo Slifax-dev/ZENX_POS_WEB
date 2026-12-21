@@ -1,0 +1,96 @@
+.retail-workspace {
+  font-family: Inter, sans-serif;
+  color: white;
+  color-scheme: dark;
+  background: radial-gradient(
+      ellipse at 15% 15%,
+      rgba(79, 124, 255, 0.3),
+      transparent 42%
+    ),
+    radial-gradient(
+      ellipse at 85% 85%,
+      rgba(125, 90, 255, 0.22),
+      transparent 40%
+    ),
+    linear-gradient(135deg, #101a32, #172b50 55%, #101a32);
+  background-attachment: fixed;
+  --action: linear-gradient(135deg, #4388ff, #765cf1);
+  --line: 1px solid rgb(255 255 255 / 15%);
+  scrollbar-color: #657caa transparent;
+}
+.retail-workspace :focus-visible {
+  outline-color: #a8ceff;
+}
+.retail-workspace .retail-drawer {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.09),
+    rgba(255, 255, 255, 0.025)
+  );
+  border-right: var(--line);
+}
+.retail-workspace .brand-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #4a94ff, #7359ed);
+  box-shadow: 0 8px 25px rgba(64, 124, 255, 0.35);
+}
+.retail-workspace .brand-icon svg {
+  width: 27px;
+}
+.retail-workspace .brand-logo {
+  width: 132px;
+  height: auto;
+}
+.retail-workspace .brand-subtitle {
+  color: #a9c6ef;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-top: 4px;
+}
+.retail-workspace .retail-panel {
+  background: rgba(255, 255, 255, 0.075);
+  border: var(--line);
+  border-radius: 20px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(25px);
+}
+.retail-workspace
+  :is(.retail-active, .retail-period[aria-pressed='true'], .primary) {
+  background: var(--action);
+  color: white;
+  box-shadow: 0 5px 18px rgba(67, 136, 255, 0.3);
+}
+.retail-workspace :is(.primary, .retail-active):hover {
+  filter: brightness(1.1);
+}
+.retail-workspace .primary {
+  border-radius: 12px;
+  font-weight: 700;
+}
+.retail-workspace :is(header button > img, header summary > img, nav img) {
+  filter: brightness(0) invert(1);
+}
+.retail-workspace .retail-dialog {
+  background: linear-gradient(145deg, #2a426d, #172b50);
+  border: var(--line);
+  color: white;
+}
+.retail-workspace .retail-dialog :is(input, textarea, select) {
+  background: rgb(16 26 50 / 50%);
+  color: white;
+  border-color: rgb(255 255 255 / 22%);
+}
+.retail-workspace .recharts-default-tooltip {
+  color-scheme: light;
+  color: #172b50;
+}
+@media (max-width: 480px) {
+  .retail-workspace .retail-panel {
+    border-radius: 15px;
+  }
+}
