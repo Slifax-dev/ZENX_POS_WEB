@@ -41,13 +41,19 @@ const screens = {
   ExpenseScreen: Expenses,
   PaymentCollectionScreen: Payments,
 }
-export default function Destination({ page, pages, open, purchaseLocked }) {
+export default function Destination({
+  page,
+  pages,
+  open,
+  purchaseLocked,
+  onAccessChange,
+}) {
   if (page.name === 'ProductScreen')
     return <ProductScreen purchaseLocked={purchaseLocked} />
   if (page.name === 'SubCategoryScreen') return <SubCategoryScreen />
   if (page.name === 'CategoryScreen') return <CategoryScreen />
   const Master = masters[page.name]
-  if (Master) return <Master open={open} />
+  if (Master) return <Master open={open} onAccessChange={onAccessChange} />
   const Screen = screens[page.name]
   if (Screen === DayClose) return <DayClose />
   return (

@@ -464,28 +464,38 @@ export default function Workspace({ resumePath, renewal }) {
   const [collapsed, setCollapsed] = useState(false)
   const [dialog, setDialog] = useState('')
   const [renewals, setRenewals] = useState(0)
+  const [accessRevision, refreshAccess] = useState(0)
   const home = renewal ? '/renewal' : '/dashboard'
   useEffect(() => {
     if (renewal) return
     let live = true
+    let request = 0
     function refresh() {
       getMethod(api.zenxposCurrentPlan)
         .then((r) => {
           if (live && r.data) setPlan(r.data)
         })
         .catch(() => {})
-      if (pathname === '/dashboard')
+      if (
+        pathname === '/dashboard' ||
+        ['UserScreen', 'RoleMasterScreen', 'RoleAccessScreen'].some(
+          (name) => pathname === pathFor(name)
+        )
+      ) {
+        const current = ++request
         getMethod(api.zenxposGetPermissions)
           .then((r) => {
             const latest = r.data?.user
-            if (live && r.success && latest)
+            if (live && current === request && r.success && latest)
               dispatch(
                 updateUser({ ...latest, permissions: latest.permissions || [] })
               )
           })
           .catch(() => {
-            if (live) toast.warning('Could not refresh permissions.')
+            if (live && current === request)
+              toast.warning('Could not refresh permissions.')
           })
+      }
     }
     refresh()
     window.addEventListener('focus', refresh)
@@ -493,7 +503,7 @@ export default function Workspace({ resumePath, renewal }) {
       live = false
       window.removeEventListener('focus', refresh)
     }
-  }, [dispatch, pathname, renewal])
+  }, [dispatch, pathname, renewal, accessRevision])
 
   const pos = renewal
     ? [
@@ -667,7 +677,14 @@ export default function Workspace({ resumePath, renewal }) {
                     />
                   ) : destinationNames.includes(page.name) ? (
                     <Suspense fallback={<p>Loading...</p>}>
-                      <Destination purchaseLocked={Boolean(locked)} key={page.name} page={page} pages={pages} open={open} />
+                      <Destination
+                        key={page.name}
+                        onAccessChange={() => refreshAccess((n) => n + 1)}
+                        purchaseLocked={Boolean(locked)}
+                        page={page}
+                        pages={pages}
+                        open={open}
+                      />
                     </Suspense>
                   ) : (
                     <section className="space-y-4 retail-panel p-7">

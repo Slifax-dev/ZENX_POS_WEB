@@ -22,6 +22,7 @@ export default function MasterList({
   filter,
   lookup,
   controls,
+  onSaved,
   fullPage = false,
 }) {
   const [filters, setFilters] = useState({
@@ -78,10 +79,15 @@ export default function MasterList({
     run(async () => {
       const record = await result(postMethod(detail, { id }))
       if (!record) throw Error('Record not found')
-      setModal({ record: { ...record, id } })
+      setModal({
+        record: { ...record, id },
+        row: rows.find((r) => r.id === id) ?? record,
+      })
     })
   }
-  const editor = modal && (
+  const canOpen =
+    modal && (modal.record ? !policy.noEdit?.(modal.row) : !policy.noAdd)
+  const editor = canOpen && (
     <Editor
       editData={modal.record}
       choices={choices}
@@ -90,6 +96,7 @@ export default function MasterList({
         setModal(null)
         go(1)
         query.refresh()
+        onSaved?.()
       }}
     />
   )
@@ -116,6 +123,7 @@ export default function MasterList({
           </button>
         </div>
       </div>
+      {policy.dialog}
       {policy.banner}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <form onSubmit={search} className="min-w-0 max-w-full">
