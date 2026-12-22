@@ -1,3 +1,4 @@
+import { PasswordFields, Support } from './ProfileForms'
 import { useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link } from 'react-router-dom'
@@ -78,13 +79,13 @@ async function loadCheckout() {
 }
 
 const sources = {
-  Subscription: api.zenxposSubscriptionDetails,
   'AI Brief': 'api/ai/credits',
   'Renew subscription': api.zenxposRenewalQuote,
 }
 
 export default function AccountDialog({
   title,
+  onRenewed,
   close,
   plan,
   setPlan,
@@ -93,6 +94,7 @@ export default function AccountDialog({
 }) {
   const dispatch = useDispatch()
   const [view, setView] = useState(title)
+  const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [details, setDetails] = useState({})
@@ -124,7 +126,10 @@ export default function AccountDialog({
   async function submit(event) {
     event.preventDefault()
     if (busy) return
-    const values = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    const values = Object.fromEntries(new FormData(form))
+    if (view === 'Help & Support' && !Object.hasOwn(values, 'title')) return
+    setFeedback('')
     setBusy(true)
     setError('')
     async function send(url, body = {}) {
@@ -156,10 +161,12 @@ export default function AccountDialog({
           throw Error('Please add a title and description.')
         const r = await send(api.zenxposCreateSupportIncident, {
           ...values,
+          title: values.title.trim(),
+          description: values.description.trim(),
           contactNumber: values.contactNumber.trim() || undefined,
         })
-        toast.success(r.message || 'Support request submitted.')
-        close()
+        setFeedback(r.message || 'Support request submitted.')
+        form.reset()
       } else if (view === 'AI Brief') {
         const r = await send('api/ai/run/dailyBrief')
         if (!r.data?.result) throw Error('No brief available.')
@@ -191,6 +198,7 @@ export default function AccountDialog({
                 fresh.data.user.contract?.endDate,
             })
           )
+          onRenewed()
           toast.success('Payment verified.')
           close()
         } else {
@@ -211,7 +219,14 @@ export default function AccountDialog({
         }
       }
     } catch (e) {
-      setError(e.response?.data?.message || e.message || 'Please try again.')
+      setError(
+        String(
+          e.response?.data?.errors ||
+            e.response?.data?.message ||
+            e.message ||
+            'Please try again.'
+        )
+      )
     } finally {
       setBusy(false)
     }
@@ -234,10 +249,20 @@ export default function AccountDialog({
         if (el && !el.open) el.showModal()
       }}
       onCancel={(e) => (busy ? e.preventDefault() : close())}
-      className="m-auto max-h-[90dvh] w-[min(92vw,480px)] rounded-2xl p-6 retail-dialog shadow-xl backdrop:bg-slate-950/45"
+      className={
+        'm-auto max-h-[90dvh] rounded-2xl p-6 retail-dialog shadow-xl backdrop:bg-slate-950/45 ' +
+        (view === 'Help & Support'
+          ? 'w-[min(94vw,960px)]'
+          : 'w-[min(92vw,480px)]')
+      }
     >
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-xl font-bold">{view}</h2>
+        <div>
+          <h2 className="text-xl font-bold">{view}</h2>
+          {view === 'Help & Support' && (
+            <p className="text-sm opacity-75">We're here to help you</p>
+          )}
+        </div>
         <button aria-label="Close" disabled={busy} onClick={close}>
           <X size={20} />
         </button>
@@ -254,63 +279,23 @@ export default function AccountDialog({
           {sources[view] && !data && !error && <p>Loading…</p>}
           {view === 'Logout' && (
             <>
-              <p>Sign out of ZenxPOS on this device?</p>
-              <button className="primary">Logout</button>
+              <p>Are you sure you want to logout?</p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className="rounded-xl border border-[var(--border-color)]"
+                  onClick={close}
+                >
+                  Cancel
+                </button>
+                <button className="rounded-xl bg-red-600 p-3 font-semibold text-white">
+                  Logout
+                </button>
+              </div>
             </>
           )}
-          {view === 'Change Password' && (
-            <>
-              {['oldPassword', 'newPassword', 'confirmPassword'].map(
-                (name, i) => (
-                  <label key={name} className="block">
-                    {['Old password', 'New password', 'Confirm password'][i]}
-                    <input
-                      required
-                      type="password"
-                      name={name}
-                      autoComplete={i ? 'new-password' : 'current-password'}
-                    />
-                  </label>
-                )
-              )}
-              <button className="primary">Change Password</button>
-            </>
-          )}
-          {view === 'Help & Support' && (
-            <>
-              <a className="underline" href="mailto:support@zenxpos.com">
-                support@zenxpos.com
-              </a>
-              <input
-                name="title"
-                required
-                minLength={3}
-                placeholder="Request title"
-                aria-label="Request title"
-              />
-              <select name="priority" defaultValue="P3" aria-label="Priority">
-                <option>P1</option>
-                <option>P2</option>
-                <option>P3</option>
-              </select>
-              <input type="hidden" name="category" value="other" />
-              <textarea
-                required
-                minLength={5}
-                className="w-full rounded-lg border border-slate-300 p-3"
-                name="description"
-                placeholder="Describe the issue"
-                aria-label="Description"
-              />
-              <input
-                name="contactNumber"
-                type="tel"
-                placeholder="Contact number (optional)"
-                aria-label="Contact number"
-              />
-              <button className="primary">Submit request</button>
-            </>
-          )}
+          {view === 'Change Password' && <PasswordFields />}
+          {view === 'Help & Support' && <Support feedback={feedback} />}
           {view === 'License reminder' && (
             <>
               <p>
@@ -326,16 +311,6 @@ export default function AccountDialog({
               <button type="button" className="w-full" onClick={close}>
                 Continue
               </button>
-            </>
-          )}
-          {view === 'Subscription' && data && (
-            <>
-              <b>{data.subscriptionPlan?.name || data.plan?.label}</b>
-              <p>
-                {data.startDate} – {data.endDate} · {data.status}
-              </p>
-              <p>Subscription paid · ₹{data.subscriptionPaid}</p>
-              {renew}
             </>
           )}
           {view === 'Renew subscription' && data && (
@@ -383,7 +358,6 @@ export default function AccountDialog({
                 </button>
               </>
             ))}
-          {view === 'About ZenxPOS' && <p>ZenxPOS Web · {user.businessName}</p>}
           {busy && <p role="status">Please wait…</p>}
           {error && (
             <p role="alert" className="text-rose-300">

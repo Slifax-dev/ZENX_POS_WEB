@@ -1,12 +1,33 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import Shortcuts from './Shortcuts'
 import { CalendarDays, RefreshCw, Sparkles } from 'lucide-react'
-import { format } from 'date-fns'
+import { postMethod } from '../api/axiosInstance'
+import api from '../api/apiServices'
+import { format, subDays } from 'date-fns'
+import { isDayClosed, dashboardDate } from '../utils/businessDate'
 import { businessNow } from '../utils/serverClock'
 import { getLicenseDaysRemaining } from './licenseExpiry'
 const Reports = lazy(() => import('./Reports'))
 export default function Dashboard({ user, pages, canSee, open }) {
   const [refresh, setRefresh] = useState(0)
+  const [closed, setClosed] = useState(null)
+  const today = businessNow()
+  const yesterday = subDays(today, 1)
+  const date = format(yesterday, 'dd-MM-yyyy')
+  useEffect(() => {
+    let live = true
+    postMethod(api.zenxposGetDayCloseReport, { date })
+      .then((r) => {
+        if (live)
+          setClosed(Boolean(r.success && isDayClosed(r.data?.dayClosed)))
+      })
+      .catch(() => {
+        if (live) setClosed(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [date, refresh])
   const days =
     user.contract?.daysLeft ??
     getLicenseDaysRemaining(
@@ -33,7 +54,9 @@ export default function Dashboard({ user, pages, canSee, open }) {
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <h2 className="mr-auto text-xl font-bold tracking-tight sm:text-[22px]">
           Welcome,{' '}
-          <span className="text-[color:var(--blue)]">{user.name || user.userName}</span>
+          <span className="text-[color:var(--blue)]">
+            {user.name || user.userName}
+          </span>
         </h2>
         {canSee && user.aiEnabled !== false && (
           <button
@@ -46,7 +69,10 @@ export default function Dashboard({ user, pages, canSee, open }) {
         )}
         <span className="flex items-center gap-2 text-xs sm:text-sm text-[color:var(--muted-color)]">
           <CalendarDays size={16} />
-          Business Date · {format(businessNow(), 'dd-MMM-yyyy')}
+          Business Date ·{' '}
+          {closed === null
+            ? '...'
+            : format(dashboardDate(today, closed), 'dd-MMM-yyyy')}
         </span>
         {canSee && (
           <button
@@ -60,7 +86,11 @@ export default function Dashboard({ user, pages, canSee, open }) {
       </div>
       {canSee ? (
         <Suspense fallback={<p>Loading dashboard...</p>}>
-          <Reports pages={pages} refresh={refresh} />
+          <Reports
+            pending={closed === false ? date : null}
+            pages={pages}
+            refresh={refresh}
+          />
         </Suspense>
       ) : (
         <>

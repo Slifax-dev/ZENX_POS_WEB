@@ -1,0 +1,100 @@
+.pos-page {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(14px, 2vw, 28px);
+}
+.pos-page h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.pos-page h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.pos-page .tools,
+.pos-page form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.pos-page label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.84rem;
+  min-width: 0;
+}
+.pos-page :is(input, select, button, .link) {
+  border: var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-height: 40px;
+  background: var(--input-bg);
+  font-size: 0.9rem;
+  max-width: 100%;
+}
+.pos-page option {
+  background: var(--dropdown-bg);
+  color: var(--text-color);
+}
+.pos-page button:hover:enabled {
+  border-color: var(--blue);
+}
+.pos-page button:disabled {
+  opacity: 0.45;
+}
+.pos-page button.primary {
+  background: var(--action);
+  color: white;
+}
+.pos-page table {
+  width: 100%;
+  font-size: 0.9rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.pos-page :is(th, td) {
+  border-bottom: var(--line);
+  padding: 12px;
+}
+.pos-page th {
+  background: var(--input-bg);
+  font-weight: 600;
+}
+.pos-page tbody tr:hover {
+  background: var(--table-hover);
+}
+.pos-page [role='alert'] {
+  color: var(--red);
+}
+.pos-page .totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 16px;
+  background: var(--input-bg);
+  border-radius: 12px;
+}
+@media print {
+  .retail-workspace:has(.pos-page)
+    :is(header, aside, button, .tools, form, .link, .no-print) {
+    display: none;
+  }
+  .retail-workspace:has(.pos-page),
+  .pos-page {
+    display: block;
+    background: white;
+    color: black;
+    box-shadow: none;
+  }
+  .pos-page .overflow-x-auto {
+    overflow: visible;
+  }
+  .pos-page :is(th, td) {
+    padding: 4px;
+    white-space: normal;
+  }
+}

@@ -1,8 +1,16 @@
 import './Workspace.css'
+import { destinationNames } from './destinationNames'
 import { ICON_MAP, iconUrl } from './icons'
-import { useEffect, useCallback, useState } from 'react'
+import { lazy, Suspense, useEffect, useCallback, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+  useLocation,
+} from 'react-router-dom'
 import {
   Sun,
   Moon,
@@ -32,6 +40,10 @@ import { version } from '../../package.json'
 import Dashboard from './Dashboard'
 import AccountDialog from './AccountDialog'
 
+const Destination = lazy(() => import('./Destination'))
+
+const About = lazy(() => import('./About'))
+const Subscription = lazy(() => import('./Subscription'))
 const groupOrder = [
   undefined,
   'Masters',
@@ -171,7 +183,9 @@ function Drawer({
           </p>
         )}
         {!filtered.length && (
-          <p className="px-3 text-sm text-[color:var(--muted-color)]">No matching screens</p>
+          <p className="px-3 text-sm text-[color:var(--muted-color)]">
+            No matching screens
+          </p>
         )}
         {filtered.map(({ title, items }) => {
           const group = items.length > 1
@@ -267,12 +281,17 @@ function Drawer({
         )}
         <div className="flex items-center justify-between border-t border-[var(--border-color)] pt-3">
           {!compact && (
-            <button
-              className="pl-2 text-xs text-[color:var(--muted-color)] hover:text-[color:var(--text-color)]"
-              onClick={() => open('About ZenxPOS')}
+            <Link
+              to="/about"
+              onClick={onClose}
+              aria-current={current.path === '/about' ? 'page' : undefined}
+              className="space-y-1 pl-2 text-sm font-semibold hover:underline"
             >
-              ZenxPOS Web v{version}
-            </button>
+              <span>About ZenxPOS</span>
+              <span className="block text-xs font-normal text-[color:var(--muted-color)]">
+                ZenxPOS Web v{version}
+              </span>
+            </Link>
           )}
           <button
             className="grid h-10 w-11 place-items-center rounded-xl bg-red-400/10 hover:bg-red-400/20"
@@ -310,7 +329,9 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold">{user.businessName || 'ZenxPOS'}</p>
+        <p className="truncate text-sm font-bold">
+          {user.businessName || 'ZenxPOS'}
+        </p>
         <p className="truncate text-xs text-[color:var(--muted-color)]">
           {[user.city, user.address].filter(Boolean).join(', ')}
         </p>
@@ -321,7 +342,9 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
       <button
         type="button"
         className="theme-toggle"
-        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        aria-label={
+          theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+        }
         onClick={toggleTheme}
       >
         {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
@@ -388,13 +411,17 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
   )
 }
 
-export default function Workspace({ renewal }) {
+export default function Workspace({ resumePath, renewal }) {
   const user = useSelector((s) => s.auth.user) ?? { permissions: [] }
   const dispatch = useDispatch()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const canSubscribe = !renewal && user.isAdmin === 1
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem('zenxpos-theme') === 'light' ? 'light' : 'dark'
+      return localStorage.getItem('zenxpos-theme') === 'light'
+        ? 'light'
+        : 'dark'
     } catch {
       return 'dark'
     }
@@ -412,6 +439,7 @@ export default function Workspace({ renewal }) {
   const [drawer, setDrawer] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [dialog, setDialog] = useState('')
+  const [renewals, setRenewals] = useState(0)
   const home = renewal ? '/renewal' : '/dashboard'
   useEffect(() => {
     if (renewal) return
@@ -482,7 +510,12 @@ export default function Workspace({ renewal }) {
         }))
         .filter((g) => g.items.length)
   const pages = [...pos, ...purchase].flatMap((g) => g.items)
-  const current = pages.find((i) => i.path === pathname) || pages[0]
+  const current =
+    pathname === '/about'
+      ? { path: pathname, name: 'AboutUsScreen' }
+      : pathname === '/subscription' && canSubscribe
+      ? { path: pathname, name: 'SubscriptionScreen' }
+      : pages.find((i) => i.path === pathname) || pages[0]
   const canSee = hasFeaturePermission(user.permissions, 'Dashboard')
   const close = () => setDrawer(false)
   const open = useCallback((name) => {
@@ -547,7 +580,9 @@ export default function Workspace({ renewal }) {
           user={user}
           title={headerTitles[current.name]}
           renewal={renewal}
-          open={open}
+          open={(name) =>
+            name === 'Subscription' ? navigate('/subscription') : open(name)
+          }
           menu={() =>
             window.matchMedia('(min-width: 64rem)').matches
               ? setCollapsed(!collapsed)
@@ -556,6 +591,44 @@ export default function Workspace({ renewal }) {
         />
         <main className="mx-auto max-w-[1680px] p-4 sm:px-6 sm:py-5">
           <Routes>
+            <Route
+              path="/about"
+              element={
+                <Suspense fallback={<p>Loading About ZenxPOS...</p>}>
+                  <About theme={theme} />
+                </Suspense>
+              }
+            />
+            {canSubscribe && (
+              <Route
+                path="/subscription"
+                element={
+                  <Suspense fallback={<p>Loading subscription?</p>}>
+                    <Subscription
+                      key={renewals}
+                      renew={() => open('Renew subscription')}
+                    />
+                  </Suspense>
+                }
+              />
+            )}
+            {!renewal && (
+              <Route
+                path="/login"
+                element={
+                  <Navigate
+                    replace
+                    to={
+                      resumePath === '/about' ||
+                      (canSubscribe && resumePath === '/subscription') ||
+                      pages.some((p) => p.path === resumePath)
+                        ? resumePath
+                        : home
+                    }
+                  />
+                }
+              />
+            )}
             {pages.map((page) => (
               <Route
                 key={page.path}
@@ -568,6 +641,10 @@ export default function Workspace({ renewal }) {
                       canSee={canSee}
                       open={open}
                     />
+                  ) : destinationNames.includes(page.name) ? (
+                    <Suspense fallback={<p>Loading...</p>}>
+                      <Destination key={page.name} page={page} pages={pages} />
+                    </Suspense>
                   ) : (
                     <section className="space-y-4 retail-panel p-7">
                       <h2 className="text-xl font-bold">
@@ -627,6 +704,7 @@ export default function Workspace({ renewal }) {
         <AccountDialog
           title={dialog}
           close={() => setDialog('')}
+          onRenewed={() => setRenewals((n) => n + 1)}
           plan={plan}
           setPlan={setPlan}
           user={user}

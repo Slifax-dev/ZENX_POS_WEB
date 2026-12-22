@@ -22,6 +22,7 @@ const auth = createSlice({
       if (!user || typeof token !== 'string' || !token.trim()) return initialState
       applyUser(state, user, permissions)
       state.token = token
+      state.resumePath = payload.resumePath
       state.isLoggedIn = true
       state.restoring = false
     },

@@ -13,9 +13,7 @@ import {
   Pie,
   PieChart,
 } from 'recharts'
-import { format, subDays } from 'date-fns'
-import { businessNow } from '../utils/serverClock'
-import { getMethod, postMethod } from '../api/axiosInstance'
+import { getMethod } from '../api/axiosInstance'
 import api from '../api/apiServices'
 
 const money = (value) =>
@@ -118,10 +116,14 @@ function Collections({ rows = [] }) {
       <h2 className="font-bold">Today’s Payment Collection</h2>
       <div className="mt-2 mb-4 flex flex-wrap gap-1 items-baseline justify-between border-b border-[var(--border-color)] pb-3 text-sm text-[color:var(--muted-color)]">
         Total Collection{' '}
-        <b className="text-xl text-[color:var(--text-color)] tabular-nums">{money(total)}</b>
+        <b className="text-xl text-[color:var(--text-color)] tabular-nums">
+          {money(total)}
+        </b>
       </div>
       {!payments.length && (
-        <p className="text-center text-[color:var(--muted-color)]">No payments</p>
+        <p className="text-center text-[color:var(--muted-color)]">
+          No payments
+        </p>
       )}
       <div className="flex flex-wrap items-center justify-around gap-3">
         {total > 0 && (
@@ -178,8 +180,13 @@ function Orders({ rows = [] }) {
           </thead>
           <tbody className="divide-y divide-[var(--border-color)]">
             {rows.map((r, i) => (
-              <tr className="hover:bg-[var(--table-hover)] tabular-nums" key={r.id ?? i}>
-                <td className="font-semibold text-[color:var(--muted-color)]">{r.bill}</td>
+              <tr
+                className="hover:bg-[var(--table-hover)] tabular-nums"
+                key={r.id ?? i}
+              >
+                <td className="font-semibold text-[color:var(--muted-color)]">
+                  {r.bill}
+                </td>
                 <td>{r.qty}</td>
                 <td>{money(r.amount)}</td>
                 <td>
@@ -203,10 +210,9 @@ function Orders({ rows = [] }) {
   )
 }
 
-export default function Reports({ pages, refresh }) {
+export default function Reports({ pages, refresh, pending }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
-  const [pending, setPending] = useState(false)
   useEffect(() => {
     let live = true
     getMethod(api.zenxposGetDashboard)
@@ -220,26 +226,18 @@ export default function Reports({ pages, refresh }) {
       .catch(() => {
         if (live) setError(true)
       })
-    postMethod(api.zenxposGetDayCloseReport, {
-      date: format(subDays(businessNow(), 1), 'dd-MM-yyyy'),
-    })
-      .then((r) => {
-        if (live)
-          setPending(
-            r.success &&
-              ['0', 'false'].includes(String(r.data?.dayClosed).toLowerCase())
-          )
-      })
-      .catch(() => {})
     return () => {
       live = false
     }
   }, [refresh])
   if (error)
     return (
-      <p role="alert" className={panel}>
-        Couldn’t load the dashboard. Use the refresh button to retry.
-      </p>
+      <>
+        <p role="alert" className={panel}>
+          Couldn’t load the dashboard. Use the refresh button to retry.
+        </p>
+        <Shortcuts pages={pages} canSee />
+      </>
     )
   if (!data)
     return (
@@ -255,6 +253,7 @@ export default function Reports({ pages, refresh }) {
         <Link
           className="block rounded-lg bg-amber-50 p-3 text-xs text-amber-900"
           to={day.path}
+          state={{ initialDate: pending }}
         >
           Yesterday’s day close is pending. Review day close →
         </Link>

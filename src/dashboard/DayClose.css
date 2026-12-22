@@ -1,0 +1,134 @@
+.pos-page.eod {
+  padding: 0;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.eod .tools {
+  align-items: center;
+  gap: 8px;
+}
+.eod .eod-stat {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+  font-weight: 600;
+}
+.eod-stat > svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 14px;
+}
+.eod-stat small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.eod-stat b {
+  margin-left: auto;
+  font-size: clamp(20px, 2vw, 28px);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.eod .eod-section {
+  padding: 16px;
+  min-width: 0;
+}
+.eod-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.eod-section h3 svg {
+  color: var(--blue);
+}
+.eod-section caption {
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px;
+}
+.eod-section :is(td, th) {
+  padding: 10px 12px;
+}
+.eod-section :is(th, td):not(:first-child) {
+  text-align: right;
+}
+.eod-section td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.eod-section tfoot {
+  font-weight: 700;
+  background: rgba(70, 135, 250, 0.12);
+}
+.eod button.eod-pending {
+  background: rgba(238, 161, 36, 0.15);
+  border-color: rgba(238, 161, 36, 0.45);
+  text-align: left;
+}
+.eod-action {
+  position: sticky;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.eod-action button.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 360px);
+  height: 48px;
+  pointer-events: auto;
+  box-shadow: var(--shadow);
+  font-weight: 700;
+}
+.eod-action button.primary:disabled {
+  opacity: 1;
+  background: #566781;
+  cursor: not-allowed;
+}
+@media print {
+  .retail-workspace:has(.eod) main {
+    padding: 0;
+  }
+  .eod :is(.eod-section, .eod-stat) {
+    background: white;
+    color: black;
+    box-shadow: none;
+    border: 1px solid #ddd;
+    margin: 8px 0;
+    padding: 8px;
+    break-inside: avoid;
+    backdrop-filter: none;
+  }
+  .eod .eod-section table {
+    font-size: 11px;
+    white-space: normal;
+  }
+  .eod .eod-section tr {
+    break-inside: avoid;
+  }
+  .eod .eod-section h3 {
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  .eod .eod-stat small {
+    color: black !important;
+  }
+  .eod .eod-section .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

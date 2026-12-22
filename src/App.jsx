@@ -69,7 +69,7 @@ function Splash() {
 }
 
 function Navigation() {
-  const { restoring, isLoggedIn, renewalRequired } = useSelector(
+  const { restoring, isLoggedIn, renewalRequired, resumePath } = useSelector(
     (state) => state.auth
   )
   if (restoring) return <Splash />
@@ -88,7 +88,7 @@ function Navigation() {
             path="/*"
             element={
               <Suspense fallback={<Splash />}>
-                <Workspace key={path} renewal={renewalRequired} />
+                <Workspace resumePath={resumePath} key={path} renewal={renewalRequired} />
               </Suspense>
             }
           />

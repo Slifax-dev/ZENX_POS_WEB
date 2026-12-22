@@ -1,4 +1,5 @@
-﻿import { configureStore } from '@reduxjs/toolkit'
+﻿import { rememberScreen, takeScreen } from '../utils/resume'
+import { configureStore } from '@reduxjs/toolkit'
 import { toast } from 'sonner'
 import api from '../api/apiServices.js'
 import { getMethod, postMethod, sessionEvents, setAuthToken } from '../api/axiosInstance.js'
@@ -51,6 +52,14 @@ store.subscribe(() => {
 })
 
 function expire() {
+  const auth = store.getState().auth
+  if (!auth.renewalRequired && window.location.pathname !== '/login') {
+    let user = auth.user
+    if (auth.restoring && !user) {
+      try { user = JSON.parse(sessionStorage.getItem('zenxpos.user')) } catch { /* No stored profile. */ }
+    }
+    rememberScreen(user, window.location.pathname)
+  }
   store.dispatch(clearUser())
   try { sessionStorage.removeItem('zenxpos.user') } catch { /* Storage disabled */ }
 }
@@ -110,7 +119,7 @@ export async function finishLogin(user) {
   }
   const auth = store.getState().auth
   if (auth.token !== token) return
-  store.dispatch(setUser({ token, user: {
+  store.dispatch(setUser({ token, resumePath: takeScreen(user), user: {
     ...user, licenseExpiryDate, renewalRequired: auth.renewalRequired || Boolean(user.renewalRequired),
   } }))
 }
