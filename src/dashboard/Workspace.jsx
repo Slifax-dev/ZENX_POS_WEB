@@ -1,7 +1,7 @@
 import './Workspace.css'
 import { destinationNames } from './destinationNames'
 import { ICON_MAP, iconUrl } from './icons'
-import { lazy, Suspense, useEffect, useCallback, useState } from 'react'
+import { lazy, Suspense, useEffect, useCallback, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Link,
@@ -27,16 +27,21 @@ import {
   LayoutGrid,
   ChevronDown,
   ArrowLeftRight,
+  Info,
+  LogOut,
+  UserRound,
+  UsersRound,
+  Building2,
   LockKeyhole,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import mainLogo from '../assets/mainLogo.png'
 import lightLogo from '../assets/zenxpos_light_logo.png'
 import api from '../api/apiServices'
 import { getMethod } from '../api/axiosInstance'
 import { updateUser } from '../redux/authSlice'
 import { hasFeaturePermission } from '../utils/permissions'
 import { ROUTE_MAP, buildMenu, purchaseScreens } from './menu'
-import { version } from '../../package.json'
 import Dashboard from './Dashboard'
 import AccountDialog from './AccountDialog'
 
@@ -75,7 +80,14 @@ const sectionIcons = {
   Promotions: Tags,
 }
 
+const lightMenuIcons = {
+  'Business Profile': Building2,
+  Teams: UsersRound,
+  'Sales Man': UserRound,
+}
+
 function Drawer({
+  theme,
   groups,
   current,
   switchTo,
@@ -86,9 +98,13 @@ function Drawer({
   compact,
   expand,
 }) {
-  const [expanded, setExpanded] = useState(
-    groups.find((g) => g.items.some((i) => i.path === current.path))?.title
-  )
+  const activeGroup = groups.find((g) => g.items.some((i) => i.path === current.path))
+  const [expanded, setExpanded] = useState(activeGroup?.title)
+  const [previousPath, setPreviousPath] = useState(current.path)
+  if (previousPath !== current.path) {
+    setPreviousPath(current.path)
+    if (activeGroup?.items.length > 1) setExpanded(activeGroup.title)
+  }
   const [search, setSearch] = useState('')
   const query = compact ? '' : search.trim().toLowerCase()
   const filtered = groups
@@ -109,24 +125,21 @@ function Drawer({
     : 'PO, GRN, invoices, returns'
   return (
     <div className="retail-drawer" data-compact={compact}>
-      <div className="drawer-brand flex items-center justify-between">
+      <div className="drawer-brand relative flex items-center justify-center">
         <div className="flex items-center gap-3">
-          <div className="brand-icon">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 4h2l2.2 11h10.9l2-8H6" />
-              <circle cx="9" cy="19" r="1.5" />
-              <circle cx="18" cy="19" r="1.5" />
-              <path d="M9 8h9M13.5 5v6" />
-            </svg>
-          </div>
-          <div>
+          <svg className="brand-icon" viewBox="80 64 352 384" aria-hidden="true">
+            <defs>
+              {/* Both blues have low red values. Fade the white background to transparent. */}
+              <filter id="drawer-logo-background" colorInterpolationFilters="sRGB">
+                <feColorMatrix values="1 0 0 0 0
+                                       0 1 0 0 0
+                                       0 0 1 0 0
+                                      -1.5 0 0 1.5 0" />
+              </filter>
+            </defs>
+            <image href={mainLogo} width="512" height="512" filter="url(#drawer-logo-background)" />
+          </svg>
+          <div className="flex flex-col items-center">
             <img
               src={lightLogo}
               alt="ZenxPOS"
@@ -138,7 +151,7 @@ function Drawer({
           </div>
         </div>
         <button
-          className="p-2 lg:hidden"
+          className="absolute right-2 p-2 lg:hidden"
           aria-label="Close menu"
           onClick={onClose}
         >
@@ -221,6 +234,7 @@ function Drawer({
                 <div className={group && !query ? 'drawer-children' : ''}>
                   {items.map((item) => {
                     const active = item.path === current.path
+                    const OutlineIcon = theme === 'light' && !active && lightMenuIcons[item.label]
                     const icon = ICON_MAP[item.label]
                     const file =
                       item.icon ||
@@ -240,11 +254,15 @@ function Drawer({
                         aria-current={active ? 'page' : undefined}
                         className="drawer-row"
                       >
-                        <img
-                          className="size-[19px] shrink-0 object-contain"
-                          alt=""
-                          src={iconUrl(file)}
-                        />
+                        {OutlineIcon ? (
+                          <OutlineIcon size={19} strokeWidth={1.6} aria-hidden="true" />
+                        ) : (
+                          <img
+                            className="size-[19px] shrink-0 object-contain"
+                            alt=""
+                            src={iconUrl(file)}
+                          />
+                        )}
                         {!compact && item.label}
                       </Link>
                     )
@@ -279,27 +297,25 @@ function Drawer({
             )}
           </Link>
         )}
-        <div className="flex items-center justify-between border-t border-[var(--border-color)] pt-3">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-color)] pt-3">
           {!compact && (
             <Link
               to="/about"
               onClick={onClose}
               aria-current={current.path === '/about' ? 'page' : undefined}
-              className="space-y-1 pl-2 text-sm font-semibold hover:underline"
+              className="drawer-row drawer-about min-w-0 flex-1"
             >
+              <Info size={19} aria-hidden="true" />
               <span>About ZenxPOS</span>
-              <span className="block text-xs font-normal text-[color:var(--muted-color)]">
-                ZenxPOS Web v{version}
-              </span>
             </Link>
           )}
           <button
-            className="grid h-10 w-11 place-items-center rounded-xl bg-red-400/10 hover:bg-red-400/20"
+            className="drawer-logout grid h-10 w-11 place-items-center rounded-xl bg-red-400/10 text-white hover:bg-red-400/20"
             onClick={() => open('Logout')}
             aria-label="Logout"
             title="Logout"
           >
-            <img src={iconUrl('LogoutIcon')} className="size-5" alt="" />
+            <LogOut size={20} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -363,11 +379,9 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
           className="flex cursor-pointer items-center gap-2 font-semibold"
           aria-label="Account menu"
         >
-          <img
-            className="size-10 rounded-full bg-[var(--input-bg)] p-2"
-            alt=""
-            src={iconUrl('account')}
-          />
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--input-bg)] text-[var(--text-color)]">
+            <UserRound size={22} aria-hidden="true" />
+          </span>
           <span className="hidden max-w-40 truncate text-sm sm:block">
             {user.name || user.userName}
           </span>
@@ -437,6 +451,16 @@ export default function Workspace({ resumePath, renewal }) {
   }
   const [plan, setPlan] = useState({})
   const [drawer, setDrawer] = useState(false)
+  const mobileScroll = useRef({})
+  const showMobileMenu = useCallback((node) => {
+    if (!node.open) node.showModal()
+    const menu = node.querySelector('nav')
+    const area = node.dataset.area
+    menu.scrollTop = mobileScroll.current[area] ?? 0
+    return () => {
+      mobileScroll.current[area] = menu.scrollTop
+    }
+  }, [])
   const [collapsed, setCollapsed] = useState(false)
   const [dialog, setDialog] = useState('')
   const [renewals, setRenewals] = useState(0)
@@ -524,7 +548,8 @@ export default function Workspace({ resumePath, renewal }) {
   }, [])
   const sidebar = (compact) => (
     <Drawer
-      key={pathname}
+      key={current.area ? 'purchase' : 'main'}
+      theme={theme}
       compact={compact}
       expand={() => setCollapsed(false)}
       current={current}
@@ -561,9 +586,8 @@ export default function Workspace({ resumePath, renewal }) {
       </aside>
       {drawer && (
         <dialog
-          ref={(node) => {
-            if (node && !node.open) node.showModal()
-          }}
+          ref={showMobileMenu}
+          data-area={current.area ? 'purchase' : 'main'}
           onCancel={close}
           onClick={(e) => {
             if (e.target === e.currentTarget) close()
@@ -643,7 +667,7 @@ export default function Workspace({ resumePath, renewal }) {
                     />
                   ) : destinationNames.includes(page.name) ? (
                     <Suspense fallback={<p>Loading...</p>}>
-                      <Destination key={page.name} page={page} pages={pages} />
+                      <Destination purchaseLocked={Boolean(locked)} key={page.name} page={page} pages={pages} open={open} />
                     </Suspense>
                   ) : (
                     <section className="space-y-4 retail-panel p-7">

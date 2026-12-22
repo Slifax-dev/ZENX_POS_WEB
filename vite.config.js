@@ -5,6 +5,26 @@ import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ command, mode, isPreview }) => {
   const config = { plugins: [react(), tailwindcss()] }
+  const siteUrl = loadEnv(mode, import.meta.dirname).VITE_SITE_URL
+  const domain = env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL
+  if (siteUrl || domain) {
+    const origin = new URL(siteUrl || `https://${domain}`).origin
+    config.plugins.push({
+      name: 'social-preview-url',
+      generateBundle: {
+        order: 'post',
+        handler(_, bundle) {
+          const html = bundle['index.html']
+          if (!html) return
+          // Vite has already resolved the logo to its hashed asset path.
+          html.source = html.source.replace(
+            /(<meta property="og:image" content=")(\/[^"]+)"/,
+            (_, prefix, path) => `${prefix}${new URL(path, origin).href}"`
+          )
+        },
+      },
+    })
+  }
   if (command === 'serve' && !isPreview && mode === 'development') {
     const { VITE_API_BASE_URL: target } = loadEnv(mode, import.meta.dirname)
     if (!target) throw new Error('Missing VITE_API_BASE_URL')

@@ -1,0 +1,123 @@
+﻿.products[hidden],
+.products [hidden],
+dialog.products:not([open]) {
+  display: none;
+}
+.products button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  white-space: nowrap;
+}
+.products button svg {
+  width: 16px;
+  height: 16px;
+}
+.products td button {
+  padding: 6px;
+  min-height: 32px;
+}
+.products :is(th, td) {
+  padding: 6px 10px;
+}
+.products .tools {
+  align-items: center;
+}
+.products .tools label {
+  max-width: 100%;
+}
+.products .product-section,
+.products .product-modal,
+.product-modal.products {
+  background: var(--dropdown-bg);
+  color: var(--text-color);
+  border: var(--line);
+  padding: 14px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.products .product-section {
+  background: var(--input-bg);
+  scroll-margin-top: 12px;
+}
+.products .product-body {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+}
+.products .product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.products .product-grid :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.products .product-grid input[readonly] {
+  color: var(--muted-color);
+}
+.products button.product-heading {
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 24px;
+  justify-content: space-between;
+  white-space: normal;
+  text-align: left;
+}
+.products label.product-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.products .product-choice input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--blue);
+}
+.product-modal {
+  width: min(94vw, 980px);
+  margin: auto;
+  max-height: 90dvh;
+  overflow: auto;
+}
+.product-modal.small {
+  width: min(94vw, 460px);
+}
+.product-modal.small[open] {
+  display: grid;
+  gap: 12px;
+}
+.product-modal::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.products summary {
+  cursor: pointer;
+}
+.products form {
+  min-width: 0;
+}
+.products form input {
+  min-width: 0;
+}
+.products .product-section > p {
+  margin: 8px 0;
+}
+@media print {
+  .products .tools {
+    display: none;
+  }
+  .products table td {
+    white-space: pre-line;
+  }
+}

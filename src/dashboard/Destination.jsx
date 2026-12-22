@@ -1,19 +1,53 @@
+import BrandScreen from '../screens/BrandScreen'
+import UnitScreen from '../screens/UnitScreen'
+import SizeScreen from '../screens/SizeScreen'
+import ColorScreen from '../screens/ColorScreen'
+import TeamScreen from '../screens/TeamScreen'
+import SalesManScreen from '../screens/SalesManScreen'
+import TaxScreen from '../screens/TaxScreen'
+import PaymentModeScreen from '../screens/PaymentModeScreen'
+import RoleMasterScreen from '../screens/RoleMasterScreen'
+import ExpensesHeadScreen from '../screens/ExpensesHeadScreen'
+import CustomerScreen from '../screens/CustomerScreen'
+import UserScreen from '../screens/UserScreen'
+import RoleAccessScreen from '../screens/RoleAccessScreen'
+import SubCategoryScreen from '../screens/SubCategoryScreen'
+import CategoryScreen from '../screens/CategoryScreen'
 import './Destinations.css'
 import { Link } from 'react-router-dom'
-import { Catalog } from './Catalog'
+import ProductScreen from '../screens/ProductScreen'
 import { DayClose } from './DayClose'
-import { Payments, Expenses } from './Daily'
+import { Expenses } from './Expenses'
+import { Payments } from './Daily'
 import { Billing } from './Billing'
+const masters = {
+  BrandScreen,
+  UnitScreen,
+  SizeScreen,
+  ColorScreen,
+  TeamScreen,
+  SalesManScreen,
+  TaxScreen,
+  PaymentModeScreen,
+  RoleMasterScreen,
+  ExpensesHeadScreen,
+  CustomerScreen,
+  UserScreen,
+  RoleAccessScreen,
+}
 const screens = {
   BillingScreen: Billing,
   DayCloseScreen: DayClose,
-  ProductScreen: Catalog,
-  CustomerScreen: Catalog,
   ExpenseScreen: Expenses,
-  ExpensesHeadScreen: Catalog,
   PaymentCollectionScreen: Payments,
 }
-export default function Destination({ page, pages }) {
+export default function Destination({ page, pages, open, purchaseLocked }) {
+  if (page.name === 'ProductScreen')
+    return <ProductScreen purchaseLocked={purchaseLocked} />
+  if (page.name === 'SubCategoryScreen') return <SubCategoryScreen />
+  if (page.name === 'CategoryScreen') return <CategoryScreen />
+  const Master = masters[page.name]
+  if (Master) return <Master open={open} />
   const Screen = screens[page.name]
   if (Screen === DayClose) return <DayClose />
   return (
