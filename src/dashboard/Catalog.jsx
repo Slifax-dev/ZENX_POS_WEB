@@ -39,13 +39,6 @@ const config = {
       discount: 'Discount %',
     },
   },
-  ExpensesHeadScreen: {
-    list: api.zenxposGetExpenseHeads,
-    key: 'expenseHeads',
-    detail: api.zenxposGetExpenseHeadById,
-    title: 'expense head',
-    columns: { expenseHead: 'Expense head' },
-  },
 }
 const controls = {
   allowWeighingScale: 'Weighing scale',
@@ -507,13 +500,7 @@ export function Catalog({ name }) {
             'outstandingAmount',
           ])
             f[k] = Number(f[k])
-        const url = customer
-          ? record.id
-            ? api.zenxposUpdateCustomer
-            : api.zenxposAddCustomer
-          : record.id
-          ? api.zenxposUpdateExpenseHead
-          : api.zenxposAddExpenseHead
+        const url = record.id ? api.zenxposUpdateCustomer : api.zenxposAddCustomer
         await result(postMethod(url, f))
       }
       toast.success('Saved')
@@ -556,17 +543,8 @@ export function Catalog({ name }) {
             </label>
             {product ? (
               <ProductFields record={record} selectVariant={selectVariant} />
-            ) : customer ? (
-              <CustomerFields d={record} />
             ) : (
-              <label>
-                Expense head
-                <input
-                  required
-                  name="expenseHead"
-                  defaultValue={record.expenseHead}
-                />
-              </label>
+              <CustomerFields d={record} />
             )}
             {!product && <button className="primary">Save</button>}
             <button type="button" onClick={() => edit(null)}>
