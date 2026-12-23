@@ -1,4 +1,6 @@
+import {moduleNames} from '../modules/routes.js'
 export const destinationNames = [
+  ...moduleNames,
   'CategoryScreen',
   'SubCategoryScreen',
   'BrandScreen',
@@ -13,6 +15,12 @@ export const destinationNames = [
   'UserScreen',
   'RoleAccessScreen',
   'BillingScreen',
+  'CouponScreen',
+  'HappyHourScreen',
+  'BillBusterScreen',
+  'GroupWiseDiscountScreen',
+  'ItemWiseDiscountScreen',
+  'PurchaseWiseSchemesScreen',
   'DayCloseScreen',
   'ProductScreen',
   'CustomerScreen',

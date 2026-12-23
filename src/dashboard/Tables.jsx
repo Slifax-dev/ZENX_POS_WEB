@@ -7,8 +7,24 @@ export function Status({ query }) {
       </p>
     )
 }
-export function Table({ rows = [], columns, actions }) {
+export function Table({ rows = [], columns, actions, grid }) {
   if (!rows.length) return <p>No records found.</p>
+  if (grid)
+    return (
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {rows.map((r, i) => (
+          <article className="retail-panel space-y-2" key={i}>
+            {Object.entries(columns).map(([k, title]) => (
+              <div className="flex justify-between gap-2" key={k}>
+                <strong>{title}</strong>
+                <span>{r[k]}</span>
+              </div>
+            ))}
+            {actions?.(r, i)}
+          </article>
+        ))}
+      </div>
+    )
   return (
     <div className="overflow-x-auto">
       <table>

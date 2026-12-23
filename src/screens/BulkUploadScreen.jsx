@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import api from '../api/apiServices'
 import { postMethod, getMethod } from '../api/axiosInstance'
 import { result, useAction } from '../dashboard/operations'
-export default function BulkUploadScreen({ onClose }) {
+export default function BulkUploadScreen({ onClose, onAdd }) {
   const { busy, run } = useAction()
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
@@ -27,6 +27,8 @@ export default function BulkUploadScreen({ onClose }) {
     const form = e.currentTarget
     if (!file || !file.name.toLowerCase().endsWith('.csv'))
       return setError('Select a CSV file.')
+    if (file.size > 5 * 1024 * 1024)
+      return setError('CSV must be 5 MB or smaller.')
     run(async () => {
       const body = new FormData()
       body.append('file', file)
@@ -45,10 +47,18 @@ export default function BulkUploadScreen({ onClose }) {
   return (
     <section className="pos-page retail-panel products">
       <div className="tools justify-between">
-        <h2>Bulk Upload</h2>
-        <button disabled={busy} onClick={onClose}>
-          Manage Products
-        </button>
+        <div>
+          <h2>Product Bulk Upload</h2>
+          <small>Create or manage products</small>
+        </div>
+        <div className="tools">
+          <button disabled={busy} onClick={onClose}>
+            Manage Products
+          </button>
+          <button className="primary" disabled={busy} onClick={onAdd}>
+            Add New Product
+          </button>
+        </div>
       </div>
       <div className="product-section">
         <h3>1. Download sample CSV</h3>

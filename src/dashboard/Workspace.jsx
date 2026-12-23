@@ -1,3 +1,4 @@
+import { useIdleSignOut } from './useIdleSignOut'
 import './Workspace.css'
 import { destinationNames } from './destinationNames'
 import { ICON_MAP, iconUrl } from './icons'
@@ -426,6 +427,7 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
 }
 
 export default function Workspace({ resumePath, renewal }) {
+  useIdleSignOut()
   const user = useSelector((s) => s.auth.user) ?? { permissions: [] }
   const dispatch = useDispatch()
   const { pathname } = useLocation()
@@ -675,12 +677,12 @@ export default function Workspace({ resumePath, renewal }) {
                       canSee={canSee}
                       open={open}
                     />
-                  ) : destinationNames.includes(page.name) ? (
+                  ) : destinationNames.includes(page.name) && !(page.area && locked) ? (
                     <Suspense fallback={<p>Loading...</p>}>
                       <Destination
                         key={page.name}
                         onAccessChange={() => refreshAccess((n) => n + 1)}
-                        purchaseLocked={Boolean(locked)}
+                        purchaseLocked={Boolean(locked)} plan={{...plan,canRequest:canSubscribe}} showDrawer={()=>setDrawer(true)}
                         page={page}
                         pages={pages}
                         open={open}

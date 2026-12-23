@@ -19,6 +19,7 @@
   zenxposGetProductCodePreview: 'api/getProductCodePreview',
   zenxposGetProductByID: 'api/getProductById',
   zenxposGetProducts: 'api/getProducts',
+  zenxposDeleteVariant: 'api/deleteVariant',
   zenxposAddVariant: 'api/addVariant',
   zenxposUpdateProduct: 'api/updateProduct',
   zenxposUpdateVariant: 'api/updateProductVariant',

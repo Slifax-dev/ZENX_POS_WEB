@@ -1,6 +1,15 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Barcode, Plus, Pencil } from 'lucide-react'
+import {
+  Barcode,
+  Plus,
+  Pencil,
+  Trash2,
+  Check,
+  Package,
+  ChevronDown,
+  ChevronLeft,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import api from '../api/apiServices'
 import { postMethod } from '../api/axiosInstance'
@@ -43,6 +52,14 @@ const titles = {
   billing: 'Billing Controls',
   purchase: 'Purchase & Suppliers',
 }
+const hints = {
+  allowWeighingScale: 'Read the quantity from a weighing scale',
+  allowDecimals: 'Sell fractional quantities such as 0.5',
+  allowDiscount: 'Cashiers can discount this item',
+  allowPriceOverride: 'Cashiers can change the price at billing',
+  kotRequired: 'Include this item on kitchen order tickets',
+  kit: 'Use this product as a kit with one variant',
+}
 const priceLabels = {
   basicCost: 'Basic Cost',
   costPrice: 'Cost Price',
@@ -75,13 +92,17 @@ function ImagePicker({ file, change, original, removed }) {
         <input
           type="file"
           ref={input}
-          accept=".png,.jpg,.jpeg,.svg"
+          accept=".png,.jpg,.jpeg,.webp"
           onChange={(e) => {
             const f = e.target.files[0]
             if (!f) return
-            if (!/\.(png|jpe?g|svg)$/i.test(f.name)) {
+            if (!/\.(png|jpe?g|webp)$/i.test(f.name)) {
               e.target.value = ''
-              return toast.error('Choose a PNG, JPG or SVG image.')
+              return toast.error('Choose a PNG, JPG or WebP image.')
+            }
+            if (f.size > 2 * 1024 * 1024) {
+              e.target.value = ''
+              return toast.error('Product image must be 2 MB or smaller.')
             }
             change(f)
           }}
@@ -214,7 +235,7 @@ export default function NewProductScreen({
   const [index, choose] = useState(-1)
   const [quick, setQuick] = useState('')
   const [scan, setScan] = useState(false)
-  const [open, setOpen] = useState({ basic: !id })
+  const [open, setOpen] = useState({ basic: true })
   const [purchase, setPurchase] = useState(null)
   const [stale, setStale] = useState(false)
   const [changed, setChanged] = useState(false)
@@ -258,19 +279,62 @@ export default function NewProductScreen({
     (k) => k !== 'purchase' || !purchaseLocked
   )
   const all = steps.every((k) => open[k])
-  const completed =
-    Number(
-      Boolean(
-        productCode &&
-          form.productShortName?.trim() &&
-          form.productFullName?.trim().length >= 3 &&
-          form.categoryId &&
-          form.unitTypeId &&
-          form.taxId &&
-          /^\d{2,8}$/.test(form.hsnCode)
-      )
-    ) + Number(rows.length > 0)
+  const basicComplete = Number(
+    Boolean(
+      productCode &&
+        form.productShortName?.trim() &&
+        form.productFullName?.trim().length >= 3 &&
+        form.categoryId &&
+        form.unitTypeId &&
+        form.taxId &&
+        /^\d{2,8}$/.test(form.hsnCode)
+    )
+  )
+  const completed = basicComplete + Number(rows.length > 0)
+  const enabled = Object.values(billing).filter(Boolean).length
+  const done = {
+    basic: basicComplete,
+    variant: rows.length > 0,
+    billing: !!id || enabled > 0,
+    purchase:
+      sourcing.suppliers.length > 0 ||
+      Object.values(sourcing.rows).some(
+        (v) =>
+          v.purchaseUnit ||
+          Number(v.minStock) > 0 ||
+          Number(v.maxStock) > 0 ||
+          Number(v.conversion) > 1
+      ),
+  }
+  const summaries = {
+    basic:
+      [
+        form.productShortName,
+        lookups.categoryId.data?.categories?.find(
+          (c) => String(c.id) === String(form.categoryId)
+        )?.categoryName,
+        rate != null ? 'GST ' + rate + '%' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Name, category, unit, HSN and tax',
+    variant: rows.length
+      ? rows.length + ' variant' + (rows.length === 1 ? '' : 's') + ' added'
+      : 'Add at least one variant with pack size and prices',
+    billing:
+      enabled + ' of ' + Object.keys(controls).length + ' controls turned on',
+    purchase:
+      sourcing.suppliers.length + ' suppliers · Stock limits and conversion',
+  }
+  const [activeStep, setActiveStep] = useState('basic')
+  function badge(k) {
+    return (
+      <span className={'step-number' + (done[k] ? ' is-done' : '')}>
+        {done[k] ? <Check aria-label="Complete" /> : steps.indexOf(k) + 1}
+      </span>
+    )
+  }
   function focus(key) {
+    setActiveStep(key)
     setOpen((p) => ({ ...p, [key]: true }))
     requestAnimationFrame(() =>
       document
@@ -317,21 +381,24 @@ export default function NewProductScreen({
         <button
           className="product-heading"
           aria-expanded={!!open[key]}
-          onClick={() => setOpen({ ...open, [key]: !open[key] })}
+          onClick={() => {
+            setActiveStep(key)
+            setOpen({ ...open, [key]: !open[key] })
+          }}
         >
-          <strong>
-            {steps.indexOf(key) + 1}. {titles[key]}
-          </strong>
-          <span>
-            {key === 'variant'
-              ? rows.length + ' saved '
-              : key === 'billing'
-              ? Object.values(billing).filter(Boolean).length + ' enabled '
-              : key === 'purchase'
-              ? sourcing.suppliers.length + ' suppliers '
-              : ''}
-            {open[key] ? '−' : '+'}
+          {badge(key)}
+          <span className="section-copy">
+            <strong>{titles[key]}</strong>
+            <small>{summaries[key]}</small>
           </span>
+          <span className={'section-state' + (done[key] ? ' is-done' : '')}>
+            {done[key]
+              ? 'Completed'
+              : key === 'purchase'
+              ? 'Optional'
+              : 'Pending'}
+          </span>
+          <ChevronDown className={open[key] ? 'rotate-180' : ''} />
         </button>
         <div hidden={!open[key]} className="product-body">
           {children}
@@ -377,9 +444,61 @@ export default function NewProductScreen({
       postMethod(api.zenxposGetProductByID, { productId: id })
     )
     if (!Array.isArray(data?.variants))
-      throw Error('Variant saved. Reload product details before continuing.')
+      throw Error('Reload product details before continuing.')
     setRows(variantRows(data, data.productDetails?.unitTypeName || unit))
     setStale(false)
+  }
+  function removeVariant(row, i) {
+    if (dirty || stale || busy) return
+    if (id) {
+      if (
+        !Number.isSafeInteger(Number(row.variantId)) ||
+        Number(row.variantId) <= 0
+      )
+        return toast.error('Reload the product to find this variant.')
+      if (rows.length === 1)
+        return toast.error('A product must have at least one variant.')
+      if (Number(row.variantQty ?? 0) !== 0)
+        return toast.error(
+          'This variant has stock. Reconcile the quantity before deleting it.'
+        )
+    }
+    if (
+      !confirm(
+        id
+          ? 'Delete ' +
+              row.variantCode +
+              ' (' +
+              row.packSize +
+              ') from ' +
+              original.productFullName +
+              '? This takes effect immediately.'
+          : 'Remove this unsaved variant?'
+      )
+    )
+      return
+    run(async () => {
+      if (id)
+        await result(
+          postMethod(api.zenxposDeleteVariant, {
+            variantId: Number(row.variantId),
+          })
+        )
+      setRows((current) => current.filter((_, j) => j !== i))
+      resetVariant()
+      if (purchase) {
+        const next = { ...purchase.rows }
+        delete next[row.variantId || row.variantCode]
+        setPurchase({ ...purchase, rows: next })
+      }
+      if (id) {
+        setStale(true)
+        preview.refresh()
+        source.refresh()
+        toast.success('Variant deleted')
+        await reload()
+      } else setChanged(true)
+    })
   }
   function saveVariant() {
     run(async () => {
@@ -532,20 +651,21 @@ export default function NewProductScreen({
   }
   function status(value, change, label) {
     return (
-      <div role="radiogroup" aria-label={label} className="tools">
-        <strong>{label}</strong>
-        {['Active', 'Inactive'].map((l, i) => (
-          <label className="product-choice" key={l}>
-            <input
-              type="radio"
-              name={label}
-              checked={Number(value) === 1 - i}
-              onChange={() => change(1 - i)}
-            />
-            {l}
-          </label>
-        ))}
-      </div>
+      <label className="product-choice product-status">
+        <span>
+          {label}
+          <small className="block">
+            {Number(value) ? 'Active' : 'Inactive'}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={label}
+          checked={Number(value) === 1}
+          onChange={(e) => change(Number(e.target.checked))}
+        />
+      </label>
     )
   }
   function close() {
@@ -555,26 +675,37 @@ export default function NewProductScreen({
   return (
     <section className="pos-page retail-panel products">
       <div className="tools justify-between">
-        <h2>{id ? 'Edit' : 'Add New'} Product</h2>
+        <div className="product-title">
+          <span>{id ? <Pencil /> : <Package />}</span>
+          <div>
+            <h2>{id ? 'Edit' : 'Add'} Product</h2>
+            <small>
+              {id
+                ? 'Update product details, variants and controls'
+                : 'Create or manage products'}
+            </small>
+          </div>
+        </div>
         <div className="tools">
-          {ai && !id && (
+          {ai && (
             <AiButton name={form.productFullName || ''} onApply={applyAI} />
           )}
           <button disabled={busy} onClick={close}>
-            Manage Products
+            <ChevronLeft /> Manage Products
           </button>
         </div>
       </div>
       <Status query={preview} />
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
-        <div className="tools">
-          {steps.map((k, i) => (
+        <div className="product-steps" aria-label="Product sections">
+          {steps.map((k) => (
             <button
               key={k}
-              className={open[k] ? 'primary' : ''}
+              aria-current={activeStep === k ? 'step' : undefined}
               onClick={() => focus(k)}
             >
-              {i + 1}. {titles[k]}
+              {badge(k)}
+              {titles[k]}
             </button>
           ))}
           <button
@@ -590,7 +721,7 @@ export default function NewProductScreen({
           <>
             <div className="product-grid">
               <label>
-                Product Code
+                Product Code *
                 <input readOnly value={productCode} />
               </label>
               {['productShortName', 'productFullName'].map((key, i) => (
@@ -612,11 +743,11 @@ export default function NewProductScreen({
               {picker('brandId')}
               {picker('unitTypeId', true)}
               <label>
-                QOH
+                QOH (Qty on Hand)
                 <input readOnly value={form.qoh ?? 0} />
               </label>
               <label>
-                HSN *
+                HSN Code *
                 <input
                   name="hsnCode"
                   inputMode="numeric"
@@ -628,22 +759,22 @@ export default function NewProductScreen({
                 />
               </label>
               {picker('taxId', true)}
+              <ImagePicker
+                file={file}
+                change={(f) => {
+                  setFile(f)
+                  remove(!f)
+                  setChanged(true)
+                }}
+                removed={removed}
+                original={original.productImage}
+              />
+              {status(
+                form.status,
+                (status) => patch({ status }),
+                'Product Status'
+              )}
             </div>
-            <ImagePicker
-              file={file}
-              change={(f) => {
-                setFile(f)
-                remove(!f)
-                setChanged(true)
-              }}
-              removed={removed}
-              original={original.productImage}
-            />
-            {status(
-              form.status,
-              (status) => patch({ status }),
-              'Product Status'
-            )}
             <div className="tools justify-end">
               <button onClick={() => focus('variant')}>
                 Next · Variant & Pricing
@@ -656,17 +787,44 @@ export default function NewProductScreen({
           <>
             <div className="tools justify-between">
               <h3>{index < 0 ? 'New Variant' : 'Editing ' + code}</h3>
-              <button onClick={() => switchVariant(-1)}>
+              <button disabled={stale} onClick={() => switchVariant(-1)}>
                 <Plus />
                 New Variant
               </button>
             </div>
+            {rows.length > 0 && (
+              <div className="variant-cards" aria-label="Select variant">
+                {rows.map((v, i) => (
+                  <button
+                    key={v.variantId || v.variantCode}
+                    aria-pressed={i === index}
+                    disabled={stale}
+                    onClick={() => switchVariant(i)}
+                  >
+                    <span>
+                      <strong>
+                        {i + 1}. {formatPackSizeWithUnit(v.packSize, unit)}
+                      </strong>
+                      <Pencil />
+                      <i
+                        className={Number(v.status) ? 'active' : ''}
+                        title={Number(v.status) ? 'Active' : 'Inactive'}
+                      />
+                    </span>
+                    <small>
+                      CP {money(v.costPrice)} · MRP {money(v.mrp)} · SP{' '}
+                      {money(v.salePrice)}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
             {id && (
               <small>Saving a variant updates this product immediately.</small>
             )}
             {stale && (
               <button onClick={() => run(reload)}>
-                Variant saved. Retry loading variants
+                Retry loading updated variants
               </button>
             )}
             <div className="product-grid">
@@ -694,12 +852,21 @@ export default function NewProductScreen({
                 </span>
               </label>
               <label>
+                Variant Qty
+                <input readOnly value={draft.variantQty ?? 0} />
+              </label>
+              <label>
                 Pack Size *
                 <span className="flex items-center gap-1">
                   <input
                     name="packSize"
+                    maxLength={40}
                     value={draft.packSize ?? ''}
-                    onChange={(e) => variant({ packSize: e.target.value })}
+                    onChange={(e) =>
+                      variant({
+                        packSize: e.target.value.replace(/[^A-Za-z0-9. ]/g, ''),
+                      })
+                    }
                   />
                   {unit}
                 </span>
@@ -730,10 +897,6 @@ export default function NewProductScreen({
                   />
                 </label>
               ))}
-              <label>
-                Variant Qty
-                <input readOnly value={draft.variantQty ?? 0} />
-              </label>
               <label>
                 Priority *
                 <input
@@ -778,8 +941,10 @@ export default function NewProductScreen({
             <h3>All Variants ({rows.length})</h3>
             <Table
               columns={{
-                variantCode: 'Code',
-                eanCode: 'EAN',
+                serial: 'S.No',
+                variantCode: 'Variant Code',
+                eanCode: 'EAN Code',
+                variantQty: 'Variant Qty',
                 packSize: 'Pack Size',
                 costPrice: 'Cost',
                 mrp: 'MRP',
@@ -788,8 +953,10 @@ export default function NewProductScreen({
                 priority: 'Priority',
                 status: 'Status',
               }}
-              rows={rows.map((v) => ({
+              rows={rows.map((v, i) => ({
                 ...v,
+                serial: i + 1,
+                variantQty: v.variantQty ?? 0,
                 packSize: formatPackSizeWithUnit(v.packSize, unit),
                 costPrice: money(v.costPrice),
                 salePrice: money(v.salePrice),
@@ -806,23 +973,21 @@ export default function NewProductScreen({
                   >
                     <Pencil />
                   </button>
-                  {!id && (
-                    <button
-                      disabled={dirty}
-                      onClick={() => {
-                        if (!confirm('Remove this unsaved variant?')) return
-                        setRows(rows.filter((_, j) => j !== i))
-                        resetVariant()
-                        if (purchase) {
-                          const next = { ...purchase.rows }
-                          delete next[row.variantCode]
-                          setPurchase({ ...purchase, rows: next })
-                        }
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
+                  <button
+                    className="variant-remove"
+                    disabled={dirty || stale}
+                    aria-label={(id ? 'Delete ' : 'Remove ') + row.variantCode}
+                    title={
+                      dirty
+                        ? 'Save or clear variant changes first'
+                        : id
+                        ? 'Delete variant'
+                        : 'Remove variant'
+                    }
+                    onClick={() => removeVariant(row, i)}
+                  >
+                    <Trash2 />
+                  </button>
                 </>
               )}
             />
@@ -837,11 +1002,12 @@ export default function NewProductScreen({
           'billing',
           <>
             {' '}
-            <div className="product-grid">
+            <div className="product-grid control-grid">
               {Object.entries(controls).map(([key, label]) => (
                 <label className="product-choice" key={key}>
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={!!billing[key]}
                     onChange={(e) => {
                       setBilling({
@@ -851,7 +1017,10 @@ export default function NewProductScreen({
                       setChanged(true)
                     }}
                   />
-                  {label}
+                  <span>
+                    {label}
+                    <small className="block">{hints[key]}</small>
+                  </span>
                 </label>
               ))}
             </div>
@@ -883,8 +1052,9 @@ export default function NewProductScreen({
               )}
             </>
           )}
-        <div className="tools justify-end">
-          <div className="mr-auto grid gap-1">
+        <div className="tools product-footer">
+          <button onClick={close}>Cancel</button>
+          <div className="grid gap-1">
             <progress
               className="w-full accent-[var(--blue)]"
               aria-label="Product progress"
@@ -893,7 +1063,6 @@ export default function NewProductScreen({
             />
             <small>{completed} of 2 required sections complete</small>
           </div>
-          <button onClick={close}>Cancel</button>
           <button
             className="primary"
             disabled={stale || !productCode || (!!id && dirty)}

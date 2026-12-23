@@ -79,3 +79,5 @@ export async function changeMethod(url, params = {}) {
 }
 
 export default client
+
+export async function downloadFile(url){return (await client.get(url,{responseType:'blob'})).data}

@@ -1,4 +1,12 @@
-import { useState } from 'react'
+import {
+  billColumns,
+  displayLine,
+  actions,
+  shortcut,
+} from './billingPreferences'
+import { Modal } from '../screens/PromotionShared'
+import { billBusterChoices } from './billBuster'
+import { useState, useRef, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { subDays, format } from 'date-fns'
@@ -65,11 +73,12 @@ export function Billing({ pages }) {
 const idOf = (m) => m.paymentModeId ?? m.id
 function Sale() {
   const { allowDiscount, allowPriceOverride } = useSelector((s) => s.roleAccess)
+  const [offers, setOffers] = useState(null)
   const [customer, setCustomer] = useState(null)
   const [customerText, findCustomer] = useState('')
   const [smId, setSm] = useState('')
   const [search, setSearch] = useState(null)
-  const [payment, setPayment] = useState('')
+  const [payment, setPayment] = useState(null)
   const [receipt, setReceipt] = useState(null)
   const [cleanup, setCleanup] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -96,7 +105,8 @@ function Sale() {
   }))
   const live = rows.filter((r) => !Number(r.voidFlag))
   const methods = modes.data?.paymentModes || []
-  const mode = methods.find((m) => String(idOf(m)) === payment)
+  const preferred = payment ?? String(settings.data?.paymentModeId ?? '')
+  const mode = methods.find((m) => String(idOf(m)) === preferred)
   const subtotal =
     Number(d.subTotal) ||
     live.reduce((n, r) => n + Number(r.qty) * Number(r.salePrice), 0)
@@ -197,6 +207,39 @@ function Sale() {
       cart.refresh()
     })
   }
+  const columns = useData(api.zenxposGetBillCols)
+  const mappings = useData(api.zenxposGetShortcutKeys)
+  const billRef = useRef(null)
+  const [help, setHelp] = useState(false)
+  useEffect(() => {
+    if (receipt || busy || offers || uncertain) return
+    function handle(e) {
+      if (help) {
+        if (e.key === 'Escape') setHelp(false)
+        return
+      }
+      const action = shortcut(
+        e,
+        Array.isArray(mappings.data) ? mappings.data : []
+      )
+      if (!action || billRef.current?.disabled) return
+      e.preventDefault()
+      if (action === 'help') return setHelp(true)
+      const line = e.target.closest?.('tr,article')
+      const target = ['clear', 'discount'].includes(action)
+        ? billRef.current
+        : line?.querySelector('[data-line]')
+        ? line
+        : Array.from(
+            billRef.current.querySelectorAll('[data-line="active"]')
+          ).at(-1)
+      const button = target?.querySelector('[data-action="' + action + '"]')
+      if (button && !button.disabled) button.click()
+      else toast.info('Action unavailable for this bill or item')
+    }
+    window.addEventListener('keydown', handle)
+    return () => window.removeEventListener('keydown', handle)
+  }, [mappings.data, busy, receipt, offers, uncertain, help])
   if (receipt)
     return (
       <>
@@ -233,7 +276,7 @@ function Sale() {
             onClick={() => {
               setReceipt(null)
               setCustomer(null)
-              setPayment('')
+              setPayment(null)
               setSm('')
               findCustomer('')
             }}
@@ -254,7 +297,44 @@ function Sale() {
           retrying.
         </p>
       )}
+      <button
+        type="button"
+        className="retail-button"
+        onClick={() => setHelp(true)}
+      >
+        Keyboard shortcuts
+      </button>
+      {help && (
+        <Modal title="Billing shortcuts" close={() => setHelp(false)}>
+          <p>
+            Focus a row button to target that item. Otherwise item shortcuts use
+            the last active item.
+          </p>
+          <Status query={mappings} />
+          <Table
+            columns={{
+              shortKey: 'Key',
+              keyName: 'Action',
+              availability: 'Availability',
+            }}
+            rows={(Array.isArray(mappings.data) ? mappings.data : [])
+              .filter((m) => m.shortKey)
+              .map((m) => ({
+                ...m,
+                availability: Object.hasOwn(actions, m.keyName)
+                  ? 'Web billing'
+                  : 'POS device',
+              }))}
+          />
+        </Modal>
+      )}
+      {columns.error && (
+        <div>
+          Using default bill columns. <Status query={columns} />
+        </div>
+      )}
       <fieldset
+        ref={billRef}
         className="min-w-0 space-y-4"
         disabled={busy || !cart.data || !settings.data || uncertain}
       >
@@ -348,22 +428,18 @@ function Sale() {
         )}
         <h3>Current bill</h3>
         <Table
-          rows={rows}
-          columns={{
-            productFullName: 'Product',
-            variantCode: 'Variant',
-            qty: 'Quantity',
-            salePrice: 'Price',
-            discountAmount: 'Discount',
-          }}
+          grid={localStorage.getItem('billingViewMode') === 'grid'}
+          rows={rows.map(displayLine)}
+          columns={billColumns(columns.data)}
           actions={(r) => {
             const id = { productId: r.productId, variantId: r.variantId }
             const voided = Number(r.voidFlag) === 1
             return (
-              <div className="tools">
+              <div className="tools" data-line={voided ? 'void' : 'active'}>
                 {!voided && (
                   <>
                     <button
+                      data-action="qty"
                       onClick={() => {
                         const qty = Number(prompt('Quantity', r.qty))
                         if (
@@ -382,6 +458,7 @@ function Sale() {
                     {allowPriceOverride &&
                       Number(r.allowPriceOverride) === 1 && (
                         <button
+                          data-action="price"
                           onClick={() => {
                             const salePrice = Number(
                               prompt('Sale price', r.salePrice)
@@ -399,6 +476,7 @@ function Sale() {
                   </>
                 )}
                 <button
+                  data-action="void"
                   onClick={() => {
                     if (confirm(voided ? 'Restore item?' : 'Void item?'))
                       change(api.zenxposUpdateVoid, {
@@ -413,8 +491,58 @@ function Sale() {
             )
           }}
         />
+        {allowDiscount && live.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              run(async () => {
+                const schemes = await result(
+                  postMethod(api.zenxposGetApplicableBillBuster, {
+                    totalAmount: total,
+                  })
+                )
+                const choices = billBusterChoices(schemes)
+                if (!choices.length)
+                  return toast.info('No Bill Buster offers for this bill')
+                setOffers(choices)
+              })
+            }
+          >
+            Bill Buster
+          </button>
+        )}
+        {offers && (
+          <Modal title="Apply Bill Buster" close={() => setOffers(null)}>
+            <div className="grid gap-2">
+              {offers.map(({ label, body, product }, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className="retail-button"
+                  onClick={() =>
+                    run(async () => {
+                      await result(
+                        postMethod(
+                          product
+                            ? api.zenxposApplyBillBuster
+                            : api.zenxposUpdateManualDiscount,
+                          body
+                        )
+                      )
+                      setOffers(null)
+                      refresh()
+                    })
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Modal>
+        )}
         {allowDiscount && live.some((r) => Number(r.allowDiscount)) && (
           <button
+            data-action="discount"
             onClick={() => {
               const value = prompt('Discount %', customer?.discount || '0')
               if (value !== null && Number(value) >= 0 && Number(value) <= 100)
@@ -439,7 +567,7 @@ function Sale() {
           <label>
             Payment
             <select
-              value={payment}
+              value={mode ? preferred : ''}
               onChange={(e) => setPayment(e.target.value)}
             >
               <option value="">Select mode</option>
@@ -460,6 +588,7 @@ function Sale() {
             Save bill
           </button>
           <button
+            data-action="clear"
             disabled={!rows.length}
             onClick={() => {
               if (confirm('Clear all items in the current bill?'))

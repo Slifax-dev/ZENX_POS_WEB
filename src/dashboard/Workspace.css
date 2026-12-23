@@ -1,4 +1,17 @@
+/* Module dialogs render under body, outside the workspace element. */
+body:has(.retail-workspace .web-module),
 .retail-workspace {
+  --line: 1px solid var(--border-color);
+  --module-field: #203454;
+  --module-link: #91baff;
+  --module-selected: #223e69;
+  --module-success: var(--green);
+  --module-danger: #ff929c;
+  --module-warning: var(--orange);
+  --module-success-fill: #067647;
+  --module-success-bg: #113d40;
+  --module-warning-bg: #463627;
+  --module-error-bg: #482736;
   color-scheme: dark;
   --page-bg: #0d172b;
   --sidebar-bg: rgba(15, 29, 53, .88);
@@ -19,7 +32,17 @@
   --red: #f16b78;
 }
 
+body:has(.retail-workspace[data-theme="light"] .web-module),
 .retail-workspace[data-theme="light"] {
+  --module-field: var(--input-bg);
+  --module-link: #245bc5;
+  --module-selected: #e5efff;
+  --module-success: #067647;
+  --module-danger: #b42318;
+  --module-warning: #9a4a0b;
+  --module-success-bg: #ecfdf3;
+  --module-warning-bg: #fff6e5;
+  --module-error-bg: #fef3f2;
   color-scheme: light;
   --page-bg: #f3f6fc;
   --sidebar-bg: rgba(255,255,255,.94);

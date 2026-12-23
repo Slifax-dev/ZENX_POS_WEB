@@ -1,5 +1,13 @@
 ﻿import { useState } from 'react'
-import { Eye, Pencil, Plus, Search, RotateCcw, Upload } from 'lucide-react'
+import {
+  Package,
+  Eye,
+  Pencil,
+  Plus,
+  Search,
+  RotateCcw,
+  Upload,
+} from 'lucide-react'
 import api from '../api/apiServices'
 import { postMethod } from '../api/axiosInstance'
 import {
@@ -151,11 +159,16 @@ export default function ProductScreen({ purchaseLocked = true }) {
         className="pos-page retail-panel products"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2>Products</h2>
-            <p className="text-sm text-[var(--muted-color)]">
-              Create or Manage Products
-            </p>
+          <div className="product-title">
+            <span>
+              <Package />
+            </span>
+            <div>
+              <h2>Products</h2>
+              <p className="text-sm text-[var(--muted-color)]">
+                Create or Manage Products
+              </p>
+            </div>
           </div>
           <div className="tools">
             <button disabled={busy} onClick={() => show({ mode: 'bulk' })}>
@@ -350,7 +363,9 @@ export default function ProductScreen({ purchaseLocked = true }) {
           onClose={() => show(null)}
         />
       )}
-      {screen?.mode === 'bulk' && <BulkUploadScreen onClose={close} />}
+      {screen?.mode === 'bulk' && (
+        <BulkUploadScreen onClose={close} onAdd={() => show({ mode: 'add' })} />
+      )}
       {['add', 'edit'].includes(screen?.mode) && (
         <NewProductScreen
           editData={screen.data}

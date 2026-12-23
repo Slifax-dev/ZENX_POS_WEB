@@ -121,3 +121,267 @@ dialog.products:not([open]) {
     white-space: pre-line;
   }
 }
+
+.products .product-title,
+.products .product-steps,
+.products .variant-cards,
+.products .variant-cards button > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.products .product-title > span,
+.products .step-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-color);
+  background: var(--input-bg);
+  border: var(--line);
+}
+.products .product-title > span {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--module-selected);
+  color: var(--module-link);
+}
+.products .product-steps {
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: var(--line);
+}
+.products .product-steps button {
+  flex: 1;
+  padding: 7px 10px;
+  font-weight: 600;
+  gap: 8px;
+  background: none;
+  border-color: transparent;
+}
+.products .product-steps button:last-child {
+  flex: none;
+  color: var(--module-link);
+}
+.products .product-steps button[aria-current] {
+  background: var(--module-selected);
+  color: var(--module-link);
+  border-color: var(--blue);
+}
+.products .product-steps button[aria-current] .step-number:not(.is-done) {
+  color: white;
+  background: var(--blue);
+}
+.products .is-done {
+  background: var(--module-success-bg);
+  color: var(--module-success);
+}
+.products .product-section:has(.product-heading[aria-expanded='true']) {
+  border-color: color-mix(in srgb, var(--blue) 50%, var(--border-color));
+}
+.products button.product-heading {
+  gap: 12px;
+  justify-content: flex-start;
+}
+.products .section-copy {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.products .section-state {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.products .section-state:not(.is-done),
+.products small {
+  color: var(--muted-color);
+}
+.products .product-heading[aria-expanded='true'] svg {
+  color: var(--module-link);
+}
+.products .variant-cards {
+  overflow-x: auto;
+  padding: 1px 1px 6px;
+}
+.products .variant-cards button {
+  display: grid;
+  gap: 7px;
+  flex: none;
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--dropdown-bg);
+}
+.products .variant-cards button[aria-pressed='true'] {
+  background: var(--module-selected);
+  border-color: var(--blue);
+}
+.products .variant-cards strong {
+  margin-right: auto;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.products .variant-cards i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.products .variant-cards i.active {
+  background: var(--green);
+}
+.products .variant-remove {
+  margin-left: 6px;
+  color: var(--module-danger);
+}
+.products .variant-remove:enabled:hover {
+  background: var(--module-error-bg);
+  border-color: var(--red);
+}
+.products .control-grid label {
+  padding: 12px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--dropdown-bg);
+}
+.products .control-grid label:has(:checked) {
+  background: var(--module-selected);
+  border-color: var(--blue);
+}
+.products .product-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  justify-content: space-between;
+  background: var(--dropdown-bg);
+  border: var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+.products .product-footer progress {
+  height: 8px;
+}
+.products .product-body > .overflow-x-auto {
+  border-radius: 10px;
+  border: var(--line);
+}
+.products .product-body td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--dropdown-bg);
+}
+.products .product-body th:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--module-field);
+}
+.products .product-grid input:not([type='checkbox'], [type='radio']),
+.products .product-grid select {
+  background: var(--dropdown-bg);
+}
+@media (max-width: 700px) {
+  .products .product-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .products .product-steps button {
+    white-space: normal;
+    justify-content: flex-start;
+    font-size: 12px;
+    text-align: left;
+    padding: 5px;
+  }
+  .products .product-footer > div {
+    order: -1;
+    width: 100%;
+  }
+  .products .section-state {
+    display: none;
+  }
+  .products .product-section {
+    padding: 10px;
+  }
+}
+
+.products .product-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border: var(--line);
+  border-radius: 12px;
+  background: var(--input-bg);
+}
+.products .product-facts dt {
+  font-size: 0.78rem;
+  color: var(--muted-color);
+}
+.products .product-facts dd {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.products .control-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.products .control-grid label,
+.products .product-status {
+  justify-content: space-between;
+}
+.products .product-status {
+  align-self: center;
+}
+.products .product-choice input[role='switch'] {
+  appearance: none;
+  order: 2;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border: 0;
+  background: var(--muted-color);
+  border-radius: 14px;
+  cursor: pointer;
+  padding: 3px;
+  transition: background 0.15s;
+}
+.products .product-choice input[role='switch']::before {
+  content: '';
+  display: block;
+  background: white;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.products .product-choice input[role='switch']:checked {
+  background: var(--blue);
+}
+.products .product-choice input[role='switch']:checked::before {
+  transform: translateX(16px);
+}
+.products .product-grid input[type='file'] {
+  font-size: 12px;
+}
+.products .product-grid input::file-selector-button {
+  cursor: pointer;
+  color: var(--module-link);
+  font-weight: 600;
+  margin-right: 6px;
+}
+@media (min-width: 1440px) {
+  .products #product-basic .product-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .products .control-grid {
+    grid-template-columns: 1fr;
+  }
+}

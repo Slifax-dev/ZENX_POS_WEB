@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react'
+import { moduleNames } from '../modules/routes'
 import BrandScreen from '../screens/BrandScreen'
 import UnitScreen from '../screens/UnitScreen'
 import SizeScreen from '../screens/SizeScreen'
@@ -20,6 +22,11 @@ import { DayClose } from './DayClose'
 import { Expenses } from './Expenses'
 import { Payments } from './Daily'
 import { Billing } from './Billing'
+import CouponScreen from '../screens/CouponScreen'
+import BillBusterScreen from '../screens/BillBusterScreen'
+import HappyHourScreen from '../screens/HappyHourScreen'
+import WiseDiscount from '../screens/WiseDiscount'
+const Module = lazy(() => import('../modules/Module'))
 const masters = {
   BrandScreen,
   UnitScreen,
@@ -36,18 +43,38 @@ const masters = {
   RoleAccessScreen,
 }
 const screens = {
+  GroupWiseDiscountScreen: WiseDiscount,
+  ItemWiseDiscountScreen: WiseDiscount,
+  PurchaseWiseSchemesScreen: WiseDiscount,
   BillingScreen: Billing,
   DayCloseScreen: DayClose,
   ExpenseScreen: Expenses,
   PaymentCollectionScreen: Payments,
+  CouponScreen,
+  BillBusterScreen,
+  HappyHourScreen,
 }
 export default function Destination({
   page,
   pages,
   open,
   purchaseLocked,
+  plan,
+  showDrawer,
   onAccessChange,
 }) {
+  if (moduleNames.includes(page.name))
+    return (
+      <Suspense fallback={<p>Loading…</p>}>
+        <Module
+          page={page}
+          pages={pages}
+          open={open}
+          plan={plan}
+          showDrawer={showDrawer}
+        />
+      </Suspense>
+    )
   if (page.name === 'ProductScreen')
     return <ProductScreen purchaseLocked={purchaseLocked} />
   if (page.name === 'SubCategoryScreen') return <SubCategoryScreen />
