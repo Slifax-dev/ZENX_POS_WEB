@@ -14,7 +14,7 @@ function pageNumbers(page, last) {
 }
 
 const labels = ['S.No', 'Category Code', 'Category Name', 'Status']
-const statusLabel = (row) => Number(row.status) === 1 ? 'Active' : 'In-Active'
+const statusLabel = (row) => Number(row.status) === 1 ? 'Active' : 'Inactive'
 
 function Export({ rows, offset }) {
   const [open, setOpen] = useState(false)
@@ -131,53 +131,49 @@ export default function CategoryScreen() {
   }
 
   return (
-    <section className="pos-page retail-panel flex flex-col gap-6">
+    <section className="pos-page retail-panel master-list flex flex-col gap-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="master-list__header">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold leading-tight">Category</h2>
+          <h2>Category</h2>
           <p className="text-sm text-[var(--muted-color)]">
-            Create or Manage Categories
+            Create and manage your categories.
           </p>
         </div>
         <button
-          className="primary inline-flex w-auto shrink-0 justify-center whitespace-nowrap h-10 items-center gap-2 px-4"
+          className="primary master-list__add"
           disabled={busy}
           onClick={() => setModal({})}
         >
           <Plus size={18} />
-          Add New Category
+          Add Category
         </button>
       </div>
 
       {/* Filters + Export bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="master-list__toolbar">
         <form
           onSubmit={search}
-          className="flex min-w-0 max-w-full flex-wrap items-center gap-3"
+          className="master-list__filters"
         >
-          <input
-            type="search"
-            name="searchStr"
-            className="h-10 w-72 min-w-0"
-            aria-label="Search by Category Name"
-            placeholder="Search by Category Name"
-          />
+          <label className="master-list__search-wrap">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" name="searchStr" className="master-list__search" aria-label="Search by Category Name" placeholder="Search by Category Name" />
+          </label>
           <select
             name="status"
             aria-label="Status"
-            defaultValue="any"
-            className="h-10 w-36"
+            defaultValue=""
+            className="master-list__input master-list__status-filter"
           >
-            <option disabled value="any">
-              Status
+            <option value="">
+              All Status
             </option>
             <option value="1">Active</option>
-            <option value="0">In-Active</option>
-            <option value="">Both</option>
+            <option value="0">Inactive</option>
           </select>
           <button
-            className="primary inline-flex w-auto shrink-0 justify-center whitespace-nowrap h-10 items-center gap-2 px-4"
+            className="master-list__search-button"
             aria-label="Search"
           >
             <Search size={18} />
@@ -191,8 +187,8 @@ export default function CategoryScreen() {
       <Status query={query} />
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl print:hidden">
-        <table className="w-full [&_th]:py-2! [&_td:not([colspan])]:py-1!">
+      <div className="master-list__table-wrap print:hidden">
+        <table className="master-list__table">
           <thead>
             <tr>
               {[...labels, 'Actions'].map((label, i) => (
@@ -212,21 +208,14 @@ export default function CategoryScreen() {
                 <td>{row.categoryCode}</td>
                 <td>{row.categoryName}</td>
                 <td>
-                  <span
-                    className="rounded-full px-3 py-1 text-xs font-semibold text-white"
-                    style={{
-                      background:
-                        Number(row.status) === 1
-                          ? 'var(--blue)'
-                          : 'var(--red)',
-                    }}
-                  >
+                  <span className={`master-list__badge ${Number(row.status) === 1 ? 'is-active' : 'is-inactive'}`}>
+                    <span className="master-list__status-dot" aria-hidden="true" />
                     {statusLabel(row)}
                   </span>
                 </td>
                 <td>
                   <button
-                    className="grid size-8 min-h-8! place-items-center p-0!"
+                    className="master-list__edit"
                     aria-label={'Edit ' + row.categoryName}
                     disabled={busy}
                     onClick={() => edit(row.id)}
@@ -238,8 +227,9 @@ export default function CategoryScreen() {
             ))}
             {query.data && !rows.length && (
               <tr>
-                <td colSpan={5} className="py-6 text-center">
-                  No Categories Found
+                <td colSpan={5} className="master-list__empty">
+                  <span className="master-list__empty-title">No Categories found</span>
+                  <span className="master-list__empty-help">Try adjusting your search or status filter.</span>
                 </td>
               </tr>
             )}
@@ -249,7 +239,7 @@ export default function CategoryScreen() {
 
       {/* Pagination */}
       {last > 1 && (
-        <nav className="tools justify-center" aria-label="Category pages">
+        <nav className="master-list__pagination" aria-label="Category pages">
           <button disabled={page === 1} onClick={() => go(1)}>
             First
           </button>

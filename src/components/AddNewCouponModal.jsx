@@ -1,0 +1,244 @@
+import { useEffect, useState } from 'react'
+import {
+  Field,
+  Modal,
+  StatusField,
+  api,
+  getMethod,
+  postMethod,
+} from '../screens/PromotionShared'
+
+const fresh = {
+  couponName: '',
+  couponCode: '',
+  minAmount: '',
+  discountPercentage: '',
+  discountValue: '',
+  fromDate: '',
+  toDate: '',
+  couponUsageTypeId: '',
+  validationMode: '',
+  lockDays: '',
+  status: 1,
+}
+const toInputDate = (value) => {
+  if (!value) return ''
+  const m = String(value).match(/^(\d{2})-(\d{2})-(\d{4})$/)
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : value
+}
+const toApiDate = (value) => (value ? value.split('-').reverse().join('-') : '')
+
+export default function AddNewCouponModal({
+  isVisible,
+  onClose,
+  onSuccess,
+  editData,
+}) {
+  const [form, setForm] = useState(fresh)
+  const [types, setTypes] = useState([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  // Coupon editing initializes the form when the dialog opens or its record changes.
+  useEffect(() => {
+    if (!isVisible) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setError('')
+    setForm(
+      editData
+        ? {
+            ...fresh,
+            ...editData,
+            fromDate: toInputDate(editData.fromDate),
+            toDate: toInputDate(editData.toDate),
+            couponUsageTypeId: editData.couponUsageTypeId ?? '',
+            validationMode: String(editData.validationMode ?? ''),
+            status: Number(editData.status ?? 1),
+            discountPercentage: Number(editData.discountPercentage || 0)
+              ? String(editData.discountPercentage)
+              : '',
+            discountValue: Number(editData.discountValue || 0)
+              ? String(editData.discountValue)
+              : '',
+          }
+        : fresh
+    )
+    getMethod(api.zenxposGetCouponUsageTypes)
+      .then((r) => setTypes(r?.data || []))
+      .catch(() => setTypes([]))
+  }, [isVisible, editData])
+  const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
+  const usage = String(form.couponUsageTypeId)
+  const mode = String(form.validationMode)
+  const lock =
+    mode === '1'
+      ? ''
+      : mode === '2'
+      ? { 1: '1', 2: '1', 3: '7', 4: '30' }[usage] || ''
+      : ''
+  const save = async (e) => {
+    e.preventDefault()
+    setError('')
+    if (
+      !form.couponName.trim() ||
+      !/^(?=.*[A-Za-z])[A-Za-z0-9\s]+$/.test(form.couponName.trim())
+    )
+      return setError('Enter a valid coupon name.')
+    if (
+      !form.couponCode.trim() ||
+      !/^(?=.*[A-Za-z])[A-Za-z0-9]+$/.test(form.couponCode.trim())
+    )
+      return setError('Coupon code must contain letters and numbers only.')
+    if (
+      (!form.discountPercentage && !form.discountValue) ||
+      !form.fromDate ||
+      !form.toDate ||
+      !usage ||
+      !mode ||
+      form.minAmount === '' ||
+      !(Number(form.minAmount) >= 0)
+    )
+      return setError(
+        'Fill all required fields and enter either a discount percentage or amount.'
+      )
+    if (
+      [form.discountPercentage, form.discountValue].filter(
+        (v) => Number(v) >= 1
+      ).length !== 1 ||
+      Number(form.discountPercentage) > 100 ||
+      [form.discountPercentage, form.discountValue].filter(Number).length !== 1
+    )
+      return setError(
+        'Enter either a percentage (1–100) or a discount amount of at least 1.'
+      )
+    if (form.toDate < form.fromDate)
+      return setError('To Date cannot be earlier than From Date.')
+    setBusy(true)
+    try {
+      const payload = {
+        couponName: form.couponName,
+        couponCode: form.couponCode,
+        minAmount: Number(form.minAmount),
+        discountPercentage: Number(form.discountPercentage) || null,
+        discountValue: Number(form.discountValue) || null,
+        fromDate: toApiDate(form.fromDate),
+        toDate: toApiDate(form.toDate),
+        couponUsageTypeId: Number(form.couponUsageTypeId),
+        validationMode: Number(form.validationMode),
+        lockDays: Number(lock) || null,
+        status: form.status,
+        ...(editData ? { id: editData.id } : {}),
+      }
+      const res = await postMethod(
+        editData ? api.zenxposUpdateCoupon : api.zenxposAddCoupon,
+        payload
+      )
+      if (!res?.success)
+        throw new Error(res?.errors || res?.message || 'Could not save coupon.')
+      onClose()
+      onSuccess?.()
+    } catch (err) {
+      setError(
+        err.response?.data?.errors || err.response?.data?.message || err.message
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!isVisible) return null
+  return (
+    <Modal
+      title={editData ? 'Edit Coupon' : 'Create Coupon'}
+      close={onClose}
+      wide
+    >
+      <form onSubmit={save} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Coupon Name *"
+            value={form.couponName}
+            onChange={(v) => set('couponName', v)}
+          />
+          <Field
+            label="Coupon Code *"
+            value={form.couponCode}
+            onChange={(v) => set('couponCode', v)}
+          />
+          <Field
+            label="Discount %"
+            type="number"
+            min="0"
+            max="100"
+            value={form.discountPercentage}
+            onChange={(v) =>
+              set('discountPercentage', v ? '' + Math.min(100, Number(v)) : '')
+            }
+          />
+          <Field
+            label="Discount Value"
+            type="number"
+            min="0"
+            value={form.discountValue}
+            onChange={(v) => set('discountValue', v)}
+          />
+          <Field
+            label="From Date *"
+            type="date"
+            value={form.fromDate}
+            onChange={(v) => set('fromDate', v)}
+          />
+          <Field
+            label="To Date *"
+            type="date"
+            value={form.toDate}
+            onChange={(v) => set('toDate', v)}
+          />
+          <Field
+            label="Minimum Amount *"
+            type="number"
+            min="0"
+            value={form.minAmount}
+            onChange={(v) => set('minAmount', v)}
+          />
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">Usage Type *</span>
+            <select
+              className="retail-input w-full"
+              value={usage}
+              onChange={(e) => set('couponUsageTypeId', e.target.value)}
+            >
+              <option value="">Select usage type</option>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.couponUsageType}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">Validation Mode *</span>
+            <select
+              className="retail-input w-full"
+              value={mode}
+              onChange={(e) => set('validationMode', e.target.value)}
+            >
+              <option value="">Select mode</option>
+              <option value="1">Calendar</option>
+              <option value="2">Rolling</option>
+            </select>
+          </label>
+          <Field label="Lock Days" value={lock} onChange={() => {}} readOnly />
+          <StatusField value={form.status} onChange={(v) => set('status', v)} />
+        </div>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="retail-button" onClick={onClose}>
+            Cancel
+          </button>
+          <button disabled={busy} className="retail-primary">
+            {busy ? 'Saving…' : editData ? 'Update Changes' : 'Save Coupon'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

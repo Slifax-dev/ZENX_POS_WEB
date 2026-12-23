@@ -1,4 +1,5 @@
-﻿import { useState } from 'react'
+import { managementAccess } from '../utils/managementAccess'
+import { useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -24,11 +25,14 @@ function toggle(row, key, on) {
   for (const k of Object.keys(permissions)) next[k] = allowed(row, k) ? on : 0
   return next
 }
-function serialize(row) {
+function serialize(row, locked) {
   return {
     status: flag(row.status),
     ...Object.fromEntries(
-      Object.keys(permissions).map((k) => [k, flag(row[k])])
+      Object.keys(permissions).map((k) => [
+        k,
+        locked || allowed(row, k) ? flag(row[k]) : 0,
+      ])
     ),
   }
 }
@@ -47,7 +51,7 @@ function Choice({ label, on, change, disabled }) {
   )
 }
 
-export default function RoleAccessScreen() {
+export default function RoleAccessScreen({ onAccessChange }) {
   const roles = useData(api.zenxposGetRoles, {
     searchStr: '',
     status: '',
@@ -60,15 +64,24 @@ export default function RoleAccessScreen() {
   const access = useData(roleId ? api.zenxposGetRoleAccessLevels : null, {
     roleId,
   })
-  const [draft, setDraft] = useState(null)
+  const [drafts, setDrafts] = useState({})
+  const draft = drafts[roleId]
+  function setDraft(value) {
+    setDrafts((old) => ({ ...old, [roleId]: value }))
+  }
   const data = draft ?? access.data
   const features = data?.features || []
   const { busy, run } = useAction()
   const dispatch = useDispatch()
   const user = useSelector((s) => s.auth.user)
+  const editable = managementAccess(
+    user,
+    'Access Levels',
+    useSelector((s) => s.roleAccess?.features)
+  ).edit
   function change(i, j, key, on) {
     const feature = features[i]
-    if (feature.locked || busy) return
+    if (!editable || flag(feature.locked) || busy) return
     const subs = feature.subFeatures || []
     let next
     if (j !== null) {
@@ -94,12 +107,20 @@ export default function RoleAccessScreen() {
     })
   }
   function save() {
-    if (!data || !roleId) return
+    if (
+      !editable ||
+      !data ||
+      !roleId ||
+      busy ||
+      !Array.isArray(data.features) ||
+      !data.billingAccess
+    )
+      return
     const billingAccess = Object.fromEntries(
       Object.keys(billing).map((k) => [k, flag(data.billingAccess?.[k])])
     )
     for (const row of features) {
-      if (row.locked) continue
+      if (flag(row.locked)) continue
       const children = row.subFeatures || []
       if (
         children.length &&
@@ -121,10 +142,10 @@ export default function RoleAccessScreen() {
       billingAccess,
       features: features.map((f) => ({
         featureId: f.featureId,
-        ...serialize(f),
+        ...serialize(f, flag(f.locked)),
         subFeatures: (f.subFeatures || []).map((s) => ({
           subFeatureId: s.subFeatureId,
-          ...serialize(s),
+          ...serialize(s, flag(f.locked)),
         })),
       })),
     }
@@ -134,6 +155,7 @@ export default function RoleAccessScreen() {
         dispatch(setBillingAccessRole(billingAccess))
       setDraft(null)
       access.refresh()
+      onAccessChange?.()
       toast.success('Access levels saved')
     })
   }
@@ -174,6 +196,12 @@ export default function RoleAccessScreen() {
           Create or Manage Roles
         </p>
       </div>
+      {!editable && (
+        <p role="status">You have view-only access to these settings.</p>
+      )}
+      {data && (!Array.isArray(data.features) || !data.billingAccess) && (
+        <p role="alert">Incomplete access data. Reload before saving.</p>
+      )}
       <Status query={roles} />
       {roles.data && !active.length && <p>No active roles found.</p>}
       <div className="grid items-start gap-5 md:grid-cols-[minmax(200px,30%)_1fr]">
@@ -185,7 +213,6 @@ export default function RoleAccessScreen() {
               disabled={busy || !active.length}
               onChange={(e) => {
                 setSelected(e.target.value)
-                setDraft(null)
               }}
             >
               {active.map((r) => (
@@ -200,7 +227,7 @@ export default function RoleAccessScreen() {
             <Choice
               key={key}
               label={label}
-              disabled={!data || busy}
+              disabled={!editable || !data || busy}
               on={data?.billingAccess?.[key]}
               change={(on) =>
                 setDraft({
@@ -210,7 +237,16 @@ export default function RoleAccessScreen() {
               }
             />
           ))}
-          <button disabled={busy || !data} className="primary" onClick={save}>
+          <button
+            disabled={
+              !editable ||
+              busy ||
+              !Array.isArray(data?.features) ||
+              !data?.billingAccess
+            }
+            className="primary"
+            onClick={save}
+          >
             {busy ? 'Saving…' : 'Save'}
           </button>
         </div>
@@ -222,7 +258,7 @@ export default function RoleAccessScreen() {
               key={f.featureId}
               className="border-b border-[var(--border-color)] py-2"
             >
-              {!!f.locked && (
+              {!!flag(f.locked) && (
                 <p className="text-sm">
                   {f.lockedMessage || 'Locked'}{' '}
                   {Number(user?.isAdmin) === 1 && (
@@ -233,7 +269,7 @@ export default function RoleAccessScreen() {
                 </p>
               )}
               <fieldset
-                disabled={!!f.locked || busy}
+                disabled={!editable || !!flag(f.locked) || busy}
                 className="min-w-0 disabled:opacity-60"
               >
                 {row(f, i, null)}

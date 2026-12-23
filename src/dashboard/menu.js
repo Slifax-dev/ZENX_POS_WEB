@@ -1,5 +1,6 @@
 export const ROUTE_MAP = {
   Dashboard: 'Dashboard',
+  'Table Layout': 'TableLayoutScreen',
   Category: 'CategoryScreen',
   SubCategory: 'SubCategoryScreen',
   Products: 'ProductScreen',
@@ -239,3 +240,4 @@ export const purchaseScreens = [
     icon: 'file-chart-outline',
   },
 ].map((item) => ({ ...item, area: AREA_OF[item.name] }))
+

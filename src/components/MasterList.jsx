@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Plus, Pencil, Search } from 'lucide-react'
 import { postMethod } from '../api/axiosInstance'
 import { result, useData, useAction, active } from '../dashboard/operations'
@@ -22,6 +22,7 @@ export default function MasterList({
   filter,
   lookup,
   controls,
+  onSaved,
   fullPage = false,
 }) {
   const [filters, setFilters] = useState({
@@ -51,7 +52,7 @@ export default function MasterList({
     ...columns.map(([key, , format]) =>
       format ? format(r[key]) : r[key] ?? ''
     ),
-    Number(r.status) === 1 ? 'Active' : 'In-Active',
+    Number(r.status) === 1 ? 'Active' : 'Inactive',
   ])
   const policy = controls?.(query.data) || {}
   const waiting = busy || !!(lookup && !options.data)
@@ -78,10 +79,15 @@ export default function MasterList({
     run(async () => {
       const record = await result(postMethod(detail, { id }))
       if (!record) throw Error('Record not found')
-      setModal({ record: { ...record, id } })
+      setModal({
+        record: { ...record, id },
+        row: rows.find((r) => r.id === id) ?? record,
+      })
     })
   }
-  const editor = modal && (
+  const canOpen =
+    modal && (modal.record ? !policy.noEdit?.(modal.row) : !policy.noAdd)
+  const editor = canOpen && (
     <Editor
       editData={modal.record}
       choices={choices}
@@ -90,46 +96,51 @@ export default function MasterList({
         setModal(null)
         go(1)
         query.refresh()
+        onSaved?.()
       }}
     />
   )
   if (fullPage && editor)
     return <section className="pos-page retail-panel">{editor}</section>
   return (
-    <section className="pos-page retail-panel">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="pos-page retail-panel master-list">
+      <div className="master-list__header">
         <div>
           <h2>{plural}</h2>
           <p className="text-sm text-[var(--muted-color)]">
-            Create or Manage {plural}
+            Create and manage your {plural.toLowerCase()}.
           </p>
         </div>
-        <div className="tools items-center!">
+        <div className="master-list__actions">
           {policy.actions}
           <button
-            className="primary inline-flex w-auto shrink-0 items-center gap-2"
+            className="primary master-list__add"
             disabled={waiting || policy.noAdd}
             onClick={() => setModal({})}
           >
             <Plus size={18} />
-            Add New {title}
+            Add {title}
           </button>
         </div>
       </div>
+      {policy.dialog}
       {policy.banner}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <form onSubmit={search} className="min-w-0 max-w-full">
-          <input
-            type="search"
-            className="w-64 min-w-0"
-            name="searchStr"
-            aria-label={'Search ' + plural}
-            placeholder={'Search by ' + title + ' Name'}
-          />
+      <div className="master-list__toolbar">
+        <form onSubmit={search} className="master-list__filters">
+          <label className="master-list__search-wrap">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              className="master-list__search"
+              name="searchStr"
+              aria-label={'Search ' + plural}
+              placeholder={'Search by ' + title + ' Name'}
+            />
+          </label>
           {filter?.searchable && (
             <>
               <input
-                className="w-40 min-w-0"
+                className="master-list__input"
                 type="search"
                 name={filter.key}
                 list="master-options"
@@ -148,7 +159,7 @@ export default function MasterList({
             <select
               name={filter.key}
               aria-label={filter.label}
-              className="w-40"
+              className="master-list__input"
             >
               <option value="">{filter.label}</option>
               {(filter.options || choices).map(([id, label]) => (
@@ -161,17 +172,16 @@ export default function MasterList({
           <select
             name="status"
             aria-label="Status"
-            className="w-36"
-            defaultValue="any"
+            className="master-list__input master-list__status-filter"
+            defaultValue=""
           >
-            <option disabled value="any">
-              Status
+            <option value="">
+              All Status
             </option>
             <option value="1">Active</option>
-            <option value="0">In-Active</option>
-            <option value="">Both</option>
+            <option value="0">Inactive</option>
           </select>
-          <button className="primary inline-flex w-auto items-center gap-2">
+          <button className="master-list__search-button">
             <Search size={18} />
             Search
           </button>
@@ -180,8 +190,8 @@ export default function MasterList({
       </div>
       <Status query={options} />
       <Status query={query} />
-      <div className="overflow-x-auto rounded-xl print:hidden">
-        <table className="w-full [&_th]:py-2! [&_td:not([colspan])]:py-1!">
+      <div className="master-list__table-wrap print:hidden">
+        <table className="master-list__table">
           <thead>
             <tr>
               {[...headers, 'Actions'].map((h) => (
@@ -196,19 +206,14 @@ export default function MasterList({
                   <td key={headers[j]}>{v}</td>
                 ))}
                 <td>
-                  <span
-                    className="rounded-full px-3 py-1 text-xs font-semibold text-white"
-                    style={{
-                      background:
-                        Number(r.status) === 1 ? 'var(--blue)' : 'var(--red)',
-                    }}
-                  >
+                  <span className={`master-list__badge ${Number(r.status) === 1 ? 'is-active' : 'is-inactive'}`}>
+                    <span className="master-list__status-dot" aria-hidden="true" />
                     {values[i].at(-1)}
                   </span>
                 </td>
                 <td>
                   <button
-                    className="grid size-8 min-h-8! place-items-center p-0!"
+                    className="master-list__edit"
                     aria-label={'Edit ' + values[i][1]}
                     disabled={waiting || policy.noEdit?.(r)}
                     onClick={() => edit(r.id)}
@@ -220,8 +225,9 @@ export default function MasterList({
             ))}
             {query.data && !rows.length && (
               <tr>
-                <td colSpan={headers.length + 1} className="text-center">
-                  No {plural} Found
+                <td colSpan={headers.length + 1} className="master-list__empty">
+                  <span className="master-list__empty-title">No {plural} found</span>
+                  <span className="master-list__empty-help">Try adjusting your search or status filter.</span>
                 </td>
               </tr>
             )}
@@ -229,7 +235,7 @@ export default function MasterList({
         </table>
       </div>
       {last > 1 && (
-        <nav className="tools justify-center" aria-label={plural + ' pages'}>
+        <nav className="master-list__pagination" aria-label={plural + ' pages'}>
           <button disabled={page === 1} onClick={() => go(1)}>
             First
           </button>

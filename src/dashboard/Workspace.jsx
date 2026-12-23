@@ -1,3 +1,6 @@
+import {disconnectPrinter} from './printer'
+import LoginAlerts from './LoginAlerts'
+import { useIdleSignOut } from './useIdleSignOut'
 import './Workspace.css'
 import { destinationNames } from './destinationNames'
 import { ICON_MAP, iconUrl } from './icons'
@@ -125,7 +128,7 @@ function Drawer({
     : 'PO, GRN, invoices, returns'
   return (
     <div className="retail-drawer" data-compact={compact}>
-      <div className="drawer-brand relative flex items-center justify-center">
+      <div className="drawer-brand relative flex h-(--header-height) shrink-0 items-center justify-center">
         <div className="flex items-center gap-3">
           <svg className="brand-icon" viewBox="80 64 352 384" aria-hidden="true">
             <defs>
@@ -333,7 +336,7 @@ const headerTitles = {
 
 function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
   return (
-    <header className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-[var(--border-color)] px-4 sm:px-7">
+    <header className="sticky top-0 z-30 flex h-(--header-height) items-center gap-3 border-b border-[var(--border-color)] px-4 sm:px-7">
       <button aria-label="Toggle menu" onClick={menu}>
         <img className="size-6" alt="" src={iconUrl('menuIcon')} />
       </button>
@@ -426,6 +429,8 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
 }
 
 export default function Workspace({ resumePath, renewal }) {
+  useIdleSignOut()
+  useEffect(()=>()=>disconnectPrinter(),[])
   const user = useSelector((s) => s.auth.user) ?? { permissions: [] }
   const dispatch = useDispatch()
   const { pathname } = useLocation()
@@ -464,28 +469,38 @@ export default function Workspace({ resumePath, renewal }) {
   const [collapsed, setCollapsed] = useState(false)
   const [dialog, setDialog] = useState('')
   const [renewals, setRenewals] = useState(0)
+  const [accessRevision, refreshAccess] = useState(0)
   const home = renewal ? '/renewal' : '/dashboard'
   useEffect(() => {
     if (renewal) return
     let live = true
+    let request = 0
     function refresh() {
       getMethod(api.zenxposCurrentPlan)
         .then((r) => {
           if (live && r.data) setPlan(r.data)
         })
         .catch(() => {})
-      if (pathname === '/dashboard')
+      if (
+        pathname === '/dashboard' ||
+        ['UserScreen', 'RoleMasterScreen', 'RoleAccessScreen'].some(
+          (name) => pathname === pathFor(name)
+        )
+      ) {
+        const current = ++request
         getMethod(api.zenxposGetPermissions)
           .then((r) => {
             const latest = r.data?.user
-            if (live && r.success && latest)
+            if (live && current === request && r.success && latest)
               dispatch(
                 updateUser({ ...latest, permissions: latest.permissions || [] })
               )
           })
           .catch(() => {
-            if (live) toast.warning('Could not refresh permissions.')
+            if (live && current === request)
+              toast.warning('Could not refresh permissions.')
           })
+      }
     }
     refresh()
     window.addEventListener('focus', refresh)
@@ -493,7 +508,7 @@ export default function Workspace({ resumePath, renewal }) {
       live = false
       window.removeEventListener('focus', refresh)
     }
-  }, [dispatch, pathname, renewal])
+  }, [dispatch, pathname, renewal, accessRevision])
 
   const pos = renewal
     ? [
@@ -518,6 +533,10 @@ export default function Workspace({ resumePath, renewal }) {
           .filter((g) => g.items.length),
         { title: 'WhatsApp', items: [posItem('WhatsApp')] },
       ]
+  const hasPage = (name) => pos.some((group) => group.items.some((item) => item.name === name))
+  if (!renewal && Number(user.businessTypeId) === 2 && hasPage('BillingScreen') && !hasPage('TableLayoutScreen')) {
+    pos.push({ title: 'Table Layout', items: [posItem('Table Layout')] })
+  }
   const locked = plan.locked?.includes('purchase')
   const allowed = purchaseScreens.filter(
     (i) =>
@@ -571,7 +590,8 @@ export default function Workspace({ resumePath, renewal }) {
     />
   )
   return (
-    <div data-theme={theme} className="retail-workspace flex min-h-dvh">
+    <div data-theme={theme} className="retail-workspace flex min-h-dvh [--header-height:68px]">
+      {!dialog&&!renewal&&!['BillingScreen','BillBusterScreen'].includes(current.name)&&<LoginAlerts open={open}/>}
       <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
@@ -613,7 +633,7 @@ export default function Workspace({ resumePath, renewal }) {
               : setDrawer(true)
           }
         />
-        <main className="mx-auto max-w-[1680px] p-4 sm:px-6 sm:py-5">
+        <main className="has-[>.billing-page]:px-2! has-[>.billing-page]:py-1.5! max-[621px]:has-[>.billing-page]:py-2! mx-auto max-w-[1680px] p-4 sm:px-6 sm:py-5">
           <Routes>
             <Route
               path="/about"
@@ -665,9 +685,16 @@ export default function Workspace({ resumePath, renewal }) {
                       canSee={canSee}
                       open={open}
                     />
-                  ) : destinationNames.includes(page.name) ? (
+                  ) : destinationNames.includes(page.name) && !(page.area && locked) ? (
                     <Suspense fallback={<p>Loading...</p>}>
-                      <Destination purchaseLocked={Boolean(locked)} key={page.name} page={page} pages={pages} open={open} />
+                      <Destination
+                        key={page.name}
+                        onAccessChange={() => refreshAccess((n) => n + 1)}
+                        purchaseLocked={Boolean(locked)} plan={{...plan,canRequest:canSubscribe}} showDrawer={()=>setDrawer(true)}
+                        page={page}
+                        pages={pages}
+                        open={open}
+                      />
                     </Suspense>
                   ) : (
                     <section className="space-y-4 retail-panel p-7">
@@ -738,3 +765,4 @@ export default function Workspace({ resumePath, renewal }) {
     </div>
   )
 }
+
