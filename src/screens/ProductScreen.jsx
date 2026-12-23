@@ -158,7 +158,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
         hidden={!!screen && screen.mode !== 'view'}
         className="pos-page retail-panel products"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="products__page-header flex flex-wrap items-center justify-between gap-3">
           <div className="product-title">
             <span>
               <Package />
@@ -185,7 +185,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="products__toolbar flex flex-wrap items-center justify-between gap-3">
           <form
             onSubmit={search}
             onReset={() => {
@@ -253,7 +253,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
         <Status query={options} />
         <Status query={rows} />
         <Status query={sources} />
-        <div className="overflow-x-auto print:hidden">
+        <div className="products__table-wrap print:hidden">
           <table>
             <thead>
               <tr>
@@ -329,7 +329,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
           )}
         </div>
         {last > 1 && (
-          <nav className="tools justify-center">
+          <nav className="tools master-list__pagination justify-center" aria-label="Product pages">
             <button disabled={page === 1} onClick={() => go(1)}>
               First
             </button>
@@ -343,6 +343,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
               <button
                 key={n}
                 className={n === page ? 'primary' : ''}
+                aria-current={n === page ? 'page' : undefined}
                 onClick={() => go(n)}
               >
                 {n}

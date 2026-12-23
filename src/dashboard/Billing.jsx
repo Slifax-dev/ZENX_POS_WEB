@@ -1,3 +1,4 @@
+import { VariantPicker, ProductMatches } from './BillingProducts'
 import {
   Barcode,
   Camera,
@@ -13,7 +14,6 @@ import {
   ReceiptText,
 } from 'lucide-react'
 import { AmountEntry, SaleDialog } from './SaleDialog'
-import './Billing.css'
 import BarcodeScanner from '../components/BarcodeScanner'
 import CustomerFormScreen from '../screens/CustomerFormScreen'
 import { actions, shortcut } from './billingPreferences'
@@ -114,7 +114,7 @@ function Sale({ canCreate }) {
   }
   const [scan, setScan] = useState(false)
   const [creating, create] = useState(false)
-  const [matches, setMatches] = useState(null)
+  const [variants, setVariants] = useState(null)
   const [meta, setMeta] = useState({})
   const keyOf = (r) => r.productId + '-' + r.variantId
   function choose(r) {
@@ -138,15 +138,16 @@ function Sale({ canCreate }) {
     const text = String(code).trim()
     if (!text) return
     setSearch(null)
-    setMatches(null)
+    setVariants(null)
     run(async () => {
       const found = await result(
         postMethod(api.zenxposSearchEANCode, { searchStr: text })
       )
       if (!Array.isArray(found) || !found.length)
         throw Error('Barcode not found')
-      if (found.length === 1) await add(found[0], undefined, true)
-      else setMatches(found)
+      const group = found.filter(item => item.productId === found[0].productId)
+      if (group.length === 1) await add(group[0], undefined, true)
+      else setVariants(group)
     })
   }
   const [dialog, show] = useState('')
@@ -310,7 +311,7 @@ function Sale({ canCreate }) {
     Number(charge) < 0 ||
     !Number.isFinite(base)
   const refresh = () => {
-    setMatches(null)
+    setVariants(null)
     split([])
     pay('')
     cart.refresh()
@@ -478,6 +479,7 @@ function Sale({ canCreate }) {
       question ||
       paying ||
       entry ||
+      variants ||
       scan ||
       creating ||
       dialog ||
@@ -511,6 +513,7 @@ function Sale({ canCreate }) {
     question,
     paying,
     entry,
+    variants,
     scan,
     creating,
     dialog,
@@ -535,7 +538,7 @@ function Sale({ canCreate }) {
   function itemActions(r) {
     const voided = !!Number(r.voidFlag)
     return (
-      <div className="tools" data-line={voided ? 'void' : 'active'}>
+      <div className="tools [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!" data-line={voided ? 'void' : 'active'}>
         {!voided && (
           <>
             <button
@@ -607,6 +610,7 @@ function Sale({ canCreate }) {
     return (
       <SaleDialog
         wide
+        kind="receipt"
         title={'Bill ' + receipt.number + ' saved'}
         close={nextSale}
       >
@@ -616,9 +620,8 @@ function Sale({ canCreate }) {
           date={receipt.date}
           number={receipt.number}
           label=""
-        />
-        {receipt.cashChange > 0 && <b>Change {money(receipt.cashChange)}</b>}
-        <div className="tools">
+          summary={receipt.cashChange > 0 && <b>Change {money(receipt.cashChange)}</b>}
+        >
           {cleanup && (
             <button
               disabled={busy}
@@ -634,13 +637,13 @@ function Sale({ canCreate }) {
             </button>
           )}
           <button
-            className="primary"
+            aria-label="Close and start next bill"
             disabled={busy || cleanup}
             onClick={nextSale}
           >
-            Next bill
+            Close
           </button>
-        </div>
+        </Receipt>
       </SaleDialog>
     )
   return (
@@ -663,13 +666,13 @@ function Sale({ canCreate }) {
             if (!busy) setPaying(false)
           }}
         >
-          <div className="payable">
+          <div className="payable flex items-center justify-between gap-2 bg-(--module-selected) px-3 py-[9px] rounded-[10px] text-sm font-semibold [&_strong]:text-[21px] [&_strong]:wrap-anywhere">
             <span>Bill amount · {live.length} items</span>
             <strong>{money(total)}</strong>
           </div>
           <fieldset disabled={busy || uncertain || !cart.data}>
             <h4>Payment mode</h4>
-            <div className="mode-buttons">
+            <div className="mode-buttons [&_button[aria-pressed=true]]:bg-(--action)! [&_button[aria-pressed=true]]:text-white! grid gap-2 grid-cols-[repeat(auto-fit,minmax(110px,1fr))] [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:p-2.5! [&_button]:min-h-[46px]! [&_button]:font-semibold [&_button]:wrap-anywhere">
               {methods.map((m) => {
                 const Icon = /cash$/i.test(m.paymentMode)
                   ? Banknote
@@ -690,7 +693,7 @@ function Sale({ canCreate }) {
                 )
               })}
             </div>
-            <div className="tools tender-form">
+            <div className="tools tender-form mt-2 [&_label]:flex-1 [&_label]:min-w-[100px]! [&_:is(select,input)]:min-w-0 [&_:is(select,input,.primary,b,.tools)]:w-full">
               <label>
                 Amount tendered · {mode?.paymentMode || 'Select payment mode'}
                 <input
@@ -749,7 +752,7 @@ function Sale({ canCreate }) {
               >
                 Split payment
               </button>
-              <div className="payment-summary">
+              <div className="payment-summary flex items-center justify-between gap-2 flex-wrap w-full text-[13px] [&_span]:grid [&_span]:gap-[3px] [&_b]:text-base">
                 <span>
                   Tendered{' '}
                   <b>
@@ -773,7 +776,7 @@ function Sale({ canCreate }) {
               {invalid && (
                 <span role="alert">{error || 'Invalid charges'}</span>
               )}
-              <div className="dialog-footer">
+              <div className="dialog-footer flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0">
                 <button onClick={() => setPaying(false)}>Cancel</button>
                 <button
                   className="primary"
@@ -797,6 +800,16 @@ function Sale({ canCreate }) {
         </SaleDialog>
       )}
       {entry && <AmountEntry entry={entry} close={() => setEntry(null)} />}
+      {variants && (
+        <VariantPicker
+          variants={variants}
+          close={() => setVariants(null)}
+          select={item => {
+            setVariants(null)
+            add(item)
+          }}
+        />
+      )}
       {scan && <BarcodeScanner close={() => setScan(false)} onRead={barcode} />}
       {creating && (
         <Modal
@@ -893,7 +906,7 @@ function Sale({ canCreate }) {
       )}
       <fieldset
         ref={billRef}
-        className="sale-layout"
+        className="sale-layout grid min-w-0 grid-cols-[minmax(0,73fr)_minmax(305px,27fr)] gap-1.5 h-[calc(100dvh-82px)] min-h-[520px] max-[851px]:grid-cols-1 max-[851px]:h-auto"
         disabled={
           busy ||
           !!question ||
@@ -910,8 +923,8 @@ function Sale({ canCreate }) {
           uncertain
         }
       >
-        <section className="sale-left">
-          <div className="sale-search">
+        <section className="sale-left @container relative flex min-h-0 min-w-0 flex-col gap-1.5">
+          <div className="sale-search [&_form]:flex! [&_form]:flex-nowrap! [&_form]:gap-1.5! [&_form]:min-w-0 [&_form]:items-end [&_label]:flex-1 [&_input]:min-w-0 [&_input]:w-full grid grid-cols-[minmax(245px,2fr)_minmax(0,3fr)] gap-1.5 @max-[636px]:grid-cols-[minmax(175px,1fr)_minmax(0,1fr)] max-[851px]:grid-cols-2 max-[621px]:grid-cols-1 @max-[481px]:grid-cols-1 [&_label_span]:flex [&_label_span]:items-center [&_label_span]:gap-[7px] [&_label_span]:h-[18px] [&_label_span]:font-semibold [&_button]:bg-(--module-selected)! [&_button]:text-(--module-link)! [&_button]:font-semibold @max-[636px]:[&_button]:p-[7px]!">
             <form
               className="tools"
               onSubmit={(e) => {
@@ -952,7 +965,7 @@ function Sale({ canCreate }) {
                 const text = e.currentTarget.elements.product.value.trim()
                 if (!text) return
 
-                setMatches(null)
+                setVariants(null)
                 setSearch({ text, url: api.zenxposSearchProducts })
               }}
             >
@@ -971,44 +984,29 @@ function Sale({ canCreate }) {
             </form>
           </div>
           <Status query={products} />
-          {(matches || products.data) && (
-            <div className="matches retail-panel">
+          {Array.isArray(products.data) && (
+            <div className="matches retail-panel [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]! absolute inset-x-0 top-[71px] z-4 max-h-[65%] overflow-auto bg-(--dropdown-bg)! p-2 @max-[481px]:top-[140px] max-[851px]:static max-[851px]:max-h-[310px]">
               <button
-                className="float-right"
+                className="ml-auto mb-1 block"
                 onClick={() => {
                   setSearch(null)
-                  setMatches(null)
+                  setVariants(null)
                 }}
               >
                 Close results
               </button>
-              <Table
-                rows={(matches || products.data).map((r) => ({
-                  ...r,
-                  name: r.productFullName || r.productName,
-                }))}
-                columns={{
-                  name: 'Product',
-                  variantCode: 'Variant',
-                  eanCode: 'EAN',
-                  salePrice: 'Price',
+              <ProductMatches
+                rows={products.data}
+                select={item => {
+                  setSearch(null)
+                  add(item)
                 }}
-                actions={(r) => (
-                  <>
-                    <button onClick={() => add(r)}>Add</button>
-                    <button onClick={() => details(r)}>Details</button>
-                    {!!Number(r.allowWeighingScale) &&
-                      !!Number(r.allowDecimals) && (
-                        <button onClick={() => weigh((q) => add(r, q, true))}>
-                          Weigh
-                        </button>
-                      )}
-                  </>
-                )}
+                details={details}
+                weigh={item => weigh(q => add(item, q, true))}
               />
             </div>
           )}
-          <div className="cart-panel retail-panel">
+          <div className="cart-panel retail-panel flex flex-1 flex-col min-h-0 overflow-hidden rounded-[10px]! max-[851px]:min-h-[300px] max-[851px]:max-h-[55dvh] max-[851px]:flex-auto">
             <BillItems
               rows={rows}
               config={columns.data}
@@ -1020,12 +1018,12 @@ function Sale({ canCreate }) {
               details={details}
             />
             {selected && (
-              <div className="active-line">
+              <div className="active-line flex items-center justify-between gap-2 py-[7px] px-2.5 [border-top:var(--line)] [&>strong]:truncate [&>strong]:min-w-0 [&>strong]:text-[13px] @max-[636px]:[&>strong]:hidden [&_.tools]:gap-[5px]! [&_.tools]:shrink-0 [&_.tools]:max-w-full [&_button]:font-semibold @max-[481px]:[&_.tools]:flex-nowrap! @max-[481px]:[&_.tools]:overflow-auto @max-[481px]:[&_button]:whitespace-nowrap">
                 <strong>{selected.productFullName}</strong>
                 {itemActions(selected)}
               </div>
             )}
-            <div className="cart-stats">
+            <div className="cart-stats flex items-center flex-wrap gap-1.5 text-[13px] py-[7px] px-2.5 [border-top:var(--line)] bg-(--input-bg) [&_b]:pl-1 @max-[481px]:text-xs @max-[481px]:gap-[5px] [&>button]:min-h-[30px]! [&>button]:px-[9px]! [&>button]:py-[5px]! [&>button]:text-xs! [&>button]:rounded-[7px]!">
               <span>
                 Total Items <b>{live.length}</b>
               </span>
@@ -1037,7 +1035,7 @@ function Sale({ canCreate }) {
                   )}
                 </b>
               </span>
-              <div className="view-select">
+              <div className="view-select ml-auto flex items-center gap-0.5 [&_button[aria-pressed=true]]:bg-(--action)! [&_button[aria-pressed=true]]:text-white!">
                 <button aria-pressed={!grid} onClick={() => switchView(false)}>
                   Table
                 </button>
@@ -1064,7 +1062,7 @@ function Sale({ canCreate }) {
               </button>
             </div>
           </div>
-          <div className="tools bill-actions">
+          <div className="tools bill-actions gap-1.5! [&_button]:flex-auto [&_button]:font-semibold [&_button]:text-[13px]! [&_button]:p-2! @max-[636px]:[&_button]:p-1.5! @max-[636px]:[&_button]:text-xs! max-[621px]:grid! max-[621px]:grid-cols-3">
             {[
               ['Hold', 'hold', !live.length],
               ['Recall', 'recall', !!rows.length],
@@ -1095,15 +1093,15 @@ function Sale({ canCreate }) {
             </button>
           </div>
         </section>
-        <section className="sale-right retail-panel">
-          <div className="sale-scroll">
+        <section className="sale-right retail-panel flex min-h-0 min-w-0 flex-col">
+          <div className="sale-scroll p-2 overflow-auto flex-1">
             {lastBill?.number && (
-              <button className="last-bill" onClick={() => show('Reprint')}>
+              <button className="last-bill flex items-center gap-[7px] w-full mb-3 text-[13px]! justify-center" onClick={() => show('Reprint')}>
                 <ReceiptText size={16} />
                 Last bill #{lastBill.number} · {money(lastBill.total)}
               </button>
             )}
-            <div className="customer-title">
+            <div className="customer-title flex items-center justify-between gap-2 mb-2.5 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-[7px] [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
               <h3>
                 <UserPlus size={17} />
                 Customer
@@ -1115,7 +1113,7 @@ function Sale({ canCreate }) {
                 <button onClick={() => choose(null)}>Remove customer</button>
               )}
             </div>
-            <div className="customer-search">
+            <div className="customer-search [&_form]:flex! [&_form]:flex-nowrap! [&_form]:gap-1.5! [&_form]:min-w-0 [&_form]:items-end [&_label]:flex-1 [&_input]:min-w-0 [&_input]:w-full">
               {customer ? (
                 <b>{customer.customerName}</b>
               ) : (
@@ -1154,7 +1152,7 @@ function Sale({ canCreate }) {
                 />
               )}
             </div>
-            <div className="sale-fields">
+            <div className="sale-fields flex items-end gap-2 my-1.5 [&_label]:flex-1 [&_:is(input,select)]:w-full [&_:is(input,select)]:min-w-0 [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:flex-1 [&_button]:font-semibold [&_button]:text-[13px]! [&_button]:text-(--module-link)! [&_button]:py-[5px]! [&_button]:px-2! [&_button]:min-h-[34px]!">
               {askStaff && (
                 <label>
                   Salesperson
@@ -1182,7 +1180,7 @@ function Sale({ canCreate }) {
                 {Number(charge) > 0 ? ' · ' + money(charge) : ''}
               </button>
             </div>
-            <div className="tools sale-offers">
+            <div className="tools sale-offers gap-1.5! [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
               {' '}
               {!!Number(allowDiscount) && live.length > 0 && (
                 <button
@@ -1225,8 +1223,8 @@ function Sale({ canCreate }) {
                   </>
                 )}
             </div>
-            <h3 className="summary-title">Bill Summary</h3>
-            <div className="summary-lines">
+            <h3 className="summary-title [border-top:var(--line)] pt-1.5 my-1.5">Bill Summary</h3>
+            <div className="summary-lines grid gap-1 text-[13px] tabular-nums [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:gap-2 [&_span]:text-(--muted-color)">
               {[
                 ['Subtotal', subtotal],
                 ['Discount', discount],
@@ -1241,13 +1239,13 @@ function Sale({ canCreate }) {
               ))}
             </div>
           </div>
-          <div className="checkout-footer">
-            <div className="payable">
+          <div className="checkout-footer grid gap-1.5 p-2.5 [border-top:var(--line)] [&_button]:flex [&_button]:items-center [&_button]:justify-center [&_button]:gap-[7px] [&_button]:p-[5px]!">
+            <div className="payable flex items-center justify-between gap-2 bg-(--module-selected) px-3 py-[9px] rounded-[10px] text-sm font-semibold [&_strong]:text-[21px] [&_strong]:wrap-anywhere">
               <span>Total payable</span>
               <strong>{money(total)}</strong>
             </div>
             <button
-              className="primary checkout"
+              className="primary checkout min-h-[46px]! text-base! font-bold"
               onClick={() => setPaying(true)}
               disabled={!live.length || !(total > 0) || (askStaff && !smId)}
             >
@@ -1256,7 +1254,7 @@ function Sale({ canCreate }) {
             </button>
             <button
               type="button"
-              className="retail-button"
+              className="retail-button min-h-8! text-[13px]!"
               onClick={() => setHelp(true)}
             >
               <Keyboard size={16} /> Help &amp; Shortcuts
@@ -1303,12 +1301,12 @@ function ProductInfo({ data }) {
     (k) => k.startsWith('allow') && data[k] != null
   )
   return (
-    <div className="product-info">
+    <div className="product-info [&_dl]:grid [&_dl]:grid-cols-[repeat(auto-fit,minmax(165px,1fr))] [&_dl]:gap-2 [&_dl_div]:bg-(--input-bg) [&_dl_div]:rounded-[7px] [&_dl_div]:p-2 [&_dl_div]:wrap-anywhere [&_dt]:text-xs [&_dt]:text-(--muted-color) [&_dt]:capitalize [&_dd]:font-semibold [&_dd]:text-sm">
       <h3>
         {data.productFullName || data.productName}{' '}
         {data.productCode && <small>· {data.productCode}</small>}
       </h3>
-      <div className="price-strip">
+      <div className="price-strip grid grid-cols-3 bg-(--module-selected) mt-2 p-4 rounded-[10px] text-[13px] [&_strong]:block [&_strong]:text-[17px] [&_strong]:wrap-anywhere max-[601px]:gap-[5px] max-[601px]:p-2 max-[601px]:[&_strong]:text-sm">
         {[
           ['MRP', data.mrp],
           ['Sale Price', data.salePrice],

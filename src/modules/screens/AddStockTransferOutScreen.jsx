@@ -23,7 +23,7 @@ import { CustomHeader } from '../browser'
 import KeyboardTouchable from '../components/KeyboardTouchable';
 import { Fonts } from '../browser'
 import {  rS, rV  } from '../browser'
-import { DateTimePicker } from '../browser'
+import { InlineDateField, DateTimePicker } from '../browser'
 import { CalenderIcon as CalenderIcon } from '../icons'
 import { DeleteIcon as DeleteIcon } from '../icons'
 import { PlusIcon as PlusIcon } from '../icons'
@@ -863,17 +863,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
               <Text style={styles.fieldLabel}>
                 Date <Text style={styles.required}>*</Text>
               </Text>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[styles.dateInput, styles.rowBetween]}
-                onPress={() => {
-                  setTempDate(convertStringToDate(date));
-                  setShowDatePicker(true);
-                }}
-              >
-                <Text style={styles.dateText}>{date || 'DD-MM-YYYY'}</Text>
-                <CalenderIcon />
-              </TouchableOpacity>
+              <InlineDateField value={date} onChange={setDate} disabled={isViewMode} />
             </View>
 
             <View style={styles.fieldWrap}>
@@ -1296,31 +1286,37 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
 export default AddStockTransferOutScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'var(--dropdown-bg)' },
+  container: { flex: 1, backgroundColor: 'var(--page-bg, var(--dropdown-bg))' },
   subContainer: {
     flex: 1,
-    backgroundColor: 'var(--module-field)',
-    borderTopColor: 'var(--border-color)',
-    borderTopWidth: 1,
+    backgroundColor: 'var(--page-bg, var(--module-field))',
   },
   subContainerContent: {
-    paddingHorizontal: rS(12),
+    paddingHorizontal: rS(14),
     paddingBottom: rV(20),
     flexGrow: 1,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginTop: rV(4),
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: rS(8),
+    marginTop: rV(8),
+    padding: rS(10),
+    backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
+    borderWidth: 1,
+    borderColor: 'var(--master-border, var(--border-color))',
+    borderRadius: 12,
     justifyContent: 'space-between',
   },
   headerrow_new: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    marginTop: rV(4),
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: rS(8),
+    flex: 1,
   },
-  fieldWrap: { marginRight: rS(2) },
+  fieldWrap: { marginRight: 0, minWidth: rS(140) },
   fieldLabel: {
     fontSize: 14,
     color: 'var(--text-color)',
@@ -1329,13 +1325,13 @@ const styles = StyleSheet.create({
   },
   required: { color: 'var(--module-danger)' },
   dateInput: {
-    height: rV(27),
+    height: rV(38),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: rS(10),
     backgroundColor: 'var(--module-field)',
-    width: rS(100),
+    width: rS(144),
   },
   rowBetween: {
     flexDirection: 'row',
@@ -1345,9 +1341,9 @@ const styles = StyleSheet.create({
   dateText: { fontSize: 13, color: 'var(--text-color)', fontFamily: Fonts.FigtreeRegular },
   manageButton: {
     backgroundColor: 'var(--blue)',
-    borderRadius: 6,
-    height: rV(25),
-    paddingHorizontal: rS(15),
+    borderRadius: 8,
+    height: rV(36),
+    paddingHorizontal: rS(16),
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1358,40 +1354,44 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   tableContainer: {
-    marginTop: rV(5),
-    backgroundColor: 'var(--dropdown-bg)',
-    borderRadius: 8,
+    marginTop: rV(8),
+    backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
+    borderRadius: 12,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'var(--border-color)',
     minHeight: rV(180),
-    maxHeight: rV(320),
+    maxHeight: rV(360),
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: 'var(--module-field)',
+    minHeight: rV(44),
+    backgroundColor: 'var(--master-table-head, var(--module-field))',
     paddingVertical: rV(8),
-    paddingHorizontal: rS(6),
+    paddingHorizontal: rS(12),
     alignItems: 'center',
   },
   headerText: {
-    fontSize: 12,
-    color: 'var(--module-link)',
+    fontSize: 13,
+    color: 'var(--muted-color)',
     fontFamily: Fonts.FigtreeMedium,
     textAlign: 'center',
     fontWeight: '500',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   tableBody: { flexGrow: 0 },
   tableRow: {
+    minHeight: rV(44),
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: rV(6),
-    paddingHorizontal: rS(6),
+    paddingHorizontal: rS(12),
     borderBottomWidth: 1,
     borderBottomColor: 'var(--border-color)',
   },
   rowText: {
-    fontSize: 12,
+    fontSize: 14,
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeRegular,
     textAlign: 'center',
@@ -1419,15 +1419,18 @@ const styles = StyleSheet.create({
   },
   addItemPanel: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
-    backgroundColor: 'var(--dropdown-bg)',
-    borderTopWidth: 1,
-    borderTopColor: 'var(--border-color)',
+    gap: rS(8),
+    backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
+    borderWidth: 1,
+    borderColor: 'var(--master-border, var(--border-color))',
+    borderRadius: 12,
     paddingVertical: rV(10),
-    paddingHorizontal: rS(8),
-    marginTop: rV(5),
+    paddingHorizontal: rS(10),
+    marginTop: rV(8),
   },
-  addFieldWrap: { marginRight: rS(3) },
+  addFieldWrap: { marginRight: 0, minWidth: rS(120) },
   addFieldLabel: {
     fontSize: 13,
     color: 'var(--text-color)',
@@ -1436,10 +1439,10 @@ const styles = StyleSheet.create({
     marginBottom: rV(4),
   },
   addInput: {
-    height: rV(27),
+    height: rV(38),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: rS(8),
     backgroundColor: 'var(--module-field)',
     fontSize: 13,
@@ -1452,10 +1455,10 @@ const styles = StyleSheet.create({
     borderColor: 'var(--border-color)',
   },
   locationInput: {
-    height: rV(27),
+    height: rV(38),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: rS(10),
     backgroundColor: 'var(--module-field)',
     width: rS(100),
@@ -1464,10 +1467,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeRegular,
   },
   locationInput_new: {
-    height: rV(27),
+    height: rV(38),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: rS(10),
     backgroundColor: 'var(--module-field)',
     width: rS(150),
@@ -1481,18 +1484,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: 8,
     backgroundColor: 'var(--module-field)',
     paddingHorizontal: rS(2),
-    height: rV(27),
+    height: rV(42),
   },
-  footerBarViewMode: { marginTop: rV(70), minHeight: rV(42), alignItems: 'center' },
+  footerBarViewMode: { marginTop: rV(18), minHeight: rV(42), alignItems: 'center' },
   plusButton: {
     flexDirection: 'row',
     borderColor: 'var(--blue)',
     borderWidth: 1,
     borderRadius: 8,
-    height: rV(27),
+    height: rV(36),
     alignItems: 'center',
     paddingHorizontal: rS(5),
   },
@@ -1504,12 +1507,16 @@ const styles = StyleSheet.create({
   },
   footerBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    backgroundColor: 'var(--blue)',
-    borderRadius: 8,
-    marginTop: rV(5),
-    paddingHorizontal: rS(6),
-    paddingVertical: rV(5),
+    gap: rS(8),
+    backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
+    borderWidth: 1,
+    borderColor: 'var(--master-border, var(--border-color))',
+    borderRadius: 12,
+    marginTop: rV(8),
+    paddingHorizontal: rS(10),
+    paddingVertical: rV(8),
     justifyContent: 'space-between',
   },
   remarksInput: {
@@ -1519,13 +1526,13 @@ const styles = StyleSheet.create({
     height: rV(30),
     paddingHorizontal: rS(10),
     width: rS(180),
-    color: '#FFFFFF',
+    color: 'var(--text-color)',
     fontSize: 13,
     fontFamily: Fonts.FigtreeRegular,
   },
-  totalsWrap: { flexDirection: 'row', alignItems: 'center' },
-  save_Draf_save: { flexDirection: 'row', alignItems: 'center' },
-  totalItem: { alignItems: 'center', marginHorizontal: rS(14) },
+  totalsWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: rS(14) },
+  save_Draf_save: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: rS(8) },
+  totalItem: { alignItems: 'center', marginHorizontal: 0 },
   totalLabel: {
     color: 'var(--muted-color)',
     fontSize: 10,
@@ -1533,7 +1540,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   totalValue: {
-    color: '#FFFFFF',
+    color: 'var(--text-color)',
     fontSize: 14,
     fontFamily: Fonts.FigtreeSemiBold,
     marginTop: rV(2),
@@ -1541,28 +1548,29 @@ const styles = StyleSheet.create({
   draftButton: {
     borderWidth: 1,
     borderColor: 'var(--border-color)',
-    borderRadius: 6,
-    height: rV(28),
-    paddingHorizontal: rS(17),
+    borderRadius: 8,
+    height: rV(36),
+    paddingHorizontal: rS(14),
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: rS(8),
+    marginRight: 0,
+    backgroundColor: 'var(--input-bg)',
   },
   draftButtonText: {
-    color: '#FFFFFF',
+    color: 'var(--text-color)',
     fontSize: 13,
     fontFamily: Fonts.FigtreeMedium,
     fontWeight: '500',
   },
   saveButton: {
-    backgroundColor: 'var(--dropdown-bg)',
-    borderRadius: 6,
-    height: rV(28),
-    paddingHorizontal: rS(32),
+    backgroundColor: 'var(--master-primary, var(--blue))',
+    borderRadius: 8,
+    height: rV(38),
+    paddingHorizontal: rS(20),
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveButtonText: { color: 'var(--module-link)', fontSize: 13, fontFamily: Fonts.FigtreeSemiBold },
+  saveButtonText: { color: '#FFFFFF', fontSize: 13, fontFamily: Fonts.FigtreeSemiBold },
   modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
   modalContent: { backgroundColor: 'var(--dropdown-bg)', paddingBottom: 30 },
   modalHeader: {

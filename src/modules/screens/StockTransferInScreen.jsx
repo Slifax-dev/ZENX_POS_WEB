@@ -28,7 +28,7 @@ import { EyeIcon as EyeIcon } from '../icons'
 import { CalenderIcon as CalenderIcon } from '../icons'
 import {  rS, rV  } from '../browser'
 import {  useNavigation  } from '../browser'
-import { DateTimePicker } from '../browser'
+import { InlineDateField, DateTimePicker } from '../browser'
 import colors from '../constants/colors';
 
 // ✅ Components + Utilities
@@ -730,71 +730,9 @@ export default function StockTransferInScreen() {
               returnKeyType="search"
             />
 
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={[
-                styles.input,
-                {
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                },
-              ]}
-              onPress={() => openDatePicker('from')}
-            >
-              <Text
-                numberOfLines={1}
-                style={{
-                  flex: 1,
-                  color: fromDate ? 'var(--text-color)' : 'var(--muted-color)',
-                  fontFamily: Fonts.FigtreeRegular,
-                  fontSize: 12,
-                }}
-              >
-                {fromDate || 'From Date'}
-              </Text>
+            <InlineDateField placeholder="From Date" value={fromDate} onChange={value => { setFromDate(value); setCurrentPage(1); }} style={{ height: 42, width: 150 }} />
 
-              {fromDate ? (
-                <TouchableOpacity onPress={clearFromDate} hitSlop={8}>
-                  <Text style={styles.clearIcon}>×</Text>
-                </TouchableOpacity>
-              ) : (
-                <CalenderIcon />
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={[
-                styles.input,
-                {
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                },
-              ]}
-              onPress={() => openDatePicker('to')}
-            >
-              <Text
-                numberOfLines={1}
-                style={{
-                  flex: 1,
-                  color: toDate ? 'var(--text-color)' : 'var(--muted-color)',
-                  fontFamily: Fonts.FigtreeRegular,
-                  fontSize: 12,
-                }}
-              >
-                {toDate || 'To Date'}
-              </Text>
-
-              {toDate ? (
-                <TouchableOpacity onPress={clearToDate} hitSlop={8}>
-                  <Text style={styles.clearIcon}>×</Text>
-                </TouchableOpacity>
-              ) : (
-                <CalenderIcon />
-              )}
-            </TouchableOpacity>
+            <InlineDateField placeholder="To Date" value={toDate} onChange={value => { setToDate(value); setCurrentPage(1); }} style={{ height: 42, width: 150 }} />
 
             {Platform.OS !== 'ios' && activeDateField && (
               <DateTimePicker
@@ -908,6 +846,8 @@ export default function StockTransferInScreen() {
 
         {/* Table */}
         <View style={styles.tableContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+          <View style={{ width: '100%', minWidth: rS(760), flex: 1 }}>
           <View style={styles.tableHeader}>
             <Text style={[styles.headerText, { width: '8%' }]}>S.No</Text>
             <Text style={[styles.headerText, { width: '22%' }]}>
@@ -943,6 +883,8 @@ export default function StockTransferInScreen() {
               )}
             />
           )}
+          </View>
+          </ScrollView>
         </View>
 
         {/* Pagination */}
@@ -1058,7 +1000,9 @@ const styles = StyleSheet.create({
 
   categoryRowContainer: {
     flexDirection: 'row',
-    marginTop: rV(10),
+    flexWrap: 'wrap',
+    gap: rS(10),
+    marginTop: rV(12),
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -1066,7 +1010,7 @@ const styles = StyleSheet.create({
   categoryText: {
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeSemiBold,
-    fontSize: 22,
+    fontSize: 20,
   },
 
   categorySubText: {
@@ -1081,9 +1025,9 @@ const styles = StyleSheet.create({
     borderColor: 'var(--blue)',
     borderWidth: 1,
     borderRadius: 8,
-    height: rV(27),
+    height: rV(36),
     alignItems: 'center',
-    paddingHorizontal: rS(20),
+    paddingHorizontal: rS(14),
   },
 
   addNewCategoryText: {
@@ -1095,40 +1039,44 @@ const styles = StyleSheet.create({
 
   filterMainContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: rV(10),
+    gap: rS(8),
+    marginTop: rV(14),
     zIndex: 5,
   },
 
   leftFilterContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
+    gap: rS(8),
   },
 
   searchInput: {
-    height: rV(27),
+    height: rV(42),
     backgroundColor: 'var(--module-field)',
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    width: rS(120),
-    borderRadius: 6,
-    fontSize: 12,
+    width: rS(220),
+    borderRadius: 8,
+    fontSize: 14,
     fontFamily: Fonts.FigtreeRegular,
     color: 'var(--text-color)',
-    paddingHorizontal: rS(8),
+    paddingHorizontal: rS(12),
   },
 
   input: {
-    height: rV(27),
+    height: rV(42),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: rS(6),
+    borderRadius: 8,
+    paddingHorizontal: rS(10),
     backgroundColor: 'var(--module-field)',
-    width: rS(78),
-    marginLeft: rS(6),
+    width: rS(132),
   },
 
   clearIcon: {
@@ -1139,26 +1087,29 @@ const styles = StyleSheet.create({
   },
 
   searchButton: {
-    width: rS(28),
-    height: rV(27),
+    width: rS(42),
+    height: rV(42),
     backgroundColor: 'var(--blue)',
-    borderRadius: 6,
-    marginLeft: rS(6),
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   exportWrap: {
     position: 'relative',
+    zIndex: 20,
   },
 
   exportContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: rS(6),
-    paddingHorizontal: rS(8),
-    height: rV(27),
-    borderRadius: 6,
+    justifyContent: 'center',
+    width: rS(132),
+    paddingHorizontal: rS(12),
+    height: rV(42),
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'var(--border-color)',
     backgroundColor: 'var(--dropdown-bg)',
   },
 
@@ -1171,68 +1122,78 @@ const styles = StyleSheet.create({
 
   exportMenu: {
     position: 'absolute',
-    top: rV(32),
+    top: rV(48),
     right: 0,
-    width: rS(50),
+    width: rS(132),
     backgroundColor: 'var(--dropdown-bg)',
     borderWidth: 1,
     borderColor: 'var(--border-color)',
-    borderRadius: 6,
-    elevation: 6,
+    borderRadius: 9,
+    paddingVertical: rV(4),
+    elevation: 3,
     shadowColor: '#000000',
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
 
   exportMenuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: rV(7),
-    paddingHorizontal: rS(8),
+    justifyContent: 'flex-start',
+    minHeight: rV(38),
+    paddingVertical: rV(8),
+    paddingHorizontal: rS(12),
   },
 
   exportMenuText: {
-    color: 'var(--module-link)',
-    fontSize: 13,
+    color: 'var(--text-color)',
+    fontSize: 14,
     fontFamily: Fonts.FigtreeMedium,
-    marginLeft: rS(6),
+    marginLeft: rS(8),
   },
 
   tableContainer: {
     marginTop: rV(14),
-    backgroundColor: 'var(--dropdown-bg)',
-    borderRadius: 8,
+    backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
+    borderWidth: 1,
+    borderColor: 'var(--master-border, var(--border-color))',
+    borderRadius: 12,
     overflow: 'hidden',
     flex: 1,
   },
 
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: 'var(--module-field)',
+    minHeight: rV(48),
+    backgroundColor: 'var(--master-table-head, var(--module-field))',
     paddingVertical: rV(8),
-    paddingHorizontal: rS(10),
+    paddingHorizontal: rS(12),
     alignItems: 'center',
   },
 
   headerText: {
-    fontSize: 13,
-    color: 'var(--module-link)',
+    fontSize: 14,
+    color: 'var(--muted-color)',
     fontFamily: Fonts.FigtreeMedium,
     textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
 
   tableRow: {
+    minHeight: rV(48),
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: rV(6),
-    paddingHorizontal: rS(6),
+    paddingHorizontal: rS(10),
+    borderBottomWidth: 1,
+    borderBottomColor: 'var(--master-border, var(--border-color))',
   },
   rowActionButton: { minWidth: 40, minHeight: 40, justifyContent: 'center', alignItems: 'center' },
 
   rowText: {
-    fontSize: 13,
+    fontSize: 14,
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeRegular,
     textAlign: 'center',
@@ -1261,8 +1222,10 @@ const styles = StyleSheet.create({
   },
 
   paginationContainer: {
-    paddingVertical: rV(2),
-    backgroundColor: 'var(--module-field)',
+    paddingVertical: rV(6),
+    backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
+    borderTopWidth: 1,
+    borderTopColor: 'var(--master-border, var(--border-color))',
   },
 
   // ---------- TRANSFER NOTE MODAL STYLES ----------

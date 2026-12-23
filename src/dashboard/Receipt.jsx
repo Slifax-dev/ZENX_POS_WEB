@@ -1,3 +1,4 @@
+import { Printer } from 'lucide-react'
 import { cloneElement, useRef, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSelector } from 'react-redux'
@@ -30,7 +31,7 @@ function Code({ value }) {
     return <p role="status">{qr ? 'Unable to render QR' : 'Preparing QR…'}</p>
   return <img className="bill-qr" src={qr} alt="UPI payment QR" />
 }
-export function Receipt({ data, number, date, label, config }) {
+export function Receipt({ data, number, date, label, config, children, summary }) {
   const ref = useRef(null)
   const { run, busy } = useAction()
   const user = useSelector((s) => s.auth.user)
@@ -71,7 +72,7 @@ export function Receipt({ data, number, date, label, config }) {
     <article
       ref={ref}
       className="zen-receipt"
-      data-layout={format.layout}
+      data-thermal={thermal || undefined} data-layout={format.layout}
       data-variant={format.variant || format.type}
       style={{
         width: thermal
@@ -213,7 +214,7 @@ export function Receipt({ data, number, date, label, config }) {
           (thermal ? '3mm' : '8mm') +
           '}}'}
       </style>
-      <div className="overflow-auto">{content}</div>
+      <div className="overflow-auto receipt-preview min-h-0 bg-(--module-selected) p-1.5 rounded-lg">{content}</div>
       {createPortal(
         <div className="zen-paper" aria-hidden="true">
           {cloneElement(content, { ref: null })}
@@ -227,19 +228,20 @@ export function Receipt({ data, number, date, label, config }) {
         </p>
       )}
       {logoFailed && <p role="status">Company logo could not load.</p>}
+      {summary}
       {label !== 'Cancellation preview' && (
-        <button disabled={busy} onClick={() => run(() => print(false))}>
-          {!label
-            ? 'Print'
-            : label === 'REFUND'
-            ? 'Print refund'
-            : 'Print receipt'}
-        </button>
-      )}
-      {thermal && printerName() && label !== 'Cancellation preview' && (
-        <button disabled={busy} onClick={() => run(() => print(true))}>
-          Print to {printerName()}
-        </button>
+        <div className="dialog-footer receipt-actions flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0 flex-wrap [&_button]:flex [&_button]:justify-center [&_button]:items-center [&_button]:gap-1.5 [&_button]:basis-[120px]">
+          {children}
+          <button className="primary" disabled={busy} onClick={() => run(() => print(false))}>
+            <Printer size={16} />
+            {busy ? 'Printing...' : !label ? 'Print Bill' : label === 'REFUND' ? 'Print refund' : 'Print receipt'}
+          </button>
+          {thermal && printerName() && (
+            <button disabled={busy} onClick={() => run(() => print(true))}>
+              Print to {printerName()}
+            </button>
+          )}
+        </div>
       )}
     </>
   )

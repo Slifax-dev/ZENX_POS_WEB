@@ -85,11 +85,17 @@ export default function Destination({
   const Screen = screens[page.name]
   if (Screen === Billing)
     return (
-      <section className="pos-page billing-page">
+      <section className="pos-page billing-page p-0! gap-1.5! [&_[data-action=void]]:text-(--module-danger) [&_[data-action=clear]]:text-(--module-danger) [&_[data-action=cancel]]:text-(--module-danger)">
         <Billing pages={pages} />
       </section>
     )
   if (Screen === DayClose) return <DayClose />
+  if (page.name === 'ExpenseScreen')
+    return (
+      <section className="pos-page retail-panel expense-entry-page">
+        <Screen name={page.name} pages={pages} />
+      </section>
+    )
   return (
     <section className="pos-page retail-panel">
       <div className="flex items-center justify-between gap-3">

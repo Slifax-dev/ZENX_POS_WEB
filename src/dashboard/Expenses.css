@@ -9,8 +9,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .expense-layout.entry {
-  grid-template-columns: minmax(0, 1fr) clamp(245px, 23%, 340px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 30%, 420px);
   align-items: start;
+  gap: 14px;
 }
 .expense-list > .tools:first-child {
   justify-content: space-between;
@@ -34,6 +35,7 @@
 .expense-list input,
 .expense-list select,
 .expense-add input,
+.expense-add select,
 .expense-dialog input {
   min-width: 0;
   width: 100%;
@@ -57,10 +59,67 @@
   background: var(--dropdown-bg);
   color: var(--text-color);
 }
+.expense-layout.entry .expense-add {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.expense-layout.entry .expense-add > h3,
+.expense-layout.entry .expense-add > label:last-of-type,
+.expense-layout.entry .expense-add > .tools {
+  grid-column: 1 / -1;
+}
+.expense-layout.entry .expense-add > h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.expense-layout.entry .expense-add > label {
+  align-content: start;
+}
+.expense-layout.entry .expense-add select {
+  min-height: 42px;
+  border: 1px solid var(--master-border, var(--border-color));
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--master-input, var(--input-bg));
+  color: var(--text-color);
+}
+.expense-layout.entry .expense-add fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: var(--line);
+  border-radius: 8px;
+}
+.expense-layout.entry .expense-add .tools {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+.expense-layout.entry .expense-add .tools button {
+  width: auto;
+  min-width: 84px;
+}
 .expense-dialog {
   margin: auto;
   width: min(400px, 92vw);
 }
+.expense-cancel-dialog {
+  width: min(420px, calc(100vw - 32px));
+  margin: auto;
+  padding: 22px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--dropdown-bg);
+  color: var(--text-color);
+}
+.expense-cancel-dialog::backdrop { background: rgb(9 18 32 / .48); }
+.expense-cancel-dialog h3 { margin: 0; font-size: 1.1rem; }
+.expense-cancel-dialog p { margin: 10px 0 20px; color: var(--muted-color); }
+.expense-cancel-dialog .tools { justify-content: flex-end; gap: 8px; }
+.expense-cancel-dialog .tools button { width: auto; }
 .expense-dialog::backdrop {
   background: rgb(0 0 0 / 0.48);
 }
@@ -87,6 +146,17 @@
   background: color-mix(in srgb, currentColor 10%, transparent);
   color: var(--blue);
 }
+.expense-list > .table-empty-state {
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+  margin: 0;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--muted-color);
+  text-align: center;
+}
 .expense-list .negative {
   color: var(--red);
 }
@@ -94,6 +164,12 @@
   .expense-layout.entry {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+@media (max-width: 560px) {
+  .expense-layout.entry .expense-add { grid-template-columns: minmax(0, 1fr); }
+  .expense-layout.entry .expense-add > h3,
+  .expense-layout.entry .expense-add > label:last-of-type,
+  .expense-layout.entry .expense-add > .tools { grid-column: auto; }
 }
 @media print {
   .expense-layout.entry {

@@ -260,7 +260,7 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
                 </label>
               </>
             )}
-            <div className="dialog-footer">
+            <div className="dialog-footer flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0">
               <button type="button" onClick={close}>
                 Cancel
               </button>

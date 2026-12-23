@@ -8,7 +8,7 @@ export function Status({ query }) {
     )
 }
 export function Table({ rows = [], columns, actions, grid }) {
-  if (!rows.length) return <p>No records found.</p>
+  if (!rows.length) return <p className="table-empty-state">No records found.</p>
   if (grid)
     return (
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

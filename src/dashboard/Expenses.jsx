@@ -228,13 +228,14 @@ function EntryForm({ heads, saved }) {
       </label>
       <label>
         Expense Head
-        <input
-          required
-          name="head"
-          list="active-heads"
-          placeholder="Select expense head"
-          autoComplete="off"
-        />
+        <select required name="head" defaultValue="">
+          <option value="" disabled>Select expense head</option>
+          {heads.map((head) => (
+            <option key={head.id} value={head.expenseHead}>
+              {head.expenseHead}
+            </option>
+          ))}
+        </select>
       </label>
       <fieldset>
         <legend>Expense Type</legend>
@@ -281,6 +282,33 @@ function EntryForm({ heads, saved }) {
   )
 }
 
+function CancelExpenseDialog({ expense, busy, close, confirm }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  return (
+    <dialog
+      className="expense-cancel-dialog"
+      ref={ref}
+      aria-labelledby="cancel-expense-title"
+      onCancel={(e) => (busy ? e.preventDefault() : close())}
+    >
+      <h3 id="cancel-expense-title">Cancel expense?</h3>
+      <p>
+        Cancel the {money(expense.amount)} expense entry
+        {expense.expenseHeadName ? ` for ${expense.expenseHeadName}` : ''}?
+      </p>
+      <div className="tools">
+        <button type="button" disabled={busy} onClick={close}>Keep entry</button>
+        <button type="button" className="primary" disabled={busy} onClick={confirm}>
+          Cancel expense
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
 export function Expenses({ name }) {
   const entry = name === 'ExpenseScreen'
   const initial = entry
@@ -295,6 +323,7 @@ export function Expenses({ name }) {
   const [filter, setFilter] = useState(initial)
   const [page, go] = useState(1)
   const [record, edit] = useState(null)
+  const [cancelTarget, setCancelTarget] = useState(null)
   const { busy, run } = useAction()
   const options = useData(entry ? api.zenxposGetExpenseHeads : null, active)
   const heads = options.data?.expenseHeads || []
@@ -369,16 +398,7 @@ export function Expenses({ name }) {
     return (
       <button
         disabled={busy}
-        onClick={() => {
-          if (confirm('Cancel entry for ' + money(r.amount) + '?'))
-            run(async () => {
-              await result(postMethod(api.zenxposCancelExpense, { id: r.id }))
-              if (rows.length === 1 && page > 1 && filter.status === '1')
-                go(page - 1)
-              query.refresh()
-              toast.success('Expense cancelled')
-            })
-        }}
+        onClick={() => setCancelTarget(r)}
       >
         Cancel
       </button>
@@ -507,6 +527,25 @@ export function Expenses({ name }) {
         )}
       </div>
       {entry && <EntryForm heads={heads} saved={saved} />}
+      {cancelTarget && (
+        <CancelExpenseDialog
+          expense={cancelTarget}
+          busy={busy}
+          close={() => setCancelTarget(null)}
+          confirm={() =>
+            run(async () => {
+              await result(
+                postMethod(api.zenxposCancelExpense, { id: cancelTarget.id })
+              )
+              if (rows.length === 1 && page > 1 && filter.status === '1')
+                go(page - 1)
+              setCancelTarget(null)
+              query.refresh()
+              toast.success('Expense cancelled')
+            })
+          }
+        />
+      )}
       {record && (
         <HeadDialog record={record} close={() => edit(null)} saved={saved} />
       )}

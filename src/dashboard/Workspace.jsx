@@ -128,7 +128,7 @@ function Drawer({
     : 'PO, GRN, invoices, returns'
   return (
     <div className="retail-drawer" data-compact={compact}>
-      <div className="drawer-brand relative flex items-center justify-center">
+      <div className="drawer-brand relative flex h-(--header-height) shrink-0 items-center justify-center">
         <div className="flex items-center gap-3">
           <svg className="brand-icon" viewBox="80 64 352 384" aria-hidden="true">
             <defs>
@@ -336,7 +336,7 @@ const headerTitles = {
 
 function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
   return (
-    <header className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-[var(--border-color)] px-4 sm:px-7">
+    <header className="sticky top-0 z-30 flex h-(--header-height) items-center gap-3 border-b border-[var(--border-color)] px-4 sm:px-7">
       <button aria-label="Toggle menu" onClick={menu}>
         <img className="size-6" alt="" src={iconUrl('menuIcon')} />
       </button>
@@ -590,7 +590,7 @@ export default function Workspace({ resumePath, renewal }) {
     />
   )
   return (
-    <div data-theme={theme} className="retail-workspace flex min-h-dvh">
+    <div data-theme={theme} className="retail-workspace flex min-h-dvh [--header-height:68px]">
       {!dialog&&!renewal&&!['BillingScreen','BillBusterScreen'].includes(current.name)&&<LoginAlerts open={open}/>}
       <link
         rel="stylesheet"
@@ -633,7 +633,7 @@ export default function Workspace({ resumePath, renewal }) {
               : setDrawer(true)
           }
         />
-        <main className="mx-auto max-w-[1680px] p-4 sm:px-6 sm:py-5">
+        <main className="has-[>.billing-page]:px-2! has-[>.billing-page]:py-1.5! max-[621px]:has-[>.billing-page]:py-2! mx-auto max-w-[1680px] p-4 sm:px-6 sm:py-5">
           <Routes>
             <Route
               path="/about"

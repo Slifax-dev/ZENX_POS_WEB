@@ -140,6 +140,11 @@ async function testSale(el) {
     colourName: 'Blue',
     mrp: 40,
   }
+  const packs = [
+    { ...item, packSize: 500, unitTypeName: 'g', priority: 0 },
+    { ...item, variantId: 102, packSize: 1, unitTypeName: 'kg', salePrice: 60, priority: 1 },
+  ]
+  const added = []
   let scanned = false,
     discounted = false,
     held = false,
@@ -184,13 +189,15 @@ async function testSale(el) {
         { colName: 'Amount', appStatus: 1 },
       ],
       'api/getSuspendedItems': [{ suspendedNumber: 9 }],
-      'api/searchEanCode': [item],
+      'api/searchEanCode': body?.searchStr === '222222' ? packs : [item],
+      'api/searchProducts': packs,
       'api/getPrint': {
         items: [item],
         billDetails: { netAmount: 55 },
         payments: [{ paymentModeId: 6, amount: 55 }],
       },
     }
+    if (url === 'api/addProductToTemp') added.push(body.variantId)
     if (
       url === 'api/addProductToTemp' &&
       body.variantId === 101 &&
@@ -242,6 +249,30 @@ async function testSale(el) {
     if (!el.innerText.includes('55.00')) throw Error('Cart total')
     el.querySelector('[name=code]').value = '8901234567890'
     await click('Add barcode')
+    async function scanPacks() {
+      el.querySelector('[name=code]').value = '222222'
+      await click('Add barcode')
+      const picker = el.querySelector('dialog[data-kind=variants][open]')
+      if (!picker?.innerText.includes('1 kg') || picker.querySelectorAll('tbody tr').length !== 2)
+        throw Error('Variant picker missing packs')
+      return picker
+    }
+    await scanPacks()
+    await click('Close')
+    if (added.join() !== '101') throw Error('Cancel added a variant')
+    const picker = await scanPacks()
+    picker.querySelector('tbody tr:last-child td').click()
+    await pause(120)
+    await scanPacks()
+    await click('Select variant 1')
+    if (added.join() !== '101,102,101') throw Error('Wrong barcode selection')
+    el.querySelector('[name=product]').value = 'Tea'
+    await click('Search')
+    const pack = [...el.querySelectorAll('.matches button')].find(b => b.textContent.includes('1 kg'))
+    if (!pack?.innerText.includes('MRP')) throw Error('Missing search pack or MRP')
+    pack.click()
+    await pause(120)
+    if (added.join() !== '101,102,101,102') throw Error('Wrong search selection')
     await click('Grid')
     const card = el.querySelector('.bill-cards article')
     if (

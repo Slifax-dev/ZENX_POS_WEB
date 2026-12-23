@@ -207,6 +207,34 @@ export function DateTimePicker({ value, onChange, minimumDate, maximumDate }) {
     </Dialog>
   )
 }
+export function InlineDateField({ value, onChange, placeholder = 'Select date', style, disabled = false }) {
+  const isoValue = value ? (() => {
+    const parts = String(value).split('-')
+    if (parts.length !== 3) return ''
+    return parts[0].length === 4 ? String(value) : `${parts[2]}-${parts[1]}-${parts[0]}`
+  })() : ''
+  return (
+    <input
+      aria-label={placeholder}
+      type="date"
+      value={isoValue}
+      disabled={disabled}
+      onChange={(event) => {
+        const selected = event.target.value
+        if (selected) {
+          const [year, month, day] = selected.split('-')
+          onChange(`${day}-${month}-${year}`)
+        } else onChange('')
+      }}
+      style={{
+        boxSizing: 'border-box', width: '100%', minWidth: 0, height: 40,
+        padding: '0 12px', border: '1px solid var(--border-color)', borderRadius: 8,
+        background: 'var(--module-field)', color: 'var(--text-color)', font: 'inherit',
+        outline: 'none', ...style,
+      }}
+    />
+  )
+}
 export function BarcodeScannerModal({ visible, onClose, onScanned }) {
   return visible ? <BarcodeScanner close={onClose} onRead={onScanned} /> : null
 }

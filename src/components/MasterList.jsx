@@ -106,7 +106,6 @@ export default function MasterList({
     <section className="pos-page retail-panel master-list">
       <div className="master-list__header">
         <div>
-          <p className="master-list__eyebrow">Master data</p>
           <h2>{plural}</h2>
           <p className="text-sm text-[var(--muted-color)]">
             Create and manage your {plural.toLowerCase()}.
@@ -120,7 +119,7 @@ export default function MasterList({
             onClick={() => setModal({})}
           >
             <Plus size={18} />
-            Add New {title}
+            Add {title}
           </button>
         </div>
       </div>
@@ -128,13 +127,16 @@ export default function MasterList({
       {policy.banner}
       <div className="master-list__toolbar">
         <form onSubmit={search} className="master-list__filters">
-          <input
-            type="search"
-            className="master-list__search"
-            name="searchStr"
-            aria-label={'Search ' + plural}
-            placeholder={'Search by ' + title + ' Name'}
-          />
+          <label className="master-list__search-wrap">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              className="master-list__search"
+              name="searchStr"
+              aria-label={'Search ' + plural}
+              placeholder={'Search by ' + title + ' Name'}
+            />
+          </label>
           {filter?.searchable && (
             <>
               <input
@@ -171,14 +173,13 @@ export default function MasterList({
             name="status"
             aria-label="Status"
             className="master-list__input master-list__status-filter"
-            defaultValue="any"
+            defaultValue=""
           >
-            <option disabled value="any">
-              Status
+            <option value="">
+              All Status
             </option>
             <option value="1">Active</option>
             <option value="0">Inactive</option>
-            <option value="">Both</option>
           </select>
           <button className="master-list__search-button">
             <Search size={18} />
@@ -206,12 +207,13 @@ export default function MasterList({
                 ))}
                 <td>
                   <span className={`master-list__badge ${Number(r.status) === 1 ? 'is-active' : 'is-inactive'}`}>
+                    <span className="master-list__status-dot" aria-hidden="true" />
                     {values[i].at(-1)}
                   </span>
                 </td>
                 <td>
                   <button
-                    className="grid size-8 min-h-8! place-items-center p-0!"
+                    className="master-list__edit"
                     aria-label={'Edit ' + values[i][1]}
                     disabled={waiting || policy.noEdit?.(r)}
                     onClick={() => edit(r.id)}
@@ -223,8 +225,9 @@ export default function MasterList({
             ))}
             {query.data && !rows.length && (
               <tr>
-                <td colSpan={headers.length + 1} className="text-center">
-                  No {plural} Found
+                <td colSpan={headers.length + 1} className="master-list__empty">
+                  <span className="master-list__empty-title">No {plural} found</span>
+                  <span className="master-list__empty-help">Try adjusting your search or status filter.</span>
                 </td>
               </tr>
             )}
@@ -232,7 +235,7 @@ export default function MasterList({
         </table>
       </div>
       {last > 1 && (
-        <nav className="tools justify-center" aria-label={plural + ' pages'}>
+        <nav className="master-list__pagination" aria-label={plural + ' pages'}>
           <button disabled={page === 1} onClick={() => go(1)}>
             First
           </button>
