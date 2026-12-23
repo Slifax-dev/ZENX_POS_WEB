@@ -1,0 +1,40 @@
+.retail-button,
+.retail-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+.retail-button {
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  color: var(--text-color);
+}
+.retail-button:hover:not(:disabled) { background: var(--table-hover); }
+.retail-primary {
+  border: 1px solid var(--blue);
+  background: var(--blue);
+  color: white;
+}
+.retail-primary:hover:not(:disabled) { opacity: 0.9; }
+.retail-button:disabled,
+.retail-primary:disabled { cursor: not-allowed; opacity: 0.5; }
+.retail-input {
+  min-height: 2.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  background: var(--input-bg);
+  color: var(--text-color);
+  padding: 0.55rem 0.75rem;
+  outline: none;
+}
+.retail-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 18%, transparent); }
+.retail-link { color: var(--blue); font-weight: 600; }
+.retail-link:hover { text-decoration: underline; }
+.retail-workspace { --panel-bg: var(--card-bg); }

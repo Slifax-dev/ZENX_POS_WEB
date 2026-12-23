@@ -1,5 +1,13 @@
-﻿import { useState } from 'react'
-import { Eye, Pencil, Plus, Search, RotateCcw, Upload } from 'lucide-react'
+import { useState } from 'react'
+import {
+  Package,
+  Eye,
+  Pencil,
+  Plus,
+  Search,
+  RotateCcw,
+  Upload,
+} from 'lucide-react'
 import api from '../api/apiServices'
 import { postMethod } from '../api/axiosInstance'
 import {
@@ -150,12 +158,17 @@ export default function ProductScreen({ purchaseLocked = true }) {
         hidden={!!screen && screen.mode !== 'view'}
         className="pos-page retail-panel products"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2>Products</h2>
-            <p className="text-sm text-[var(--muted-color)]">
-              Create or Manage Products
-            </p>
+        <div className="products__page-header flex flex-wrap items-center justify-between gap-3">
+          <div className="product-title">
+            <span>
+              <Package />
+            </span>
+            <div>
+              <h2>Products</h2>
+              <p className="text-sm text-[var(--muted-color)]">
+                Create or Manage Products
+              </p>
+            </div>
           </div>
           <div className="tools">
             <button disabled={busy} onClick={() => show({ mode: 'bulk' })}>
@@ -172,7 +185,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="products__toolbar flex flex-wrap items-center justify-between gap-3">
           <form
             onSubmit={search}
             onReset={() => {
@@ -240,7 +253,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
         <Status query={options} />
         <Status query={rows} />
         <Status query={sources} />
-        <div className="overflow-x-auto print:hidden">
+        <div className="products__table-wrap print:hidden">
           <table>
             <thead>
               <tr>
@@ -316,7 +329,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
           )}
         </div>
         {last > 1 && (
-          <nav className="tools justify-center">
+          <nav className="tools master-list__pagination justify-center" aria-label="Product pages">
             <button disabled={page === 1} onClick={() => go(1)}>
               First
             </button>
@@ -330,6 +343,7 @@ export default function ProductScreen({ purchaseLocked = true }) {
               <button
                 key={n}
                 className={n === page ? 'primary' : ''}
+                aria-current={n === page ? 'page' : undefined}
                 onClick={() => go(n)}
               >
                 {n}
@@ -350,7 +364,9 @@ export default function ProductScreen({ purchaseLocked = true }) {
           onClose={() => show(null)}
         />
       )}
-      {screen?.mode === 'bulk' && <BulkUploadScreen onClose={close} />}
+      {screen?.mode === 'bulk' && (
+        <BulkUploadScreen onClose={close} onAdd={() => show({ mode: 'add' })} />
+      )}
       {['add', 'edit'].includes(screen?.mode) && (
         <NewProductScreen
           editData={screen.data}

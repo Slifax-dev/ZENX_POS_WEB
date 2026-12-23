@@ -1,10 +1,10 @@
-﻿import { rememberScreen, takeScreen } from '../utils/resume'
+import { rememberScreen, takeScreen } from '../utils/resume'
 import { configureStore } from '@reduxjs/toolkit'
 import { toast } from 'sonner'
 import api from '../api/apiServices.js'
 import { getMethod, postMethod, sessionEvents, setAuthToken } from '../api/axiosInstance.js'
 import auth, { startRestore, setUser, clearUser, requireRenewal } from './authSlice.js'
-import roleAccess, { clearBillingAccessRole, setBillingAccessRole } from './roleAccessSlice.js'
+import roleAccess, { clearBillingAccessRole, setRoleFeatures, setBillingAccessRole } from './roleAccessSlice.js'
 
 export const store = configureStore({ reducer: { auth, roleAccess }, devTools: false })
 const key = 'zenxpos.token'
@@ -14,7 +14,9 @@ let version = 0
 async function loadAccess(roleId, requestVersion) {
   try {
     const result = await postMethod(api.zenxposGetRoleAccessLevels, { roleId })
-    if (version === requestVersion && result?.success && result.data?.billingAccess) {
+    if (version === requestVersion && result?.success && result.data) {
+      store.dispatch(setRoleFeatures(result.data.features))
+      if (!result.data.billingAccess) return
       store.dispatch(setBillingAccessRole(result.data.billingAccess))
     }
   } catch {

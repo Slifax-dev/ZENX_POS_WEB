@@ -1,26 +1,28 @@
-﻿import { useState } from 'react'
+import { managementAccess, userControls } from '../utils/managementAccess'
+import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import api from '../api/apiServices'
 import MasterList from '../components/MasterList'
 import AddNewUserModal from '../components/AddNewUserModal'
 import PasswordResetRequestsModal from '../components/PasswordResetRequestsModal'
 
-export default function UserScreen({ open }) {
-  const admin = Number(useSelector((s) => s.auth.user?.isAdmin)) === 1
+export default function UserScreen({ open, onAccessChange }) {
+  const user = useSelector((s) => s.auth.user)
+  const access = managementAccess(
+    user,
+    'Users',
+    useSelector((s) => s.roleAccess?.features)
+  )
+  const admin = Number(user?.isAdmin) === 1 && access.edit
   const [requests, setRequests] = useState(false)
   function controls(data) {
-    const allowed = Number(data?.canManageUsers) === 1
-    const limit = data?.userLimit
-    const max = limit?.max ?? 3
-    const used =
-      limit?.used ??
-      data?.users?.filter((r) => Number(r.status) === 1).length ??
-      0
-    const reached =
-      used >= max || (limit?.max != null && !!Number(limit.reached))
+    const { allowed, max, used, reached, noAdd, noEdit } = userControls(
+      data,
+      access
+    )
     return {
-      noAdd: !allowed || reached,
-      noEdit: (r) => !allowed || (r.canEdit != null && !Number(r.canEdit)),
+      noAdd,
+      noEdit,
       actions: (
         <>
           {data && (
@@ -28,10 +30,13 @@ export default function UserScreen({ open }) {
               {used}/{max} users
             </span>
           )}
-          {admin && (
+          {admin && allowed && (
             <button onClick={() => setRequests(true)}>Password Requests</button>
           )}
         </>
+      ),
+      dialog: admin && allowed && requests && (
+        <PasswordResetRequestsModal onClose={() => setRequests(false)} />
       ),
       banner: data && (
         <>
@@ -69,11 +74,9 @@ export default function UserScreen({ open }) {
         ]}
         lookup={{ url: api.zenxposGetRoles, key: 'roles', label: 'roleTitle' }}
         controls={controls}
+        onSaved={onAccessChange}
         Editor={AddNewUserModal}
       />
-      {admin && requests && (
-        <PasswordResetRequestsModal onClose={() => setRequests(false)} />
-      )}
     </>
   )
 }

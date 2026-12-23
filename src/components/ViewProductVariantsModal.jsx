@@ -15,31 +15,35 @@ export default function ViewProductVariantsModal({ data, onClose }) {
       aria-label="Product details"
     >
       <div className="flex items-center justify-between">
-        <h2>{p.productFullName}</h2>
+        <div>
+          <h2>{p.productFullName}</h2>
+          <small>
+            Code {p.productCode} · {Number(p.status) ? 'Active' : 'Inactive'}
+          </small>
+        </div>
         <button onClick={onClose}>Close</button>
       </div>
-      <div className="totals">
-        {[
-          p.productCode,
-          Number(p.status) ? 'Active' : 'In-Active',
-          p.categoryName,
-          p.subCategoryName,
-          p.brandName,
-          p.taxName,
-          'HSN ' + p.hsnCode,
-          'QOH ' + (p.qoh ?? 0),
-          p.unitTypeName,
-        ]
-          .filter(Boolean)
-          .map((v, i) => (
-            <span key={i}>{v}</span>
-          ))}
-      </div>
+      <dl className="product-facts">
+        {Object.entries({
+          Category: p.categoryName,
+          'Sub Category': p.subCategoryName,
+          Brand: p.brandName,
+          GST: p.taxName,
+          HSN: p.hsnCode,
+          QOH: [p.qoh ?? 0, p.unitTypeName].filter((v) => v != null).join(' '),
+        }).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value || '—'}</dd>
+          </div>
+        ))}
+      </dl>
       <h3>Variants ({variants.length})</h3>
       <Table
         rows={variants.map((v, i) => ({
           ...v,
           serial: i + 1,
+          variantQty: v.variantQty ?? 0,
           costPrice: money(v.costPrice),
           mrp: money(v.mrp),
           salePrice: money(v.salePrice),
@@ -48,7 +52,8 @@ export default function ViewProductVariantsModal({ data, onClose }) {
         columns={{
           serial: 'S.No',
           variantCode: 'Variant Code',
-          eanCode: 'EAN',
+          eanCode: 'EAN Code',
+          variantQty: 'Variant Qty',
           packSize: 'Pack Size',
           costPrice: 'Cost',
           mrp: 'MRP',

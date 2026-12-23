@@ -20,7 +20,7 @@ const labels = [
   'Category Name',
   'Status',
 ]
-const statusLabel = (row) => (Number(row.status) === 1 ? 'Active' : 'In-Active')
+const statusLabel = (row) => (Number(row.status) === 1 ? 'Active' : 'Inactive')
 
 function Export({ rows, offset }) {
   const [open, setOpen] = useState(false)
@@ -154,41 +154,38 @@ export default function SubCategoryScreen() {
   }
 
   return (
-    <section className="pos-page retail-panel flex flex-col gap-6">
+    <section className="pos-page retail-panel master-list flex flex-col gap-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="master-list__header">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold leading-tight">Subcategory</h2>
+          <h2>Subcategory</h2>
           <p className="text-sm text-[var(--muted-color)]">
-            Create or Manage Subcategories
+            Create and manage your subcategories.
           </p>
         </div>
         <button
-          className="primary inline-flex w-auto shrink-0 justify-center whitespace-nowrap h-10 items-center gap-2 px-4"
+          className="primary master-list__add"
           disabled={busy || !parents.data}
           onClick={() => setModal({})}
         >
           <Plus size={18} />
-          Add New Subcategory
+          Add Subcategory
         </button>
       </div>
 
       {/* Filters + Export bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="master-list__toolbar">
         <form
           onSubmit={search}
-          className="flex min-w-0 max-w-full flex-wrap items-center gap-3"
+          className="master-list__filters"
         >
+          <label className="master-list__search-wrap">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" name="searchStr" className="master-list__search" aria-label="Search by Subcategory Name" placeholder="Search by Subcategory Name" />
+          </label>
           <input
             type="search"
-            name="searchStr"
-            className="h-10 w-64 min-w-0"
-            aria-label="Search by Subcategory Name"
-            placeholder="Search by Subcategory Name"
-          />
-          <input
-            type="search"
-            className="h-10 w-44 min-w-0"
+            className="master-list__input"
             aria-label="Category"
             placeholder="Category"
             list="parent-categories"
@@ -206,18 +203,17 @@ export default function SubCategoryScreen() {
           <select
             name="status"
             aria-label="Status"
-            defaultValue="any"
-            className="h-10 w-36"
+            defaultValue=""
+            className="master-list__input master-list__status-filter"
           >
-            <option disabled value="any">
-              Status
+            <option value="">
+              All Status
             </option>
             <option value="1">Active</option>
-            <option value="0">In-Active</option>
-            <option value="">Both</option>
+            <option value="0">Inactive</option>
           </select>
           <button
-            className="primary inline-flex w-auto shrink-0 justify-center whitespace-nowrap h-10 items-center gap-2 px-4"
+            className="master-list__search-button"
             aria-label="Search"
           >
             <Search size={18} />
@@ -232,8 +228,8 @@ export default function SubCategoryScreen() {
       <Status query={query} />
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl print:hidden">
-        <table className="w-full [&_th]:py-2! [&_td:not([colspan])]:py-1!">
+      <div className="master-list__table-wrap print:hidden">
+        <table className="master-list__table">
           <thead>
             <tr>
               {[...labels, 'Actions'].map((label, i) => (
@@ -254,19 +250,14 @@ export default function SubCategoryScreen() {
                 <td>{row.subCategoryName}</td>
                 <td>{row.categoryName}</td>
                 <td>
-                  <span
-                    className="rounded-full px-3 py-1 text-xs font-semibold text-white"
-                    style={{
-                      background:
-                        Number(row.status) === 1 ? 'var(--blue)' : 'var(--red)',
-                    }}
-                  >
+                  <span className={`master-list__badge ${Number(row.status) === 1 ? 'is-active' : 'is-inactive'}`}>
+                    <span className="master-list__status-dot" aria-hidden="true" />
                     {statusLabel(row)}
                   </span>
                 </td>
                 <td>
                   <button
-                    className="grid size-8 min-h-8! place-items-center p-0!"
+                    className="master-list__edit"
                     aria-label={'Edit ' + row.subCategoryName}
                     disabled={busy || !parents.data}
                     onClick={() => edit(row.id)}
@@ -278,8 +269,9 @@ export default function SubCategoryScreen() {
             ))}
             {query.data && !rows.length && (
               <tr>
-                <td colSpan={6} className="py-6 text-center">
-                  No Subcategories Found
+                <td colSpan={6} className="master-list__empty">
+                  <span className="master-list__empty-title">No Subcategories found</span>
+                  <span className="master-list__empty-help">Try adjusting your search or status filter.</span>
                 </td>
               </tr>
             )}
@@ -289,7 +281,7 @@ export default function SubCategoryScreen() {
 
       {/* Pagination */}
       {last > 1 && (
-        <nav className="tools justify-center" aria-label="Subcategory pages">
+        <nav className="master-list__pagination" aria-label="Subcategory pages">
           <button disabled={page === 1} onClick={() => go(1)}>
             First
           </button>
