@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Plus, Pencil, Search } from 'lucide-react'
 import { postMethod } from '../api/axiosInstance'
 import { result, useData, useAction, active } from '../dashboard/operations'
@@ -52,7 +52,7 @@ export default function MasterList({
     ...columns.map(([key, , format]) =>
       format ? format(r[key]) : r[key] ?? ''
     ),
-    Number(r.status) === 1 ? 'Active' : 'In-Active',
+    Number(r.status) === 1 ? 'Active' : 'Inactive',
   ])
   const policy = controls?.(query.data) || {}
   const waiting = busy || !!(lookup && !options.data)
@@ -103,18 +103,19 @@ export default function MasterList({
   if (fullPage && editor)
     return <section className="pos-page retail-panel">{editor}</section>
   return (
-    <section className="pos-page retail-panel">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="pos-page retail-panel master-list">
+      <div className="master-list__header">
         <div>
+          <p className="master-list__eyebrow">Master data</p>
           <h2>{plural}</h2>
           <p className="text-sm text-[var(--muted-color)]">
-            Create or Manage {plural}
+            Create and manage your {plural.toLowerCase()}.
           </p>
         </div>
-        <div className="tools items-center!">
+        <div className="master-list__actions">
           {policy.actions}
           <button
-            className="primary inline-flex w-auto shrink-0 items-center gap-2"
+            className="primary master-list__add"
             disabled={waiting || policy.noAdd}
             onClick={() => setModal({})}
           >
@@ -125,11 +126,11 @@ export default function MasterList({
       </div>
       {policy.dialog}
       {policy.banner}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <form onSubmit={search} className="min-w-0 max-w-full">
+      <div className="master-list__toolbar">
+        <form onSubmit={search} className="master-list__filters">
           <input
             type="search"
-            className="w-64 min-w-0"
+            className="master-list__search"
             name="searchStr"
             aria-label={'Search ' + plural}
             placeholder={'Search by ' + title + ' Name'}
@@ -137,7 +138,7 @@ export default function MasterList({
           {filter?.searchable && (
             <>
               <input
-                className="w-40 min-w-0"
+                className="master-list__input"
                 type="search"
                 name={filter.key}
                 list="master-options"
@@ -156,7 +157,7 @@ export default function MasterList({
             <select
               name={filter.key}
               aria-label={filter.label}
-              className="w-40"
+              className="master-list__input"
             >
               <option value="">{filter.label}</option>
               {(filter.options || choices).map(([id, label]) => (
@@ -169,17 +170,17 @@ export default function MasterList({
           <select
             name="status"
             aria-label="Status"
-            className="w-36"
+            className="master-list__input master-list__status-filter"
             defaultValue="any"
           >
             <option disabled value="any">
               Status
             </option>
             <option value="1">Active</option>
-            <option value="0">In-Active</option>
+            <option value="0">Inactive</option>
             <option value="">Both</option>
           </select>
-          <button className="primary inline-flex w-auto items-center gap-2">
+          <button className="master-list__search-button">
             <Search size={18} />
             Search
           </button>
@@ -188,8 +189,8 @@ export default function MasterList({
       </div>
       <Status query={options} />
       <Status query={query} />
-      <div className="overflow-x-auto rounded-xl print:hidden">
-        <table className="w-full [&_th]:py-2! [&_td:not([colspan])]:py-1!">
+      <div className="master-list__table-wrap print:hidden">
+        <table className="master-list__table">
           <thead>
             <tr>
               {[...headers, 'Actions'].map((h) => (
@@ -204,13 +205,7 @@ export default function MasterList({
                   <td key={headers[j]}>{v}</td>
                 ))}
                 <td>
-                  <span
-                    className="rounded-full px-3 py-1 text-xs font-semibold text-white"
-                    style={{
-                      background:
-                        Number(r.status) === 1 ? 'var(--blue)' : 'var(--red)',
-                    }}
-                  >
+                  <span className={`master-list__badge ${Number(r.status) === 1 ? 'is-active' : 'is-inactive'}`}>
                     {values[i].at(-1)}
                   </span>
                 </td>

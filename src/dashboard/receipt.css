@@ -1,0 +1,76 @@
+.zen-paper {
+  display: none;
+}
+.zen-receipt {
+  background: white;
+  color: #151515;
+  font: 14px/1.45 Arial, sans-serif;
+  padding: 2mm;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.zen-receipt[data-layout='A5'] {
+  font-size: 12px;
+}
+.zen-receipt[data-layout='3inch'] {
+  font: 11px/1.5 monospace;
+}
+.zen-receipt header,
+.zen-receipt footer {
+  text-align: center;
+}
+.zen-receipt strong {
+  font-size: 1.25em;
+}
+.zen-receipt img {
+  display: block;
+  margin: 4px auto;
+}
+.zen-receipt .bill-logo {
+  max-height: 18mm;
+  max-width: 42mm;
+}
+.zen-receipt .bill-qr {
+  width: 34mm;
+  height: 34mm;
+  background: white;
+}
+article.zen-receipt table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  margin: 6px 0;
+  border-block: 1px dashed;
+}
+article.zen-receipt table :is(th, td) {
+  font: inherit;
+  text-align: right;
+  padding: 2px;
+  background: white;
+  color: black;
+  white-space: normal;
+  min-width: 0;
+  position: static;
+}
+article.zen-receipt table :is(th, td):first-child {
+  text-align: left;
+}
+.zen-receipt tr,
+.zen-receipt footer {
+  break-inside: avoid;
+}
+@media print {
+  body:has(> .zen-paper) > :not(.zen-paper) {
+    display: none !important;
+  }
+  body:has(> .zen-paper),
+  html:has(.zen-paper) {
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body > .zen-paper {
+    display: block !important;
+  }
+}

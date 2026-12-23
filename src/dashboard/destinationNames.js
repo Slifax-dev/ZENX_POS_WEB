@@ -1,6 +1,7 @@
-import {moduleNames} from '../modules/routes.js'
+import { moduleNames } from '../modules/routes.js'
 export const destinationNames = [
   ...moduleNames,
+  'TableLayoutScreen',
   'CategoryScreen',
   'SubCategoryScreen',
   'BrandScreen',

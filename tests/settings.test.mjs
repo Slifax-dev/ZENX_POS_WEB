@@ -28,7 +28,7 @@ test('billing shortcuts ignore repeats, conflicts, modifiers and unsupported com
   assert.equal(shortcut({ key: 'F4', altKey: true }, m), undefined)
   assert.equal(shortcut({ key: 'F4' }, [...m, ...m]), undefined)
   assert.equal(
-    shortcut({ key: 'F4' }, [{ keyName: 'Refund', shortKey: 'F4' }]),
+    shortcut({ key: 'F4' }, [{ keyName: 'Unknown', shortKey: 'F4' }]),
     undefined
   )
 })

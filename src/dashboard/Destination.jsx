@@ -43,6 +43,7 @@ const masters = {
   RoleAccessScreen,
 }
 const screens = {
+  TableLayoutScreen: lazy(() => import('./TableLayout')),
   GroupWiseDiscountScreen: WiseDiscount,
   ItemWiseDiscountScreen: WiseDiscount,
   PurchaseWiseSchemesScreen: WiseDiscount,
@@ -82,6 +83,12 @@ export default function Destination({
   const Master = masters[page.name]
   if (Master) return <Master open={open} onAccessChange={onAccessChange} />
   const Screen = screens[page.name]
+  if (Screen === Billing)
+    return (
+      <section className="pos-page billing-page">
+        <Billing pages={pages} />
+      </section>
+    )
   if (Screen === DayClose) return <DayClose />
   return (
     <section className="pos-page retail-panel">
@@ -95,3 +102,4 @@ export default function Destination({
     </section>
   )
 }
+

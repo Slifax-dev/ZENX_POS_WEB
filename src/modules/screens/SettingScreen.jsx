@@ -1,3 +1,4 @@
+import Diagnostics from '../../dashboard/Diagnostics'
 import {printHtml} from '../exports'
 import ApiServices from '../../api/apiServices'
 import { useEffectEvent, useEffect, useState } from 'react';
@@ -1092,7 +1093,7 @@ export default function SettingScreen() {
                 nestedScrollEnabled={true}
               >
                 <Text style={styles.sectionTitle}>HARDWARE SETTINGS</Text>
-                <Text style={{color:'var(--text-color)'}}>Use the browser print dialog to select a printer. Scale and cash drawer diagnostics require the POS device.</Text>
+                <Text style={{color:'var(--text-color)'}}>Select a printer below for direct tests, or use the browser print dialog.</Text>
                 <View style={styles.row}>
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Printer Bluetooth Address / USB ID</Text>
@@ -1250,6 +1251,7 @@ export default function SettingScreen() {
 
 
                 </View>
+                <Diagnostics settings={hardwareData}/>
 
                 <TouchableOpacity
                   style={styles.updateButton}
@@ -1444,7 +1446,7 @@ export default function SettingScreen() {
                       // { label: 'Print token by category', key: 'printTokenCategoryWise' },
                       // { label: 'Enable split summary', key: 'enableSplitSummary' },
                       { label: 'Reset bill no. after day close', key: 'resetBillNoAfterDayClose' },
-                      // { label: 'Show QR code on bill', key: 'qrCodeInBill' },
+                      { label: 'Show QR code on bill', key: 'qrCodeInBill' },
                       { label: 'Exclusive GST billing', key: 'exclusiveGstBilling' },
                       { label: 'Allow negative inventory', key: 'allowNegativeInventory' },
                     ].map(item => (
@@ -2836,3 +2838,4 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeRegular,
   },
 });
+

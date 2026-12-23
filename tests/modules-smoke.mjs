@@ -18,6 +18,7 @@ const output = await build({
  const product={id:4,productId:4,productFullName:'Tea',productShortName:'Tea',productCode:'P01',status:1,unitTypeName:'g'}
  let variants=[{id:101,variantCode:'V1',packSize:'500 g',variantQty:0,status:1},{id:102,variantCode:'V2',packSize:'250 g',variantQty:0,status:1}]
  export function getMethod(url,body){
+ if(window.saleApi)return Promise.resolve(window.saleApi(url,body))
  if(url==='api/getProducts')return Promise.resolve({success:true,data:{products:[product],pagination:{lastPage:1}}})
  if(url==='api/getProductById')return Promise.resolve({success:true,data:{productDetails:product,variants}})
  if(url==='api/getProductCodePreview')return Promise.resolve({success:true,data:{productCode:'P02',variantCode:'P02-003'}})
@@ -37,7 +38,7 @@ const output = await build({
  const data=['suppliers/options','states','reports','products'].some(k=>url.endsWith('/'+k))?[]:url.includes('purchase/')?{bills:{count:0},payables:{ageing:[],topSuppliers:[]},fulfilment:{received:0,pending:0,shortClosed:0},supplierShare:[],categoryShare:[],supplierMix:[],paymentModes:[],topSuppliers:[],trend:[],poStatus:[],invoices:[],suppliers:[],rows:[],total:0,page:1,charts:{monthly:[],poStatus:[],topSuppliers:[],stockHealth:[]},lowStock:[]}:url.includes('Report')?{rows:[],totals:{},options:{},pagination:{}}:[]
  return Promise.resolve({success:true,data})
  }
- export const postMethod=getMethod,downloadFile=getMethod`
+ export const changeMethod=getMethod,postMethod=getMethod,downloadFile=getMethod`
       },
     },
   ],

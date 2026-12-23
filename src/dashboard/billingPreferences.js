@@ -51,6 +51,11 @@ export const actions = {
   'Void/Delete': 'void',
   'Clear Items': 'clear',
   Discount: 'discount',
+  'Suspend/Hold': 'hold',
+  ReCall: 'recall',
+  Reprint: 'reprint',
+  Refund: 'refund',
+  'Overing/Cancel': 'cancel',
 }
 export function shortcut(e, mappings) {
   if (

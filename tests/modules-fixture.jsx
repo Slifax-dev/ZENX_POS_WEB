@@ -1,3 +1,344 @@
+import { printRaster } from '../src/dashboard/receiptPrint'
+import TableLayout from '../src/dashboard/TableLayout'
+import LoginAlerts from '../src/dashboard/LoginAlerts'
+import { Receipt } from '../src/dashboard/Receipt'
+async function testCompletion(el) {
+  const click = async (label) => {
+    const b = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent.trim() === label
+    )
+    if (!b)
+      throw Error('Missing ' + label + ' on ' + el.innerText.slice(0, 180))
+    b.click()
+    await pause(100)
+  }
+  const root = createRoot(el, { onUncaughtError: fail })
+  try {
+    current = 'Tables'
+    root.render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <TableLayout pages={[]} />
+        </MemoryRouter>
+      </Provider>
+    )
+    await pause(160)
+    await click('Add table')
+    el.querySelector('[name=name]').value = 'T1'
+    await click('Save')
+    const table = () =>
+      [...el.querySelectorAll('button')].find((b) =>
+        b.textContent.includes('T1')
+      )
+    table().click()
+    await pause(120)
+    await click('Seat guests')
+    await click('Save')
+    if (!table().textContent.includes('Occupied'))
+      throw Error('Seating not saved')
+    current = 'Login alerts'
+    let response, opened
+    window.saleApi = (url, body) => {
+      if (url === 'api/respondLoginAlert') response = body
+      return {
+        success: true,
+        data: {
+          alerts: response ? [] : [{ id: 43, deviceName: 'Demo terminal' }],
+        },
+      }
+    }
+    root.render(
+      <LoginAlerts
+        open={(s) => {
+          opened = s
+        }}
+      />
+    )
+    await pause(180)
+    await click("No, it wasn't me")
+    await click('Change password')
+    if (
+      response?.alertId !== 43 ||
+      response?.response !== 'not_me' ||
+      opened !== 'Change Password'
+    )
+      throw Error('Alert action failed')
+    current = 'Receipts'
+    for (const id of [
+      'BF001',
+      'BF002',
+      'BF003',
+      'BF004',
+      'BF005',
+      'BF006',
+      'BF007',
+      'BF008',
+      'BF009',
+      'BF011',
+    ]) {
+      root.render(
+        <Provider store={store}>
+          <Receipt
+            config={{ settings: { billFormatNumber: id } }}
+            data={{
+              items: [{ productFullName: 'Tea', qty: 1, salePrice: 55 }],
+              billDetails: { netAmount: 55 },
+            }}
+            number={8}
+          />
+        </Provider>
+      )
+      await pause(55)
+      const receipt = el.querySelector('.zen-receipt')
+      const expected = ['BF004', 'BF005'].includes(id)
+        ? 'A5'
+        : ['BF003', 'BF008', 'BF011'].includes(id)
+        ? '3inch'
+        : 'A4'
+      if (
+        receipt?.dataset.layout !== expected ||
+        !receipt.textContent.includes('Tea') ||
+        !document.querySelector('.zen-paper')
+      )
+        throw Error('Format ' + id)
+      if (id === 'BF003') {
+        let bytes
+        await printRaster(receipt, 58, async (b) => {
+          bytes = b
+        })
+        if (
+          bytes[0] !== 29 ||
+          bytes[1] !== 118 ||
+          bytes[4] !== 48 ||
+          bytes.slice(8).filter((v) => v > 0).length < 50
+        )
+          throw Error('Thermal raster empty')
+      }
+    }
+  } finally {
+    root.unmount()
+    delete window.saleApi
+  }
+}
+import { Billing } from '../src/dashboard/Billing'
+async function testSale(el) {
+  current = 'Billing'
+  const root = createRoot(el, { onUncaughtError: fail })
+  const old = [window.confirm, window.prompt]
+  window.confirm = () => true
+  window.prompt = () => '1'
+  const item = {
+    productFullName: 'Tea',
+    qty: 2,
+    salePrice: 30,
+    discountAmount: 5,
+    productId: 4,
+    variantId: 101,
+    allowDiscount: 1,
+    allowPriceOverride: 1,
+    sizeName: '500 g',
+    colourName: 'Blue',
+    mrp: 40,
+  }
+  let scanned = false,
+    discounted = false,
+    held = false,
+    returned = false,
+    saved = false,
+    refunded = false,
+    cancelled = false,
+    day = 0
+  window.saleApi = (url, body) => {
+    const answers = {
+      'api/getDayCloseReport': { dayClosed: day++ === 0 ? 0 : 1 },
+      'api/getPendingDayCloses': { pendingDates: [] },
+      'api/getBillingSettings': {
+        paymentModeId: 6,
+        billFormatNumber: 'BF007',
+        companyLogoOnBills: 1,
+        qrCodeInBill: 1,
+      },
+      'api/getProfile': {
+        businessName: 'Demo',
+        upiId: 'demo@bank',
+        logo: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="5" height="5"/%3E',
+      },
+      'api/getPaymentModes': {
+        paymentModes: [
+          { id: 6, paymentMode: 'Cash', allowChange: 1 },
+          { id: 7, paymentMode: 'Card' },
+        ],
+      },
+      'api/getTempBillItems':
+        body?.billMode === 4
+          ? {
+              items: returned ? [{ ...item, qty: 1 }] : [],
+              total: 27.5,
+              subTotal: 30,
+              totalDiscount: 2.5,
+            }
+          : { items: held ? [] : [item], subTotal: 60, totalDiscount: 5 },
+      'api/getShortcutKeys': [{ shortKey: 'F4', keyName: 'Qty Override' }],
+      'api/getBillCols': [
+        { colName: 'Product Name', appStatus: 1 },
+        { colName: 'Amount', appStatus: 1 },
+      ],
+      'api/getSuspendedItems': [{ suspendedNumber: 9 }],
+      'api/searchEanCode': [item],
+      'api/getPrint': {
+        items: [item],
+        billDetails: { netAmount: 55 },
+        payments: [{ paymentModeId: 6, amount: 55 }],
+      },
+    }
+    if (
+      url === 'api/addProductToTemp' &&
+      body.variantId === 101 &&
+      body.qty === 1
+    )
+      scanned = true
+    if (url === 'api/updateTempProductDiscount' && body.discountValue === 1)
+      discounted = true
+    if (url === 'api/updateTempProductQty' && body.qty === 3)
+      window.saleQty = body.variantId
+    if (url === 'api/updateTempProductSalePrice' && body.salePrice === 35)
+      window.salePrice = body.variantId
+    if (url === 'api/suspendBill') held = true
+    if (url === 'api/resumeSuspendedBill' && body.suspendedNumber === 9)
+      held = false
+    if (url === 'api/addRefundProductToTemp') returned = true
+    if (url === 'api/saveRefundBill')
+      refunded =
+        body.total === 27.5 &&
+        body.paymentModes[0].amount === 27.5 &&
+        body.billNumber === 8
+    if (url === 'api/overingBill') cancelled = body.billNo === 8
+    if (url === 'api/saveBill') {
+      saved = body.total === 55 && body.paymentModes[0].amount === 55
+      return { success: true, data: { billNo: 8 } }
+    }
+    return { success: true, data: answers[url] }
+  }
+  const click = async (label) => {
+    const b = [...el.querySelectorAll('button')].find(
+      (b) =>
+        (b.textContent.trim() === label ||
+          b.getAttribute('aria-label') === label) &&
+        !b.matches(':disabled')
+    )
+    if (!b) throw Error('Missing ' + label + ' ' + el.innerText.slice(0, 300))
+    b.click()
+    await pause(100)
+  }
+  try {
+    root.render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <Billing pages={[]} />
+        </MemoryRouter>
+      </Provider>
+    )
+    await pause(300)
+    if (!el.innerText.includes('55.00')) throw Error('Cart total')
+    el.querySelector('[name=code]').value = '8901234567890'
+    await click('Add barcode')
+    await click('Grid')
+    const card = el.querySelector('.bill-cards article')
+    if (
+      !card?.innerText.includes('500 g') ||
+      !card.innerText.includes('Blue') ||
+      !card.innerText.includes('55.00')
+    )
+      throw Error('Grid product layout')
+    async function inline(label, value) {
+      await click(label + ' for Tea')
+      const input = el.querySelector('.line-input')
+      if (!input) throw Error('Inline editor missing')
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+      ).set.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await pause(25)
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      )
+      await pause(130)
+    }
+    await inline('Quantity', '3')
+    await inline('Sale price', '35')
+    if (window.saleQty !== 101 || window.salePrice !== 101)
+      throw Error('Inline changes not submitted')
+    await click('Table')
+    if (!el.querySelector('.bill-table [aria-selected=true]'))
+      throw Error('Table selection missing')
+    await click('Qty')
+    await click('Close')
+    await click('Price')
+    await click('Close')
+    await click('Item discount')
+    const discountInput = el.querySelector(
+      '.discount-entry input[placeholder="Enter discount value"]'
+    )
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    ).set.call(discountInput, '1')
+    discountInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await pause(50)
+    await click('Apply')
+    if (!scanned || !discounted) throw Error('Barcode or item discount failed')
+    await click('Hold')
+    el.querySelector('[name=customerName]').value = 'Test'
+    await click('Hold bill')
+    await click('Recall')
+    await click('Find bill')
+    await click('Resume')
+    for (const label of ['Refund', 'Cancel bill', 'Reprint']) {
+      await click(label)
+      el.querySelector('[name=number]').value = '8'
+      await click('Find bill')
+      if (label === 'Refund') {
+        await click('Return item')
+        await click('Done')
+        await click('Confirm refund')
+        await click('Confirm')
+      }
+      if (label === 'Cancel bill') {
+        await click('Confirm cancellation')
+        await click('Confirm')
+      }
+      await click('Close')
+    }
+    await click('Checkout')
+    await click('Card')
+    await click('Cash')
+    await click('Save bill')
+    for (let i = 0; i < 30 && !el.querySelector('.bill-qr'); i++)
+      await pause(100)
+    if (
+      !el.querySelector('.bill-qr')?.naturalWidth ||
+      !el.querySelector('.bill-logo') ||
+      el.querySelector('.zen-receipt')?.dataset.variant !== 'textile'
+    )
+      throw Error('Sale receipt did not apply preferences')
+    if (
+      !saved ||
+      !refunded ||
+      !cancelled ||
+      held ||
+      !el.innerText.includes('Bill 8 saved')
+    )
+      throw Error(
+        'Billing payloads ' +
+          JSON.stringify({ saved, refunded, cancelled, held })
+      )
+  } finally {
+    root.unmount()
+    delete window.saleApi
+    ;[window.confirm, window.prompt] = old
+  }
+}
 import WiseDiscount from '../src/screens/WiseDiscount'
 import Happy from '../src/screens/HappyHourScreen'
 import Bill from '../src/screens/BillBusterScreen'
@@ -82,7 +423,12 @@ import { moduleNames, childrenOf } from '../src/modules/routes'
 import '../src/index.css'
 import '../src/dashboard/Workspace.css'
 const store = configureStore({
-  reducer: (s = { auth: { user: { isAdmin: 1, businessName: 'Demo' } } }) => s,
+  reducer: (
+    s = {
+      roleAccess: { allowRefund: 1, allowDiscount: 1, allowPriceOverride: 1 },
+      auth: { user: { isAdmin: 1, businessName: 'Demo' } },
+    }
+  ) => s,
 })
 const pages = moduleNames.map((name) => ({
   name,
@@ -321,7 +667,9 @@ async function run() {
     }
   await testProducts(el)
   await testPromotions(el)
-  return count + 7
+  await testSale(el)
+  await testCompletion(el)
+  return count + 11
 }
 run()
   .catch(fail)

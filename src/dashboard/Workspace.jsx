@@ -1,3 +1,5 @@
+import {disconnectPrinter} from './printer'
+import LoginAlerts from './LoginAlerts'
 import { useIdleSignOut } from './useIdleSignOut'
 import './Workspace.css'
 import { destinationNames } from './destinationNames'
@@ -428,6 +430,7 @@ function Header({ theme, toggleTheme, user, title, menu, open, renewal }) {
 
 export default function Workspace({ resumePath, renewal }) {
   useIdleSignOut()
+  useEffect(()=>()=>disconnectPrinter(),[])
   const user = useSelector((s) => s.auth.user) ?? { permissions: [] }
   const dispatch = useDispatch()
   const { pathname } = useLocation()
@@ -530,6 +533,10 @@ export default function Workspace({ resumePath, renewal }) {
           .filter((g) => g.items.length),
         { title: 'WhatsApp', items: [posItem('WhatsApp')] },
       ]
+  const hasPage = (name) => pos.some((group) => group.items.some((item) => item.name === name))
+  if (!renewal && Number(user.businessTypeId) === 2 && hasPage('BillingScreen') && !hasPage('TableLayoutScreen')) {
+    pos.push({ title: 'Table Layout', items: [posItem('Table Layout')] })
+  }
   const locked = plan.locked?.includes('purchase')
   const allowed = purchaseScreens.filter(
     (i) =>
@@ -584,6 +591,7 @@ export default function Workspace({ resumePath, renewal }) {
   )
   return (
     <div data-theme={theme} className="retail-workspace flex min-h-dvh">
+      {!dialog&&!renewal&&!['BillingScreen','BillBusterScreen'].includes(current.name)&&<LoginAlerts open={open}/>}
       <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
@@ -757,3 +765,4 @@ export default function Workspace({ resumePath, renewal }) {
     </div>
   )
 }
+
