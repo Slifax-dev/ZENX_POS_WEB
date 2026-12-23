@@ -1,0 +1,99 @@
+.report-toolbar, .report-toolbar > div, .report-toolbar button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.report-toolbar {
+  position: relative;
+  z-index: 110;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  color: var(--text-color);
+}
+.report-toolbar h2 { font-size: 18px; font-weight: 650; }
+.report-toolbar button, .report-select > button.retail-input {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--dropdown-bg);
+  min-height: 40px;
+  font-size: 13px;
+  padding: 0 11px;
+  cursor: pointer;
+}
+.report-toolbar button { font-weight: 600; }
+.report-toolbar button:is(:hover, [aria-pressed=true], [aria-expanded=true]) {
+  color: var(--module-link);
+  border-color: var(--blue);
+  background: var(--table-hover);
+}
+.report-toolbar .report-print { background: var(--blue); color: white; }
+.report-toolbar button:disabled { opacity: .55; cursor: wait; }
+.report-formats {
+  position: absolute;
+  top: calc(100% + 5px);
+  display: grid;
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--dropdown-bg);
+  box-shadow: var(--shadow);
+}
+.report-formats button { border-color: transparent; }
+.report-filters {
+  display: grid;
+  overflow: auto;
+  min-height: 72px;
+  grid-auto-rows: max-content;
+  padding: 3px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.report-select > button.retail-input { height: 40px; width: 100%; }
+[data-report] :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+[data-report] { font-variant-numeric: tabular-nums; }
+
+.web-module:has([data-purchase-reports]), [data-analytics] { container-type: inline-size; }
+@container (max-width: 850px) {
+  [data-chart-row] { flex-direction: column !important; }
+  [data-chart-row] > div { flex: none !important; }
+  [data-purchase-reports] { flex-direction: column !important; padding-inline: 12px; }
+  [data-purchase-reports][data-purchase-reports] > :first-child { width: 100%; max-height: 160px; margin-bottom: 0; }
+}
+@media (max-width: 540px) {
+  .report-toolbar button { padding-inline: 8px; font-size: 12px; }
+  .report-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); }
+}
+.report-filters > div:focus-within { z-index: 120; }
+.report-select { position: relative; min-width: 0; }
+.report-select > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text-color);
+}
+.report-select > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-select svg { flex-shrink: 0; }
+.report-dropdown {
+  position: fixed;
+  z-index: 130;
+  padding: 6px;
+  background: var(--dropdown-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  color: var(--text-color);
+  font-size: 13px;
+}
+.report-dropdown input { width: 100%; margin-bottom: 4px; }
+.report-options { display: grid; max-height: min(220px, 34dvh); overflow: auto; }
+.report-options:empty::before { content: 'No matches'; color: var(--muted-color); }
+.report-options button { text-align: left; padding: 10px; border-radius: 6px; }
+.report-options button:is(:hover,[aria-pressed=true]), .report-select > button:hover {
+  color: var(--module-link);
+  background: var(--table-hover);
+}
+[data-report] [aria-label="Report pagination"] > div > div { min-height: 34px; justify-content: center; }

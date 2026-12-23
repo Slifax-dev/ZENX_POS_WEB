@@ -1,339 +1,60 @@
-import { useState } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-} from '../native';
-
-import { MenuIcon as MenuIcon } from '../icons'
-import { PrinterIcon as PrinterIcon } from '../icons'
-import { NewDownloadIcon as NewDownloadIcon } from '../icons'
-import { Fonts } from '../browser'
-import {  useNavigation  } from '../browser'
-import {  rS, rV, rMS  } from '../browser'
-import {  responsiveWidth  } from '../browser'
+import { useEffect, useRef, useState } from 'react'
+import { Download, Printer } from 'lucide-react'
+import './reports.css'
 
 export default function ReportHeader({
-    title = 'SALES REPORT',
-    showReportType = false,
-    reportType = 'detailed',
-    onReportTypeChange,
-    onExport,
-    onExportCSV,
-    onExportPDF,
-    extra,
-    reportTypeOptions = [
-        {
-            label: 'Summary Report',
-            value: 'summary',
-        },
-        {
-            label: 'Detailed Report',
-            value: 'detailed',
-        },
-    ],
-    onPrint,
-    disabled = false,
+  title, showReportType, reportType, onReportTypeChange, reportTypeOptions,
+  onExportCSV, onExportPDF, onPrint, disabled, extra,
 }) {
-    const navigation = useNavigation();
-    const [showExportMenu, setShowExportMenu] = useState(false);
+  const [open, setOpen] = useState(false)
+  const menu = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event) {
+      if (event.key === 'Escape' || !menu.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', dismiss)
+    }
+  }, [open])
 
-    const openDrawer = () => {
-        navigation.openDrawer();
-    };
-
-    return (
-        <View style={styles.headerRow}>
-
-            <View style={styles.leftRow}>
-
-                <TouchableOpacity
-                    onPress={openDrawer}
-                    style={styles.menuButton}
-                    activeOpacity={0.7}>
-                    <MenuIcon />
-                </TouchableOpacity>
-
-                <Text style={styles.title}>
-                    {title}
-                </Text>
-                {extra ? <View style={{ marginLeft: 14 }}>{extra}</View> : null}
-
-            </View>
-            {showReportType && (
-                <View style={styles.reportTypeRow}>
-                    {reportTypeOptions.map(option => (
-                        <TouchableOpacity
-                            key={option.value}
-                            style={styles.reportTypeItem}
-                            disabled={disabled}
-                            onPressIn={() =>
-                                onReportTypeChange?.(option.value)
-                            }
-                            hitSlop={8}
-                            activeOpacity={0.7}
-                        >
-
-                            <View style={styles.radioOuter}>
-                                {reportType === option.value && (
-                                    <View style={styles.radioInner} />
-                                )}
-                            </View>
-
-                            <Text style={styles.reportTypeText}>
-                                {option.label}
-                            </Text>
-
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            )}
-
-            <View style={styles.rightRow}>
-
-                <View style={styles.exportWrap}>
-                    <TouchableOpacity
-                        style={styles.exportButton}
-                        disabled={disabled}
-                        onPress={() => {
-                            onExport?.();
-                            setShowExportMenu(value => !value);
-                        }}
-                        activeOpacity={0.7}>
-
-                        <View style={styles.exportContent}>
-                            <Text style={styles.exportText}>
-                                Export
-                            </Text>
-                        </View>
-
-                    </TouchableOpacity>
-
-                    {showExportMenu && (
-                        <View style={styles.exportMenu}>
-                            <TouchableOpacity
-                                style={styles.exportMenuItem}
-                                disabled={disabled}
-                                onPress={() => {
-                                    setShowExportMenu(false);
-                                    onExportCSV?.();
-                                }}
-                                activeOpacity={0.7}>
-                                <NewDownloadIcon color='var(--module-link)' />
-                                <Text style={styles.exportMenuText}>
-                                    CSV
-                                </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.exportMenuItem}
-                                disabled={disabled}
-                                onPress={() => {
-                                    setShowExportMenu(false);
-                                    onExportPDF?.();
-                                }}
-                                activeOpacity={0.7}>
-                                <NewDownloadIcon color='var(--module-link)' />
-                                <Text style={styles.exportMenuText}>
-                                    PDF
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-                    )}
-                </View>
-
-
-                <TouchableOpacity
-                    style={styles.printButton}
-                    disabled={disabled}
-                    onPress={onPrint}
-                    activeOpacity={0.7}>
-
-                    <PrinterIcon />
-
-                    <Text style={styles.printText}>
-                        Print Report
-                    </Text>
-
-                </TouchableOpacity>
-
-            </View>
-
-        </View>
-    );
+  return (
+    <div className="report-toolbar">
+      <div>
+        <h2>{title}</h2>
+        {extra}
+      </div>
+      {showReportType && (
+        <div role="group" aria-label="Report type">
+          {reportTypeOptions.map(({ value, label }) => (
+            <button key={value} disabled={disabled} aria-pressed={reportType === value}
+              onClick={() => onReportTypeChange(value)}>{label}</button>
+          ))}
+        </div>
+      )}
+      <div>
+        <div className="relative" ref={menu}>
+          <button disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Download size={16} />Export
+          </button>
+          {open && (
+            <div className="report-formats">
+              {Object.entries({ CSV: onExportCSV, PDF: onExportPDF }).map(([label, action]) => (
+                <button key={label} disabled={disabled} onClick={() => {
+                  setOpen(false)
+                  action()
+                }}>{label}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        <button className="report-print" disabled={disabled} onClick={onPrint}>
+          <Printer size={16} />Print Report
+        </button>
+      </div>
+    </div>
+  )
 }
-
-
-const styles = StyleSheet.create({
-    headerRow: {
-        position: 'relative',
-        width: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: rS(10),
-        paddingVertical: rV(6),
-
-    },
-    leftRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-
-    menuButton: {
-        width: rMS(30),
-        height: rMS(30),
-        alignItems: 'center',
-
-        justifyContent: 'center',
-
-        marginRight: rS(8),
-    },
-
-    title: {
-        color: 'var(--module-link)',
-        fontSize: 18,
-        fontFamily: Fonts.FigtreeSemiBold,
-        fontWeight: "600",
-        textTransform: 'capitalize',
-    },
-    reportTypeRow: {
-        position: 'absolute',
-
-        left: '50%',
-
-        transform: [
-            {
-                translateX: -rMS(100),
-            },
-        ],
-
-        flexDirection: 'row',
-
-        alignItems: 'center',
-
-        gap: rMS(10),
-    },
-
-    reportTypeItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-
-    reportTypeText: {
-        fontSize: 16,
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeRegular,
-        fontWeight: "400"
-    },
-    radioOuter: {
-        width: rMS(16),
-        height: rMS(16),
-        borderRadius: rMS(8),
-
-        borderWidth: 1,
-
-        borderColor: 'var(--border-color)',
-
-        alignItems: 'center',
-
-        justifyContent: 'center',
-
-        marginRight: rMS(5),
-
-        backgroundColor: 'var(--dropdown-bg)',
-    },
-
-    radioInner: {
-        width: rMS(8),
-        height: rMS(8),
-        borderRadius: rMS(4),
-        backgroundColor: 'var(--blue)',
-    },
-    rightRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: rMS(6),
-        marginLeft: 'auto',
-    },
-
-    exportWrap: {
-        position: 'relative',
-        zIndex: 20,
-    },
-
-    exportButton: {
-        width: rMS(100),
-        height: rV(22),
-        borderWidth: 1,
-        borderColor: 'var(--blue)',
-        borderRadius: rMS(5),
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'var(--dropdown-bg)',
-        // backgroundColor: 'red',
-    },
-
-    exportContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: rS(4),
-    },
-
-    exportText: {
-        color: 'var(--module-link)',
-        fontSize: rMS(10),
-        fontFamily: Fonts.FigtreeMedium,
-        fontWeight: "500"
-    },
-
-    exportMenu: {
-        position: 'absolute',
-        top: rV(26),
-        right: 0,
-        width: rMS(100),
-        backgroundColor: 'var(--dropdown-bg)',
-        borderWidth: 1,
-        borderColor: 'var(--border-color)',
-        borderRadius: rMS(5),
-        elevation: 6,
-        shadowColor: '#000000',
-        shadowOpacity: 0.15,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 3 },
-    },
-
-    exportMenuItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: rS(6),
-        paddingVertical: rV(7),
-        paddingHorizontal: rS(8),
-    },
-
-    exportMenuText: {
-        color: 'var(--module-link)',
-        fontSize: rMS(8),
-        fontFamily: Fonts.FigtreeMedium,
-    },
-
-    printButton: {
-        width: rMS(100),
-        height: rV(22),
-        borderRadius: rMS(5),
-        backgroundColor: 'var(--blue)',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-
-    printText: {
-        color: '#FFFFFF',
-        paddingLeft: responsiveWidth(0.4),
-        fontSize: rMS(9),
-        fontFamily: Fonts.FigtreeMedium,
-    },
-
-});

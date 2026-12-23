@@ -20,7 +20,6 @@ import { Link } from 'react-router-dom'
 import ProductScreen from '../screens/ProductScreen'
 import { DayClose } from './DayClose'
 import { Expenses } from './Expenses'
-import { Payments } from './Daily'
 import { Billing } from './Billing'
 import CouponScreen from '../screens/CouponScreen'
 import BillBusterScreen from '../screens/BillBusterScreen'
@@ -50,7 +49,6 @@ const screens = {
   BillingScreen: Billing,
   DayCloseScreen: DayClose,
   ExpenseScreen: Expenses,
-  PaymentCollectionScreen: Payments,
   CouponScreen,
   BillBusterScreen,
   HappyHourScreen,

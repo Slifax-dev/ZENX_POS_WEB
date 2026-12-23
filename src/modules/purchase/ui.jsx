@@ -2,7 +2,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { ActivityIndicator, Alert, Animated, BackHandler, FlatList, Keyboard, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from '../native';
 import {  useFocusEffect, useNavigation, useRoute  } from '../browser'
 import {  SafeAreaView  } from '../browser'
-import { DateTimePicker } from '../browser'
+import { DateTimePicker, InlineDateField } from '../browser'
 import { Icon } from '../browser'
 import { Toast } from '../browser'
 import { CustomHeader } from '../browser'
@@ -214,15 +214,18 @@ export function Select({ label, required, value, options, onChange, placeholder 
 }
 
 // DD-MM-YYYY date on the store's calendar; future dates blocked unless allowFuture.
-export function DateField({ label, required, value, onChange, disabled, allowFuture, allowClear, style }) {
+export function DateField({ label, inline = false, required, value, onChange, disabled, allowFuture, allowClear, style }) {
   const [open, setOpen] = useState(false);
   return (
     <View style={[styles.field, style]}>
       {label ? <Text style={styles.label}>{label}{required ? <Text style={{ color: C.danger }}> *</Text> : null}</Text> : null}
-      <TouchableOpacity disabled={disabled} onPress={() => setOpen(true)} style={[styles.input, styles.selectBox, disabled && styles.inputReadOnly]}>
+      {inline ? (
+        <InlineDateField placeholder={label} value={value} onChange={onChange} disabled={disabled}
+          required={!allowClear} openOnClick maximumDate={allowFuture ? undefined : businessToday()} />
+      ) : <TouchableOpacity disabled={disabled} onPress={() => setOpen(true)} style={[styles.input, styles.selectBox, disabled && styles.inputReadOnly]}>
         <Text style={[styles.selectText, !value && { color: 'var(--module-link)' }]}>{value || 'DD-MM-YYYY'}</Text>
         {allowClear && value && !disabled ? <TouchableOpacity onPress={() => onChange('')}><Icon name="close-circle" size={18} color='var(--module-link)' /></TouchableOpacity> : <Icon name="calendar-month-outline" size={18} color={C.muted} />}
-      </TouchableOpacity>
+      </TouchableOpacity>}
       {open ? (
         <DateTimePicker value={dateFromText(value)} mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} maximumDate={allowFuture ? undefined : businessToday()}
           onChange={(event, date) => { setOpen(false); if (event.type !== 'dismissed' && date) onChange(textFromDate(date)); }} />
@@ -289,7 +292,7 @@ const valueNode = (value, style = styles.cell) => (React.isValidElement(value) ?
 const TableCellFocus = React.createContext(null);
 const TableRowEditable = React.createContext(true);
 
-export function Table({ columns: given, rows, onRowPress, keyOf = row => String(row.id), empty = 'Nothing here yet.', loading, onEndReached, footer, virtualized, numbered, detail, selectedDetailColumn, summary, scrollRows, scrollToNewRow, onCellEditingChange, editableRowKey, onTouchEnd, scrollColumns }) {
+export function Table({ columns: given, rows, onRowPress, keyOf = row => String(row.id), empty = 'Nothing here yet.', loading, onEndReached, footer, virtualized, numbered, detail, selectedDetailColumn, summary, fixedSummary = false, scrollRows, scrollToNewRow, onCellEditingChange, editableRowKey, onTouchEnd, scrollColumns }) {
   const [available, setAvailable] = useState(0);
   const scrollX = useRef(new Animated.Value(0)).current;
   const rowScroll = useRef(null);
@@ -397,7 +400,7 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
       : <View style={rowStyle}>{body}</View>;
   }
   const totals = summary && rows.length ? (
-    <View style={[styles.row, styles.summaryRow]}>
+    <View dataSet={fixedSummary ? { reportRow: "total" } : undefined} style={[styles.row, styles.summaryRow]}>
       <View style={styles.rowCells}>
         {shown.map(column => <View key={column.key} style={[colStyleOf(column), { alignItems: column.align === 'right' ? 'flex-end' : 'stretch' }]}>{valueNode(column === numberColumn ? null : summary(column), styles.cellStrong)}</View>)}
       </View>
@@ -411,7 +414,7 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
     </View>
   ) : null;
   const head = (
-    <View style={[styles.row, styles.headRow, scrollRows && styles.fixedTableHead]}>
+    <View dataSet={fixedSummary ? { reportRow: "header" } : undefined} style={[styles.row, styles.headRow, scrollRows && styles.fixedTableHead]}>
       <View style={styles.rowCells}>
         {shown.map(column => column.pinRight && pinStyle ? (
           <View key={column.key} style={colStyleOf(column)} />
@@ -436,7 +439,7 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
     if (Math.abs(width - available) > 1) setAvailable(width);
   };
   const table = (
-    <View style={scrollColumns ? { width: tableWidth, alignSelf: 'stretch' } : scrollRows || virtualized ? { flex: 1, minHeight: 0 } : null}
+    <View style={scrollColumns ? { width: tableWidth, alignSelf: 'stretch' } : scrollRows || virtualized ? { flex: 1, minHeight: fixedSummary ? 170 : 0 } : null}
       onTouchEnd={onTouchEnd} onLayout={scrollColumns ? undefined : onLayout}>
       {head}
       {virtualized ? <FlatList data={rows} keyExtractor={keyOf} onEndReached={onEndReached} onEndReachedThreshold={0.4} keyboardShouldPersistTaps="handled"
@@ -444,6 +447,7 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
         ListFooterComponent={<>{totals}{footer}</>}
         renderItem={renderRow} /> : (
         <RowsContainer {...(scrollRows ? {
+          ...(fixedSummary ? { accessibilityLabel: "Report rows", style: { flex: 1 } } : {}),
           nestedScrollEnabled: true,
           keyboardShouldPersistTaps: 'handled',
           contentContainerStyle: !rows.length && [styles.fixedTableEmpty, scrollColumns && available > 0 && { width: available }],
@@ -466,10 +470,11 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
                 </Animated.Text>
               )}
           </TableCellFocus.Provider>
-          {totals}
+          {!fixedSummary && totals}
           {footer}
         </RowsContainer>
       )}
+      {fixedSummary && !virtualized && totals}
     </View>
   );
   return scrollColumns ? (

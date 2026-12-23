@@ -55,7 +55,16 @@ async function testCompletion(el) {
       />
     )
     await pause(180)
-    await click("No, it wasn't me")
+    await click('Yes, it was me')
+    if (response?.response !== 'me' || !el.innerText.includes('You are logged in on this device'))
+      throw Error('Missing recognised login follow-up')
+    await click('Stay signed in here')
+    if (opened || el.querySelector('dialog[open]')) throw Error('Stay signed in failed')
+    response = undefined
+    root.render(<LoginAlerts key="next-alert" open={name => { opened = name }} />)
+    await pause(180)
+    await click('No, secure my account')
+    if (!el.innerText.includes('Secure your account')) throw Error('Missing security follow-up')
     await click('Change password')
     if (
       response?.alertId !== 43 ||
@@ -634,6 +643,7 @@ async function run() {
       }
       if (current === 'SettingScreen') {
         for (const label of [
+          'Hardware Settings',
           'Payment Integrations',
           'Billing/Tax',
           'Bill Cols. Display',
@@ -651,6 +661,36 @@ async function run() {
           }
           tab.click()
           await pause(120)
+          const content = el.querySelector('[data-settings-panel]')
+          if (!content || !content.innerText.trim()) throw Error('Missing settings panel ' + label)
+          await document.fonts.ready
+          for (const width of [288, 340, 710, 1100]) {
+            el.style.width = width + 'px'
+            for (const mode of ['dark', 'light']) {
+              el.dataset.theme = mode
+              await new Promise(resolve => requestAnimationFrame(resolve))
+              const menu = el.querySelector('nav[aria-label="Settings"]')
+              if (getComputedStyle(menu).flexDirection !== (width < 800 ? 'row' : 'column'))
+                fail(label + ' wrong menu layout at ' + width)
+              if (content.scrollWidth > content.clientWidth + 2 || panel.scrollWidth > panel.clientWidth + 2)
+                fail(label + ' overflow at ' + width + ' ' + mode)
+              const clipped = [...content.querySelectorAll('div,button')].find(node =>
+                node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 3 &&
+                !node.closest('[role=region]') && getComputedStyle(node).textOverflow !== 'ellipsis'
+              )
+              if (clipped) fail(label + ' clipped at ' + width + 'px in ' + mode + ': ' + clipped.innerText.slice(0, 60))
+              if (getComputedStyle(content).color !== getComputedStyle(el).color)
+                fail(label + ' theme mismatch ' + mode)
+              if (label === 'Payment Integrations' && !content.innerText.includes('Requested'))
+                fail('Missing pending integration')
+              if (label === 'Hot Keys') {
+                const table = content.querySelector('table')
+                if (!table?.innerText.includes('Inactive') || table.rows[1].cells.length !== 6)
+                  fail('Missing hot key row')
+              }
+            }
+          }
+          el.style.width = ''
           if (label === 'Billing View' || label === 'Session Timeout') {
             const grid = label === 'Billing View'
             const choice = [...el.querySelectorAll('*')].find(

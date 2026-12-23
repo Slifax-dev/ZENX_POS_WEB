@@ -1,8 +1,8 @@
 import { Text, View, StyleSheet } from '../native';
-import {  rMS, rV  } from '../browser'
+import {  rMS  } from '../browser'
 
 export default function ReportCells({ columns, row = {}, header = false, total = false }) {
-  return <View style={[styles.row, header && styles.header, total && styles.total]}>
+  return <View dataSet={header || total ? { reportRow: header ? "header" : "total" } : undefined} style={[styles.row, header && styles.header, total && styles.total]}>
     {columns.map(column => <Text key={column.key} numberOfLines={header ? 2 : 1} style={[styles.cell, { width: column.renderWidth ?? rMS(column.width), textAlign: getTextAlignment(column.key) }, (header || total) && styles.bold]}>
       {header ? column.label : formatReportCell(column.key, row[column.key])}
     </Text>)}
@@ -41,23 +41,26 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: rV(18),
+    minHeight: 38,
+    borderBottomWidth: 1,
+    borderBottomColor: 'var(--border-color)',
     paddingHorizontal: rMS(3)
   },
   header: {
     backgroundColor: 'var(--module-field)',
-    minHeight: rV(20),
+    minHeight: 44,
     paddingHorizontal: rMS(3)
   },
   total: {
-    height: rV(30),
+    minHeight: 44,
+    backgroundColor: 'var(--module-field)',
     borderTopWidth: 0.8,
-    borderStyle: 'dashed',
     borderTopColor: 'var(--border-color)'
   },
   cell: {
     paddingHorizontal: rMS(3),
-    fontSize: 14,
+    fontSize: 13,
+    flexGrow: 1,
     color: 'var(--text-color)',
     textAlign: 'left',
     flexShrink: 0

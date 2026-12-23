@@ -1,0 +1,117 @@
+<div id="zenroles" aria-label="ZenxPOS role access">
+<style>
+#zenroles{color-scheme:light dark;--paper:light-dark(#fff,#172945);--wash:light-dark(#f4f7fc,#0d192e);--ink:light-dark(#162542,#edf4ff);--quiet:light-dark(#576a85,#a7bada);--line:light-dark(#dde5f0,#324765);--tint:light-dark(#eaf2ff,#223f69);--link:light-dark(#1f5dc6,#90bcff);--brand:#3268de;--rad:12px;font:14px/1.45 system-ui;color:var(--ink);background:var(--wash);border-radius:16px;overflow:hidden;container-type:inline-size}
+#zenroles *{box-sizing:border-box}
+#zenroles :is(h2,h3){margin:0;color:inherit;font:650 16px/1.4 system-ui}
+#zenroles h2{font-size:20px;letter-spacing:-.4px}
+#zenroles button,#zenroles input{font:inherit;color:inherit;cursor:pointer}
+#zenroles button{background:none;border:none;display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border-radius:8px}
+#zenroles button:hover{background:var(--wash)}
+#zenroles .bar{display:flex;gap:12px;align-items:center;padding:16px 20px;background:var(--paper);border-bottom:1px solid var(--line)}
+#zenroles .logo{color:var(--link);font-size:18px;font-weight:800;letter-spacing:-.8px;padding-right:18px;border-right:1px solid var(--line)}
+#zenroles .frame{display:grid;grid-template-columns:210px 1fr;gap:16px;padding:16px;align-items:start}
+#zenroles .box{background:var(--paper);border:1px solid var(--line);border-radius:var(--rad)}
+#zenroles aside{padding:14px}
+#zenroles input[type=search]{cursor:text;width:100%;background:var(--wash);border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:9px 11px}
+#zenroles .roles button{width:100%;margin:3px 0;font-weight:500}
+#zenroles .roles button[aria-pressed=true]{background:var(--tint);color:var(--link);font-weight:650}
+#zenroles .initial{display:grid;place-items:center;background:var(--wash);color:var(--quiet);width:30px;height:30px;border-radius:50%;font-size:12px;font-weight:700}
+#zenroles [aria-pressed=true] .initial{background:var(--brand);color:#fff}
+#zenroles main{min-width:0;padding:18px}
+#zenroles .muted{color:var(--quiet);font-size:12px}
+#zenroles .billing{display:flex;flex-wrap:wrap;gap:8px 22px;padding:10px 0 15px;border-bottom:1px solid var(--line);margin-bottom:16px}
+#zenroles label{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px}
+#zenroles input[type=checkbox]{accent-color:var(--brand);margin:0;width:16px;height:16px}
+#zenroles input[role=switch]{appearance:none;width:34px;height:20px;border-radius:20px;background:light-dark(#9baac1,#586b88);padding:3px;border:0}
+#zenroles input[role=switch]:before{content:"";display:block;background:white;border-radius:50%;width:14px;height:14px}
+#zenroles input[role=switch]:checked{background:var(--brand)}
+#zenroles input[role=switch]:checked:before{transform:translateX(14px)}
+#zenroles .module{border:1px solid var(--line);margin-top:9px;border-radius:var(--rad);overflow:hidden}
+#zenroles .module>button{width:100%;padding:12px 14px;font-weight:600;border-radius:0}
+#zenroles .module>button[aria-expanded=true]{background:var(--tint);color:var(--link)}
+#zenroles .count{margin-left:auto;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#zenroles .items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 16px;padding:10px 15px}
+#zenroles .items label{font-size:13px}
+#zenroles .foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+#zenroles .foot span{margin-right:auto}
+#zenroles .foot button{font-weight:600;padding:10px 15px;border:1px solid var(--line)}
+#zenroles .foot .save{background:var(--brand);color:white;border-color:var(--brand)}
+#zenroles .section{margin-top:18px}
+@container(max-width:700px){#zenroles .frame{grid-template-columns:1fr;padding:10px;gap:10px}#zenroles .roles{display:flex;flex-wrap:wrap}#zenroles .roles button{width:auto;padding:6px}#zenroles .initial{display:none}#zenroles main{padding:13px}#zenroles .bar{flex-wrap:wrap;padding:14px}#zenroles h2{font-size:17px}}
+@container(max-width:440px){#zenroles .items{grid-template-columns:1fr}#zenroles .foot span{width:100%}}
+</style>
+<div class="bar"><span class="logo">ZenxPOS</span><h2>Role Access Levels</h2></div>
+<div class="frame">
+ <aside class="box"><h3>Roles</h3><input aria-label="Search roles" type="search" placeholder="Search roles"><div class="roles"></div></aside>
+ <main class="box">
+  <div class="muted">Editing permissions for</div><h2 class="name"></h2>
+  <h3 class="section">Billing permissions</h3><div class="billing"></div>
+  <h3>Module access</h3><div class="groups"></div>
+  <div class="foot"><span class="muted" aria-live="polite"></span><button class="reset">Reset</button><button class="save">Save changes</button></div>
+ </main>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('zenroles'), q=s=>root.querySelector(s)
+ const names=['Cashier','Manager','Admin','Stock staff']
+ const groups=[
+ ['Masters','layers',['Products','Categories','Customers','Suppliers']],
+ ['Reports','chart-column',['Sales Report','Payment Collection','Bill Summary','Bill Wise Sales Report','Stock Status','Stock Movement','Customer Sales','Profit Margin','Tax Breakup','Stock Adjustment','Transfer In','Transfer Out','KOT Report','Sales Man Report']],
+ ['Stock','boxes',['Stock Adjustment','Transfer In','Transfer Out']],
+ ['Purchase','shopping-bag',['Purchase Orders','Supplier Bills','Supplier Payments','Purchase Reports']]]
+ const labels=['Discount','Price override','Refund']
+ let role=0,open=1
+ let saved=names.map((_,r)=>[labels,...groups.map(g=>g[2])].map((list,i)=>list.map((_,j)=>j<[[1,2,4,0,0],[3,4,12,3,3],[3,4,14,3,4],[0,2,2,3,2]][r][i])))
+ let values=structuredClone(saved)
+ function remember(){
+  window.openai?.setWidgetState?.({modelContent:{role:names[role],module:groups[open]?.[0]||null},privateContent:{role,open,values,saved}})?.catch(()=>{})
+ }
+ function roles(){
+  const search=q('input[type=search]').value.trim().toLowerCase()
+  q('.roles').innerHTML=names.map((name,i)=>name.toLowerCase().includes(search)?'<button data-role="'+i+'" aria-pressed="'+(i===role)+'"><span class="initial">'+name[0]+'</span>'+name+(i===role?'<span class="count">✓</span>':'')+'</button>':'').join('')||'No matching roles'
+ }
+ function checks(list,i){
+  return list.map((label,j)=>'<label><input type="checkbox" '+(i?'':'role="switch" ')+'data-index="'+i+'" data-item="'+j+'" '+(values[role][i][j]?'checked':'')+'>'+label+'</label>').join('')
+ }
+ function count(i){const a=values[role][i+1];return a.filter(Boolean).length+' / '+a.length+' enabled'}
+ function status(){q('.foot span').textContent=JSON.stringify(saved[role])===JSON.stringify(values[role])?'Preview only':'Unsaved changes'}
+ function render(){
+  roles();q('.name').textContent=names[role];q('.billing').innerHTML=checks(labels,0)
+  q('.groups').innerHTML=groups.map(([name,icon,list],i)=>'<div class="module"><button data-group="'+i+'" aria-expanded="'+(open===i)+'"><i data-lucide="'+icon+'"></i>'+name+'<span class="count">'+count(i)+'</span><i data-lucide="'+(open===i?'chevron-up':'chevron-down')+'"></i></button>'+(open===i?'<div class="items">'+checks(list,i+1)+'</div>':'')+'</div>').join('')
+  globalThis.lucide?.createIcons({attrs:{width:16,height:16}});status()
+ }
+ root.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  if(b.dataset.role!==undefined)role=+b.dataset.role
+  else if(b.dataset.group!==undefined)open=open===+b.dataset.group?-1:+b.dataset.group
+  else if(b.matches('.reset'))values[role]=structuredClone(saved[role])
+  else if(b.matches('.save'))saved[role]=structuredClone(values[role])
+  render();if(b.matches('.save'))q('.foot span').textContent='Saved in preview'
+  if(b.dataset.group!==undefined)q('[data-group="'+b.dataset.group+'"]').focus({preventScroll:true})
+  remember()
+ })
+ root.addEventListener('change',e=>{
+  const el=e.target;if(el.type!=='checkbox')return
+  const i=+el.dataset.index;values[role][i][+el.dataset.item]=el.checked
+  if(i)el.closest('.module').querySelector('.count').textContent=count(i-1)
+  status();remember()
+ })
+ q('input[type=search]').oninput=roles
+ function restore(state){
+  const p=state?.privateContent
+  const valid=a=>Array.isArray(a)&&a.length===4&&a.every(row=>Array.isArray(row)&&row.length===5&&row.every((list,i)=>Array.isArray(list)&&list.length===[3,4,14,3,4][i]&&list.every(v=>typeof v==='boolean')))
+  if(p&&names[p.role]&&Number.isInteger(p.open)&&p.open>=-1&&p.open<4&&valid(p.values)&&valid(p.saved)){
+   role=p.role;open=p.open;values=structuredClone(p.values);saved=structuredClone(p.saved)
+  }
+  render()
+ }
+ restore(window.openai?.widgetState)
+ window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)})
+ if(globalThis.Tweak){
+  const style={radius:12}
+  const tweak=new Tweak({container:root,onChange:()=>root.style.setProperty('--rad',style.radius+'px')})
+  tweak.addSlider(style,'radius',{label:'Corner radius',min:4,max:20,unit:'px'})
+ }
+})()
+</script>
+</div>

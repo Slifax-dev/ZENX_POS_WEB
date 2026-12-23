@@ -27,5 +27,4 @@ export const destinationNames = [
   'CustomerScreen',
   'ExpenseScreen',
   'ExpensesHeadScreen',
-  'PaymentCollectionScreen',
 ]
