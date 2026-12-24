@@ -5,7 +5,6 @@ import {
   Alert,
   FlatList,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,19 +13,17 @@ import {
   View,
 } from '../native';
 import {  SafeAreaView  } from '../browser'
-import {  Dropdown  } from '../browser'
-import { DateTimePicker } from '../browser'
+import { ChevronDown } from 'lucide-react'
+import { InlineDateField } from '../browser'
 import { RNPrint } from '../browser'
 
 import ReportHeader from '../components/ReportHeader';
 import ReportCells, { formatReportCell } from '../components/ReportCells';
 import Pagination from '../components/Pagination';
 
-import { CalenderIcon as CalenderIcon } from '../icons'
 import ApiServices from '../../api/apiServices'
 
 import { Fonts } from '../browser'
-import colors from '../constants/colors';
 import {  rS, rV, rMS  } from '../browser'
 
 import {HelperModule} from '../browser'
@@ -36,7 +33,6 @@ import {
   buildPaymentCrossTab,
   displayReportRows,
   exportReportRows,
-  formatReportDate,
   initialReportFilters,
   parseReportDate,
   reportConfig,
@@ -88,33 +84,100 @@ function Field({ label, children, style, required = false }) {
   );
 }
 
-function Select({ label, value, options, onChange, disabled, fieldStyle, required = false }) {
+function Select({ label, value, options, onChange, disabled, required = false }) {
+  const [query, setQuery] = useState(null)
+  const trigger = useRef(null)
+  const panel = useRef(null)
+  // Keep the options outside the scrolling filter area's clipping boundary.
+  const open = query !== null && !disabled
+  useEffect(() => {
+    if (!open) return
+    const button = trigger.current
+    const dropdown = panel.current
+    const filters = button.closest('.report-filters')
+    function position() {
+      const rect = button.getBoundingClientRect()
+      const bounds = filters.getBoundingClientRect()
+      if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) {
+        setQuery(null)
+        return
+      }
+      const above = window.innerHeight - rect.bottom < 240 && rect.top > window.innerHeight / 2
+      Object.assign(dropdown.style, {
+        left: rect.left + 'px', width: rect.width + 'px',
+        top: above ? 'auto' : rect.bottom + 4 + 'px',
+        bottom: above ? window.innerHeight - rect.top + 4 + 'px' : 'auto',
+      })
+    }
+    position()
+    window.addEventListener('scroll', position, true)
+    window.addEventListener('resize', position)
+    return () => {
+      window.removeEventListener('scroll', position, true)
+      window.removeEventListener('resize', position)
+    }
+  }, [open])
+  const selected = options.find(item => item.value === value)
+  const matches = options.filter(item =>
+    String(item.label).toLowerCase().includes((query || '').trim().toLowerCase())
+  )
+
+  function close() {
+    setQuery(null)
+    trigger.current.focus({ preventScroll: true })
+  }
+
+  function navigate(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+      return
+    }
+    const items = [...panel.current.querySelectorAll('input,button')]
+    const index = items.indexOf(event.target)
+    if (event.key === 'Enter' && index === 0) {
+      event.preventDefault()
+      items[1]?.click()
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      items[index + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+    }
+  }
+
   return (
-    <Field
-      label={label}
-      style={fieldStyle}
-      required={required}
-    >
-      <Dropdown
-        style={styles.dropdown}
-        data={options}
-        labelField="label"
-        valueField="value"
-        value={value}
-        placeholder="All"
-        search
-        searchPlaceholder="Search"
-        onChange={item => onChange(item.value)}
-        placeholderStyle={styles.placeholderStyle}
-        selectedTextStyle={styles.selectedTextStyle}
-        itemTextStyle={styles.itemTextStyle}
-        inputSearchStyle={styles.inputSearchStyle}
-        iconColor='var(--text-color)'
-        maxHeight={250}
-        disable={disabled}
-      />
+    <Field label={label} required={required}>
+      <div className="report-select" onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setQuery(null)
+      }}>
+        <button ref={trigger} className="retail-input" aria-label={label}
+          aria-expanded={query !== null} disabled={disabled}
+          onClick={() => setQuery(query === null ? '' : null)}
+          onKeyDown={event => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              setQuery('')
+            }
+          }}>
+          <span>{selected?.label ?? 'All'}</span>
+          <ChevronDown size={16} />
+        </button>
+        {open && (
+          <div className="report-dropdown" ref={panel} onKeyDown={navigate}>
+            <input autoFocus type="search" aria-label={'Search ' + label}
+              className="retail-input" placeholder="Search" value={query}
+              onChange={event => setQuery(event.target.value)} />
+            <div className="report-options">
+              {matches.map(item => (
+                <button key={item.value ?? ''} aria-pressed={item.value === value}
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={() => { onChange(item.value); close() }}>{item.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </Field>
-  );
+  )
 }
 
 function Toggle({ label, checked, onPress, style }) {
@@ -161,8 +224,6 @@ export default function DataReportScreen({ kind }) {
   const [productSearchAnchor, setProductSearchAnchor] = useState(null);
   const productSearchInputRef = useRef(null);
 
-  const [picker, setPicker] = useState(null);
-  const [pickerDate, setPickerDate] = useState(businessToday());
 
   const generation = useRef(0);
   const exportBusy = useRef(false);
@@ -232,6 +293,10 @@ export default function DataReportScreen({ kind }) {
     if (loading || exporting) return;
 
     const next = { ...draft, ...overrides, variantId: lookup.value };
+    if (kind === 'payment' && parseReportDate(next.fromDate) > parseReportDate(next.toDate)) {
+      Alert.alert(config.title, 'Check date range');
+      return;
+    }
 
     if (
       kind === 'stock' &&
@@ -475,28 +540,25 @@ export default function DataReportScreen({ kind }) {
   // FIELD RENDERERS
   // ==================================================
 
-  const dateField = (key, label, fieldStyle) => (
-    <Field label={label} required style={fieldStyle}>
-      <TouchableOpacity
-        activeOpacity={0.8}
-        style={styles.input}
-        onPress={() => {
-          if (loading || exporting) return;
-          setPicker(key);
-          setPickerDate(parseReportDate(draft[key]));
-        }}
-      >
-        <Text style={styles.inputText} numberOfLines={1}>
-          {draft[key]}
-        </Text>
-        <CalenderIcon />
-      </TouchableOpacity>
+  const dateField = (key, label) => (
+    <Field label={label} required>
+      <InlineDateField
+        placeholder={label}
+        value={draft[key]}
+        disabled={loading || exporting}
+        maximumDate={kind === 'stock' ? businessToday() : undefined}
+        required
+        openOnClick
+        style={{ fontSize: 13 }}
+        onChange={value => update(key, value)}
+      />
     </Field>
   );
 
   const textField = (key, label, props = {}) => (
     <Field label={label}>
       <TextInput
+        accessibilityLabel={label}
         style={styles.input}
         value={draft[key]}
         onChangeText={text => update(key, text)}
@@ -522,39 +584,12 @@ export default function DataReportScreen({ kind }) {
 
   const taxFilters = ['sales', 'profit', 'stock', 'tax'].includes(kind);
 
-  const filterFieldCount =
-    (groupingFilters ? 3 : 0) +
-    (config.catalog ? 3 : 0) +
-    (taxFilters ? 1 : 0) +
-    (kind === 'stock' ? 2 + Number(!!draft.quantityOperator) : 2) +
-    Number(kind === 'profit') +
-    Number(kind === 'customer') +
-    Number(kind === 'salesman') +
-    Number(['payment', 'bills'].includes(kind)) +
-    Number(['payment', 'bills', 'kot'].includes(kind)) +
-    Number(kind === 'adjustment') +
-    Number(kind === 'billwise');
-
-  const firstFilterRowCapacity = groupingFilters ? 5 : 4;
-  const remainingFilterFields =
-    filterFieldCount <= firstFilterRowCapacity
-      ? filterFieldCount
-      : (filterFieldCount - firstFilterRowCapacity) % 4 || 4;
-  const fourFilterLayout = kind === 'payment' && filterFieldCount === 4;
-  const showActionsInline = remainingFilterFields < 3 || fourFilterLayout;
-
-  const closePicker = () => {
-    update(picker, formatReportDate(pickerDate));
-    setPicker(null);
-  };
-
   const filterActions = (
-    <View style={[styles.actionButtons, fourFilterLayout && styles.fourFilterActions]}>
+    <View style={styles.actionButtons}>
       <TouchableOpacity
         activeOpacity={0.8}
         style={[
           styles.searchBtn,
-          fourFilterLayout && styles.fourFilterSearchBtn,
           (loading || exporting) && styles.disabledButton,
         ]}
         onPress={() => run()}
@@ -568,7 +603,6 @@ export default function DataReportScreen({ kind }) {
         accessibilityLabel="Clear filters"
         style={[
           styles.clearIconBtn,
-          fourFilterLayout && styles.fourFilterRefreshBtn,
           (loading || exporting) && styles.disabledButton,
         ]}
         onPress={clear}
@@ -584,32 +618,31 @@ export default function DataReportScreen({ kind }) {
   // ==================================================
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ReportHeader
-        title={config.title}
-        showReportType={!!config.types && !(kind === 'sales' && draft.groupByTax)}
-        reportType={draft.reportType}
-        reportTypeOptions={kind === 'salesman' ? salesmanTypes : types}
-        onReportTypeChange={value => run({ reportType: value })}
-        onExportCSV={() => void exportReport('csv')}
-        onExportPDF={() => void exportReport('pdf')}
-        onPrint={() => void exportReport('print')}
-        disabled={loading || exporting}
-        extra={REPORT_AI[kind] ? <AiButton feature={REPORT_AI[kind]} small /> : null}
-      />
-
+    <SafeAreaView style={styles.container} dataSet={{ report: kind }}>
       <View style={styles.contentCard}>
+        <ReportHeader
+          title={config.title}
+          showReportType={!!config.types && !(kind === 'sales' && draft.groupByTax)}
+          reportType={draft.reportType}
+          reportTypeOptions={kind === 'salesman' ? salesmanTypes : types}
+          onReportTypeChange={value => run({ reportType: value })}
+          onExportCSV={() => void exportReport('csv')}
+          onExportPDF={() => void exportReport('pdf')}
+          onPrint={() => void exportReport('print')}
+          disabled={loading || exporting}
+          extra={REPORT_AI[kind] ? <AiButton feature={REPORT_AI[kind]} small /> : null}
+        />
+
         {/* ==================================================
             FILTER ROW
         ================================================== */}
 
-        <View style={[styles.filtersRow, fourFilterLayout && styles.paymentFourFilterRow]}>
+        <div className="report-filters">
           {groupingFilters && (
             <>
               <Select
                 label="Category"
                 required
-                fieldStyle={styles.categoryFilterBox}
                 value={draft.categoryId}
                 options={all(options.categories)}
                 onChange={value => update('categoryId', value)}
@@ -618,7 +651,6 @@ export default function DataReportScreen({ kind }) {
               <Select
                 label="Sub-Category"
                 required
-                fieldStyle={styles.compactFilterBox}
                 value={draft.subCategoryId}
                 options={all(
                   (options.subCategories || []).filter(
@@ -632,7 +664,6 @@ export default function DataReportScreen({ kind }) {
               <Select
                 label="Brand"
                 required
-                fieldStyle={styles.compactFilterBox}
                 value={draft.brandId}
                 options={all(options.brands)}
                 onChange={value => update('brandId', value)}
@@ -643,7 +674,6 @@ export default function DataReportScreen({ kind }) {
           {taxFilters && (
             <Select
               label="GST %"
-              fieldStyle={styles.gstFilterBox}
               value={draft.gstPercentage}
               options={all(options.taxes)}
               onChange={value => update('gstPercentage', value)}
@@ -664,6 +694,7 @@ export default function DataReportScreen({ kind }) {
                     onLayout={measureProductSearchInput}
                   >
                     <TextInput
+                      accessibilityLabel="Search Product"
                       style={styles.productSearchInput}
                       value={productSearchText}
                       onChangeText={handleProductSearch}
@@ -709,7 +740,7 @@ export default function DataReportScreen({ kind }) {
 
           {kind === 'stock' ? (
             <>
-              {dateField('asOnDate', 'As on Date', fourFilterLayout ? styles.fourFilterBox : undefined)}
+              {dateField('asOnDate', 'As on Date')}
               <Select
                 label="Quantity comparison"
                 value={draft.quantityOperator}
@@ -731,8 +762,8 @@ export default function DataReportScreen({ kind }) {
             </>
           ) : (
             <>
-              {dateField('fromDate', 'From Date', fourFilterLayout ? styles.fourFilterBox : undefined)}
-              {dateField('toDate', 'To Date', fourFilterLayout ? styles.fourFilterBox : undefined)}
+              {dateField('fromDate', 'From Date')}
+              {dateField('toDate', 'To Date')}
             </>
           )}
 
@@ -772,7 +803,6 @@ export default function DataReportScreen({ kind }) {
           {['payment', 'bills'].includes(kind) && (
             <Select
               label="Payment Mode"
-              fieldStyle={fourFilterLayout ? styles.fourFilterBox : undefined}
               value={draft.paymentModeId}
               options={all(options.paymentModes)}
               onChange={value => update('paymentModeId', value)}
@@ -783,7 +813,6 @@ export default function DataReportScreen({ kind }) {
           {['payment', 'bills', 'kot'].includes(kind) && (
             <Select
               label="User"
-              fieldStyle={fourFilterLayout ? styles.fourFilterUserBox : undefined}
               value={draft.userId}
               options={all(options.users)}
               onChange={value => update('userId', value)}
@@ -811,40 +840,8 @@ export default function DataReportScreen({ kind }) {
               placeholderTextColor: 'var(--muted-color)',
             })}
 
-          {showActionsInline && filterActions}
-        </View>
-
-        {/* SEARCH / CLEAR */}
-        {!showActionsInline && (
-          <View style={styles.actionRow}>
-            <View style={styles.actionButtons}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[
-                  styles.searchBtn,
-                  (loading || exporting) && styles.disabledButton,
-                ]}
-                onPress={() => run()}
-                disabled={loading || exporting}
-              >
-                <Text style={styles.searchText}>Search</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                accessibilityLabel="Clear filters"
-                style={[
-                  styles.clearIconBtn,
-                  (loading || exporting) && styles.disabledButton,
-                ]}
-                onPress={clear}
-                disabled={loading || exporting}
-              >
-                <Text style={styles.clearIcon}>↻</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
+          {filterActions}
+        </div>
 
         {/* ==================================================
             TOGGLES / MESSAGES
@@ -880,73 +877,6 @@ export default function DataReportScreen({ kind }) {
         )}
 
         {/* ==================================================
-            ANDROID DATE PICKERS
-        ================================================== */}
-
-        {picker && Platform.OS !== 'ios' && (
-          <DateTimePicker
-            value={pickerDate}
-            mode="date"
-            maximumDate={kind === 'stock' ? businessToday() : undefined}
-            onChange={(event, value) => {
-              setPicker(null);
-              if (value) update(picker, formatReportDate(value));
-            }}
-          />
-        )}
-
-        {/* ==================================================
-            iOS DATE PICKER SHEET
-        ================================================== */}
-
-        {Platform.OS === 'ios' && (
-          <Modal
-            visible={!!picker}
-            transparent
-            animationType="slide"
-            onRequestClose={() => setPicker(null)}
-          >
-            <View style={styles.pickerOverlay}>
-              <View style={styles.pickerSheet}>
-                <View style={styles.pickerHeader}>
-                  <TouchableOpacity onPress={() => setPicker(null)}>
-                    <Text
-                      style={{
-                        color: colors.black,
-                        fontFamily: Fonts.FigtreeMedium,
-                      }}
-                    >
-                      Cancel
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity onPress={closePicker}>
-                    <Text
-                      style={{
-                        color: 'var(--module-link)',
-                        fontFamily: Fonts.FigtreeSemiBold,
-                      }}
-                    >
-                      Done
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <DateTimePicker
-                  value={pickerDate}
-                  mode="date"
-                  display="spinner"
-                  maximumDate={kind === 'stock' ? businessToday() : undefined}
-                  onChange={(event, value) => {
-                    if (value) setPickerDate(value);
-                  }}
-                />
-              </View>
-            </View>
-          </Modal>
-        )}
-
-        {/* ==================================================
             TABLE
         ================================================== */}
 
@@ -960,6 +890,7 @@ export default function DataReportScreen({ kind }) {
           }}
         >
           <ScrollView
+            style={{ flex: 1, minHeight: 0 }}
             horizontal
             showsHorizontalScrollIndicator
             persistentScrollbar
@@ -972,6 +903,7 @@ export default function DataReportScreen({ kind }) {
               <ReportCells columns={tableColumns} header />
 
               <FlatList
+                accessibilityLabel="Report rows"
                 style={styles.tableList}
                 data={visibleRows}
                 keyExtractor={row => String(row.id)}
@@ -981,7 +913,7 @@ export default function DataReportScreen({ kind }) {
                     row={item}
                   />
                 )}
-                showsVerticalScrollIndicator={false}
+                showsVerticalScrollIndicator
                 // ADDED: required on Android so gestures resolve with the parent ScrollView
                 nestedScrollEnabled
                 contentContainerStyle={
@@ -999,7 +931,7 @@ export default function DataReportScreen({ kind }) {
               />
               <ReportCells
                 columns={tableColumns}
-                row={{ ...totals, id: paymentCrossTab ? '' : 'Total' }}
+                row={{ ...totals, id: 'Total' }}
                 total
               />
             </View>
@@ -1013,15 +945,15 @@ export default function DataReportScreen({ kind }) {
               />
             </View>
           )}
-          {/* {kind === 'payment' && (
+          {kind === 'payment' && (
               <View style={styles.groupTaxContainer}>
                 <Toggle
-                  label="Cross Tab"
+                  label="By payment mode"
                   checked={draft.crossTab}
                   onPress={() => run({ crossTab: !draft.crossTab })}
                 />
               </View>
-            )} */}
+            )}
           {kind === 'bills' && (
             <View style={styles.groupTaxContainer}>
               <Toggle
@@ -1042,11 +974,12 @@ export default function DataReportScreen({ kind }) {
             PAGINATION
         ================================================== */}
 
-        <View style={styles.paginationSection}>
+        <View accessibilityLabel="Report pagination" style={styles.paginationSection}>
           {/* <Text style={styles.recordsText}>
             {data.pagination?.totalRecords || 0} records
           </Text> */}
           <Pagination
+            style={{ maxWidth: '100%', flexWrap: 'wrap', rowGap: 6 }}
             currentPage={data.pagination?.currentPage || 1}
             lastPage={data.pagination?.lastPage || 1}
             onPageChange={page => {
@@ -1079,9 +1012,10 @@ export default function DataReportScreen({ kind }) {
             style={[
               styles.productSearchDropdownModal,
               productSearchAnchor && {
-                top: productSearchAnchor.y + productSearchAnchor.height + 4,
-                left: Math.max(8, productSearchAnchor.x),
+                top: Math.max(8, Math.min(productSearchAnchor.y + productSearchAnchor.height + 4, window.innerHeight - 268)),
+                left: Math.max(8, Math.min(productSearchAnchor.x, window.innerWidth - 328)),
                 width: Math.min(
+                  window.innerWidth - 16,
                   rMS(320),
                   productSearchAnchor.width > rMS(200)
                     ? productSearchAnchor.width
@@ -1147,82 +1081,34 @@ export default function DataReportScreen({ kind }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: 'var(--module-field)',
   },
 
   contentCard: {
     flex: 1,
-    marginHorizontal: rMS(18),
-    marginTop: rV(2),
+    minHeight: 0,
+    marginHorizontal: 12,
+    marginTop: 12,
     marginBottom: rV(5),
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 8,
-    paddingHorizontal: rMS(5),
+    paddingHorizontal: 14,
     paddingTop: rV(12),
     paddingBottom: rV(5),
     borderTopColor: 'var(--border-color)',
     borderTopWidth: 1,
   },
 
-  filtersRow: {
-    position: 'relative',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    gap: rS(4),
-    overflow: 'visible',
-    zIndex: 20,
-    elevation: 20,
-  },
-  paymentFourFilterRow: {
-    flexWrap: 'nowrap',
-  },
-
-  filterBox: {
-    flexGrow: 1,
-    flexBasis: '22%',
-    minWidth: 0,
-  },
-  fourFilterBox: {
-    flexGrow: 0,
-    flexBasis: '14%',
-    width: '14%',
-    minWidth: 0,
-  },
-  fourFilterUserBox: {
-    flexGrow: 0,
-    flexBasis: '20%',
-    width: '20%',
-    minWidth: 0,
-  },
-  compactFilterBox: {
-    flexBasis: '14%',
-  },
-  categoryFilterBox: {
-    flexGrow: 0,
-    flexBasis: '15%',
-    width: '15%',
-  },
-  gstFilterBox: {
-    flexGrow: 0,
-    flexBasis: '14%',
-    width: '14%',
-  },
-  productSearchField: {
-    flexGrow: 0,
-    flexBasis: '28%',
-    width: '28%',
-    position: 'relative',
-    zIndex: 100,
-    elevation: 100,
-  },
+  filterBox: { minWidth: 0 },
+  productSearchField: { zIndex: 100 },
   productSearchControl: {
     position: 'relative',
     zIndex: 1000,
     elevation: 1000,
   },
   productSearchInputWrap: {
-    height: rV(25),
+    height: 40,
     borderWidth: 1,
     borderColor: 'var(--border-color)',
     borderRadius: 6,
@@ -1302,7 +1188,7 @@ const styles = StyleSheet.create({
 
   label: {
     fontSize: 13,
-    marginBottom: rV(3),
+    marginBottom: 6,
     color: 'var(--text-color)',
     fontWeight: '400',
     fontFamily: Fonts.FigtreeRegular,
@@ -1312,7 +1198,7 @@ const styles = StyleSheet.create({
   },
 
   input: {
-    height: rV(25),
+    height: 40,
     borderColor: 'var(--border-color)',
     borderWidth: 1,
     borderRadius: 6,
@@ -1326,84 +1212,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
-  inputText: {
-    fontSize: 13,
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeRegular,
-    flexShrink: 1,
-  },
 
   readOnly: {
     backgroundColor: 'var(--module-field)',
   },
 
-  dropdown: {
-    height: rV(25),
-    borderColor: 'var(--border-color)',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: rMS(10),
-    backgroundColor: 'var(--dropdown-bg)',
-  },
-
-  placeholderStyle: {
-    fontSize: 13,
-    color: 'var(--muted-color)',
-    fontFamily: Fonts.FigtreeRegular,
-  },
-
-  selectedTextStyle: {
-    fontSize: 13,
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeRegular,
-  },
-
-  itemTextStyle: {
-    fontSize: 13,
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeRegular,
-  },
-
-  inputSearchStyle: {
-    height: 40,
-    fontSize: 13,
-    fontFamily: Fonts.FigtreeRegular,
-    color: 'var(--text-color)',
-    borderRadius: 6,
-  },
-
   actionButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: rS(5),
+    gap: 8,
     flexGrow: 0,
   },
-  fourFilterActions: {
-    flexBasis: '30%',
-    minWidth: 0,
-    justifyContent: 'space-between',
-    gap: rS(8),
-  },
-  actionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingTop: rV(6),
-  },
-
   searchBtn: {
     backgroundColor: 'var(--blue)',
-    height: rV(24),
-    width: rMS(125),
+    height: 40,
+    flex: 1,
     paddingHorizontal: rS(12),
     borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  fourFilterSearchBtn: {
-    width: undefined,
-    flex: 1,
-    minWidth: 0,
-    paddingHorizontal: rS(4),
   },
 
   searchText: {
@@ -1414,17 +1241,14 @@ const styles = StyleSheet.create({
   },
 
   clearIconBtn: {
-    width: rS(30),
-    height: rV(24),
+    width: 40,
+    height: 40,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: 'var(--blue)',
     backgroundColor: 'var(--dropdown-bg)',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  fourFilterRefreshBtn: {
-    flexShrink: 0,
   },
 
   clearIcon: {
@@ -1522,31 +1346,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeRegular,
   },
 
-  // ==================================================
-  // DATE PICKER
-  // ==================================================
-
-  pickerOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-
-  pickerSheet: {
-    backgroundColor: 'var(--dropdown-bg)',
-    paddingBottom: 30,
-  },
-
-  pickerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: 'var(--border-color)',
-  },
-
   tableContainer: {
-    marginTop: rV(3),
+    minHeight: 195,
+    marginTop: 16,
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 8,
     borderWidth: 1,
@@ -1558,7 +1360,7 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   groupTaxContainer: {
-    height: rV(25),
+    height: 40,
     justifyContent: 'center',
     alignItems: 'flex-start',
     paddingHorizontal: rMS(10),
@@ -1567,7 +1369,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--dropdown-bg)',
   },
   tableList: {
-    height: rV(270),
+    flex: 1,
   },
   emptyContainer: {
     flexGrow: 1,
@@ -1589,7 +1391,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: rS(12),
-    paddingTop: rV(2),
+    paddingTop: 10,
     paddingBottom: rV(3),
   },
   recordsText: {

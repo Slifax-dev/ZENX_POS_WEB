@@ -43,8 +43,9 @@ export default function BillBusterScreen() {
   return (
     <PromotionPage
       actions={<OfferIdeas />}
-      title="Bill Busters"
-      description="Manage bill threshold offers, product rewards, and discounts"
+      title="Bill Buster"
+      description="Create or manage Bill Buster offers"
+      searchPlaceholder="Search by Bill Buster Name"
       search={search}
       setSearch={setSearch}
       status={status}
@@ -54,25 +55,39 @@ export default function BillBusterScreen() {
       page={list.page}
       load={list.load}
       onAdd={() => setForm(false)}
-      onExport={() => exportRows('bill-busters.csv', list.rows)}
+      onExport={(format) =>
+        exportRows('bill-busters.csv', list.rows, format, 'Bill Buster')
+      }
     >
       <PromotionTable
         rows={list.rows}
         onEdit={edit}
         columns={[
           {
-            label: '#',
+            label: 'S.No',
             render: (_, i) =>
               (list.page - 1) * Number(list.pagination.perPage || 10) + i + 1,
           },
-          { label: 'Scheme Name', key: 'schemeName' },
+          { label: 'Bill Buster Name', key: 'schemeName' },
           { label: 'Bill Amount', key: 'billAmount' },
-          { label: 'Discount %', key: 'discountPercentage' },
-          { label: 'From Date', key: 'fromDate' },
-          { label: 'To Date', key: 'toDate' },
+          {
+            label: 'Discount',
+            render: (r) => Number(r.discountPercentage) || '-',
+          },
+          { label: 'Expires On', key: 'toDate' },
+          {
+            label: 'Free Item',
+            render: (r) =>
+              r.discounts?.map((discount) => discount.productFullName).join(', ') || '-',
+          },
+          {
+            label: 'Pack Size',
+            render: (r) =>
+              r.discounts?.map((discount) => discount.packSize).join(', ') || '-',
+          },
           {
             label: 'Status',
-            render: (r) => (Number(r.status) === 1 ? 'Active' : 'Inactive'),
+            render: (r) => (Number(r.status) === 1 ? 'Active' : 'In-Active'),
           },
         ]}
       />

@@ -40,7 +40,16 @@ export default function QtyPriceKeypad({
     >
       <View style={s.modalBackdrop}>
         <Pressable style={s.backdropPressable} onPress={onClose} />
-        <View style={[s.wrapper, topInset != null && [s.positionedWrapper, { top: topInset }]]}>
+        <View
+          accessibilityLabel="Numeric keypad"
+          style={[
+            s.wrapper,
+            topInset != null && [
+              s.positionedWrapper,
+              { top: 'clamp(12px, ' + topInset + 'px, 100dvh - 370px)', maxHeight: 'calc(100dvh - 24px)' },
+            ],
+          ]}
+        >
           {/* ✅ label + value display side-by-side + close icon */}
           <View style={s.header}>
             <View style={s.lable_value}>

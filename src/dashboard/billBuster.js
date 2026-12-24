@@ -6,7 +6,7 @@ export function billBusterChoices(schemes) {
       if (!(discountPercentage > 0 && discountPercentage <= 100)) return []
       return [
         {
-          label: name + ' ? ' + discountPercentage + '% off bill',
+          label: name + ' \u00b7 ' + discountPercentage + '% off bill',
           product: false,
           body: { customerId: '', discountPercentage, discountValue: '' },
         },
@@ -35,7 +35,7 @@ export function billBusterChoices(schemes) {
             discountPercentage && discountPercentage + '% off',
           ]
             .filter(Boolean)
-            .join(' ? '),
+            .join(' \u00b7 '),
           product: true,
           body: { productId, variantId, discountPercentage, freeQty },
         },

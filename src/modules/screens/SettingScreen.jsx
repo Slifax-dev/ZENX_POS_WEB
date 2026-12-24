@@ -8,7 +8,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  FlatList,
   ActivityIndicator,
   ScrollView,
   KeyboardAvoidingView,
@@ -42,7 +41,7 @@ import { EditIcon as EditIcon } from '../icons'
 
 
 import {  KeyboardAwareScrollView  } from '../browser'
-import { 
+import {
   SESSION_TIMEOUT_STORAGE_KEY,
   SESSION_TIMEOUT_UPDATED_EVENT,
  } from '../browser'
@@ -66,7 +65,7 @@ const BILL_FORMAT_LABELS = {
 const BillingSectionHeading = ({ icon, color, title, right }) => (
   <View style={styles.billingSectionHeadingRow}>
     <View style={styles.billingSectionHeadingLeft}>
-      <View style={[styles.sectionIconWrap, { backgroundColor: `${color}18` }]}>
+      <View style={[styles.sectionIconWrap, { backgroundColor: 'var(--module-selected)' }]}>
         <MaterialCommunityIcons
           name={icon}
           size={14}
@@ -325,7 +324,7 @@ export default function SettingScreen() {
   };
 
   const renderPagination = () => {
-    if (!pagination || pagination.lastPage <= 1) return null;
+    if (!(pagination?.lastPage > 1)) return null;
 
     const { lastPage } = pagination;
 
@@ -450,64 +449,6 @@ export default function SettingScreen() {
             <Text style={styles.navButtonText}>Last </Text>
             <PageRightIcon />
           </View>
-        </TouchableOpacity>
-      </View>
-    );
-  };
-
-  const renderItem = ({ item, index }) => {
-    const itemsPerPage = pagination?.perPage || 10;
-    const serialNumber = (currentPage - 1) * itemsPerPage + index + 1;
-    return (
-      <View style={styles.tableRow}>
-        <Text style={[styles.rowText, { width: '15%' }]}>
-          {serialNumber}
-        </Text>
-        <Text style={[styles.rowText, { width: '20%' }]}>
-          {item.productCode}
-        </Text>
-        <View style={{ width: '20%', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={styles.rowText}>
-            {item.productFullName}
-          </Text>
-          {item.packSize ? (
-            <Text style={styles.rowText}>
-              {item.packSize}
-            </Text>
-          ) : null}
-        </View>
-        <Text style={[styles.rowText, { width: '17%' }]}>
-          {item.key}
-        </Text>
-        <View
-          style={{
-            width: '15%',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}>
-          <View
-            style={[
-              styles.statusContainer,
-              {
-                backgroundColor:
-                  item.status === 0
-                    ? 'var(--red)'
-                    : 'var(--blue)',
-              },
-            ]}>
-            <Text style={styles.statusText}>
-              {item.status === 1 ? 'Active' : 'In-Active'}
-            </Text>
-          </View>
-        </View>
-        <TouchableOpacity
-          style={{
-            width: '15%',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-          onPress={() => handleEdit(item.id)}>
-          <EditIcon />
         </TouchableOpacity>
       </View>
     );
@@ -657,7 +598,7 @@ export default function SettingScreen() {
           openDrawerAfterSale: response.data?.openDrawerAfterSale ?? 1,
         };
         setHardwareData(sanitizedData);
-        
+
       }
     } catch (e) {
       console.log("Hardware Fetch Error:", e);
@@ -932,53 +873,33 @@ export default function SettingScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <CustomHeader />
-      <View style={styles.subContainer}>
-        <View style={styles.sidebar}>
-          <View style={styles.settingHeader}>
-            <GreySettingIcon />
-            <Text style={styles.settingTitle}>Settings</Text>
-          </View>
-
-          <View style={styles.divider} />
-          <ScrollView
-            style={styles.menuScrollView}
-            contentContainerStyle={styles.menuScrollContent}
-            showsVerticalScrollIndicator
-            nestedScrollEnabled
-          >
+      <div className="@container/settings flex min-h-0 flex-1 bg-(--module-field) p-2">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 @[780px]/settings:flex-row">
+          <nav aria-label="Settings" className="flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-(--dropdown-bg) p-1.5 [scrollbar-width:thin] @[780px]/settings:w-[205px] @[780px]/settings:flex-col @[780px]/settings:overflow-y-auto">
+            <h2 className="hidden items-center justify-center gap-2 border-b border-(--border-color) pb-2 pt-1 text-sm font-semibold text-(--text-color) @[780px]/settings:flex">
+              <GreySettingIcon /> Settings
+            </h2>
             {MENU.map(item => (
-              <TouchableOpacity
+              <button
                 key={item.id}
-                activeOpacity={0.8}
-                onPress={() => setSelectedMenu(item.id)}
-                style={[
-                  styles.menuItem,
-                  selectedMenu === item.id && styles.activeMenu,
-                ]}>
-                <MaterialCommunityIcons
-                  name={item.icon}
-                  size={18}
-                  color={selectedMenu === item.id ? 'var(--module-link)' : 'var(--muted-color)'}
-                />
-                <Text
-                  style={[
-                    styles.menuText,
-                    selectedMenu === item.id && styles.activeMenuText,
-                  ]}>
-                  {item.title}
-                </Text>
-              </TouchableOpacity>
+                type="button"
+                aria-pressed={selectedMenu === item.id}
+                onClick={() => setSelectedMenu(item.id)}
+                className="flex min-h-9 shrink-0 items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] text-(--text-color) hover:bg-(--table-hover) aria-pressed:bg-(--module-selected) aria-pressed:font-semibold aria-pressed:text-(--module-link)"
+              >
+                <MaterialCommunityIcons name={item.icon} size={17} color="currentColor" />
+                <span>{item.title}</span>
+              </button>
             ))}
-          </ScrollView>
-        </View>
-        <View style={styles.contentContainer}>
+          </nav>
+          <section data-settings-panel={selectedMenu} className="@container [&_.mdi]:inline-flex [&_.mdi]:shrink-0 [&_.mdi]:items-center [&_.mdi]:justify-center [&_select]:h-8! [&_select]:min-h-0! [&_select]:py-0! [&_select]:px-1! flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-lg bg-(--dropdown-bg) p-2 text-(--text-color) @[560px]/settings:p-3">
           {selectedMenu === 'sessionTimeout' && (
             <KeyboardAwareScrollView
               enableOnAndroid
               extraScrollHeight={rV(16)}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: rV(24), paddingRight: rS(12) }}
+              contentContainerStyle={{ paddingBottom: rV(24), paddingRight: rS(3) }}
             >
               <Text style={styles.sectionTitle}>SESSION TIMEOUT</Text>
               <Text style={styles.sessionTimeoutDescription}>
@@ -1059,20 +980,20 @@ export default function SettingScreen() {
             </KeyboardAwareScrollView>
           )}
           {selectedMenu === 'integrations' && (
-            <ScrollView contentContainerStyle={{ paddingBottom: rV(30), paddingRight: rS(12) }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: rV(30), paddingRight: rS(3) }}>
               <Text style={styles.sectionTitle}>PAYMENT INTEGRATIONS</Text>
               <Text style={{ color: 'var(--muted-color)', marginBottom: rV(12), fontFamily: Fonts.FigtreeRegular }}>Select a gateway to request activation. ZenxPOS technical support will configure the tenant credentials securely.</Text>
               <SettingInput icon="pencil-outline" style={{ marginBottom: rV(12) }} placeholder="Optional request notes" placeholderTextColor='var(--muted-color)' value={integrationNote} onChangeText={setIntegrationNote} />
               {loading && integrations.length === 0 ? <ActivityIndicator color='var(--module-link)' /> : integrations.map(item => {
                 const configured = item.integrationStatus === 'active';
                 const pending = item.requestStatus === 'requested' || item.requestStatus === 'in_review';
-                return <View key={item.code} style={{ borderWidth: 1, borderColor: 'var(--border-color)', borderRadius: 8, padding: rS(12), marginBottom: rV(10), backgroundColor: 'var(--dropdown-bg)', flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={{ flex: 1 }}><Text style={{ fontSize: 16, color: 'var(--text-color)', fontFamily: Fonts.FigtreeBold }}>{item.name}</Text><Text style={{ color: 'var(--muted-color)', marginTop: 4, fontFamily: Fonts.FigtreeRegular }}>{item.description}</Text><Text style={{ color: configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : 'var(--muted-color)', marginTop: 7, textTransform: 'capitalize', fontFamily: Fonts.FigtreeMedium }}>{configured ? `Active · ${item.environment}` : item.requestStatus?.replace('_', ' ') ?? 'Available'}</Text>{item.adminNotes ? <Text style={{ color: 'var(--module-warning)', marginTop: 4 }}>{item.adminNotes}</Text> : null}</View>
-                  <TouchableOpacity disabled={configured || pending || loading} onPress={() => requestIntegration(item.code)} style={{ backgroundColor: configured ? 'var(--module-success-bg)' : pending ? 'var(--orange)' : 'var(--blue)', borderRadius: 6, paddingVertical: rV(7), paddingHorizontal: rS(12), opacity: loading ? 0.6 : 1, flexDirection: 'row', alignItems: 'center', gap: rS(5) }}>
+                return <div key={item.code} className="mb-2 flex flex-col items-start gap-3 rounded-lg border border-(--border-color) p-3 wrap-anywhere @[460px]:flex-row @[460px]:items-center">
+                  <View style={{ flexGrow: 1, flexShrink: 1 }}><Text style={{ fontSize: 16, color: 'var(--text-color)', fontFamily: Fonts.FigtreeBold }}>{item.name}</Text><Text style={{ color: 'var(--muted-color)', marginTop: 4, fontFamily: Fonts.FigtreeRegular }}>{item.description}</Text><Text style={{ color: configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : 'var(--muted-color)', marginTop: 7, textTransform: 'capitalize', fontFamily: Fonts.FigtreeMedium }}>{configured ? `Active · ${item.environment}` : item.requestStatus?.replace('_', ' ') ?? 'Available'}</Text>{item.adminNotes ? <Text style={{ color: 'var(--module-warning)', marginTop: 4 }}>{item.adminNotes}</Text> : null}</View>
+                  <TouchableOpacity disabled={configured || pending || loading} onPress={() => requestIntegration(item.code)} style={{ backgroundColor: configured ? 'var(--module-success-bg)' : pending ? 'var(--module-warning-bg)' : 'var(--blue)', borderRadius: 6, paddingVertical: rV(7), paddingHorizontal: rS(12), opacity: loading ? 0.6 : 1, flexDirection: 'row', alignItems: 'center', gap: rS(5) }}>
                     <MaterialCommunityIcons name={configured ? 'check-circle-outline' : pending ? 'clock-outline' : 'send-outline'} size={14} color={configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : '#FFFFFF'} />
                     <Text style={{ color: configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : '#FFF', fontFamily: Fonts.FigtreeBold }}>{configured ? 'Enabled' : pending ? 'Requested' : 'Request'}</Text>
                   </TouchableOpacity>
-                </View>;
+                </div>;
               })}
             </ScrollView>
           )}
@@ -1086,7 +1007,7 @@ export default function SettingScreen() {
                 contentContainerStyle={{
                   flexGrow: 1,
                   paddingBottom: rV(80),
-                  paddingRight: rS(12),
+                  paddingRight: rS(3),
                 }}
                 showsVerticalScrollIndicator={true}
                 keyboardShouldPersistTaps="handled"
@@ -1094,7 +1015,7 @@ export default function SettingScreen() {
               >
                 <Text style={styles.sectionTitle}>HARDWARE SETTINGS</Text>
                 <Text style={{color:'var(--text-color)'}}>Select a printer below for direct tests, or use the browser print dialog.</Text>
-                <View style={styles.row}>
+                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Printer Bluetooth Address / USB ID</Text>
                     <SettingInput
@@ -1104,7 +1025,7 @@ export default function SettingScreen() {
                       placeholderTextColor={'var(--muted-color)'}
                       value={hardwareData.printerPath}
                       onChangeText={(val) => updateHardwareField('printerPath', val)}
-                      
+
                     />
                   </View>
                   <View style={styles.inputGroup}>
@@ -1118,9 +1039,9 @@ export default function SettingScreen() {
                       onChangeText={(val) => updateHardwareField('networkPath', val)}
                     />
                   </View>
-                </View>
+                </div>
 
-                <View style={styles.row}>
+                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Receipt Print Mode</Text>
                     <SettingDropdown icon="printer-outline"  wrapperStyle={null} data={PRINT_MODES} labelField="label" valueField="value" value={hardwareData.printMode} onChange={item => updateHardwareField('printMode', item.value)} placeholder="Select print mode" />
@@ -1129,12 +1050,12 @@ export default function SettingScreen() {
                     <Text style={styles.label}>Thermal Paper Width</Text>
                     <SettingDropdown icon="ruler"  wrapperStyle={null} data={PAPER_WIDTHS} labelField="label" valueField="value" value={hardwareData.paperWidth} onChange={item => updateHardwareField('paperWidth', item.value)} placeholder="Select paper width" />
                   </View>
-                </View>
+                </div>
                 <View style={[styles.divider, { marginBottom: rV(10), borderBottomColor: 'var(--border-color)', borderBottomWidth: 0.5 }]} />
 
                 {/* Barcode Section */}
                 <Text style={[styles.sectionTitle, { fontSize: 16 }]}>BARCODE</Text>
-                <View style={styles.row}>
+                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Barcode Path</Text>
                     <SettingInput
@@ -1144,7 +1065,7 @@ export default function SettingScreen() {
                       placeholderTextColor={'var(--muted-color)'}
                       value={hardwareData.barcodePath}
                       onChangeText={(val) => updateHardwareField('barcodePath', val)}
-                      
+
                     />
                   </View>
                   <View style={styles.inputGroup}>
@@ -1156,7 +1077,7 @@ export default function SettingScreen() {
                       placeholderTextColor={'var(--muted-color)'}
                       value={hardwareData.barcodePrinterName}
                       onChangeText={(val) => updateHardwareField('barcodePrinterName', val)}
-                      
+
                     />
                   </View>
                   <View style={styles.inputGroup}>
@@ -1168,16 +1089,16 @@ export default function SettingScreen() {
                       placeholderTextColor={'var(--muted-color)'}
                       value={hardwareData.barcodePort}
                       onChangeText={(val) => updateHardwareField('barcodePort', val)}
-                      
+
                     />
                   </View>
-                </View>
+                </div>
 
                 <View style={[styles.divider, { marginBottom: rV(10), borderBottomColor: 'var(--border-color)', borderBottomWidth: 0.5 }]} />
 
                 {/* Weighing Machine Section */}
                 <Text style={[styles.sectionTitle, { fontSize: 16 }]}>WEIGHING MACHINE</Text>
-                <View style={styles.row}>
+                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Brand </Text>
                     <SettingInput
@@ -1187,7 +1108,7 @@ export default function SettingScreen() {
                       placeholderTextColor={'var(--muted-color)'}
                       value={hardwareData.weighingMachineBrand}
                       onChangeText={(val) => updateHardwareField('weighingMachineBrand', val)}
-                      
+
                     />
                   </View>
                   <View style={styles.inputGroup}>
@@ -1202,9 +1123,9 @@ export default function SettingScreen() {
                       editable={false}
                     />
                   </View>
-                </View>
+                </div>
 
-                <View style={styles.row}>
+                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Baud Rate</Text>
                     <SettingDropdown icon="speedometer"  wrapperStyle={null} data={BAUD_RATES} labelField="label" valueField="value" value={hardwareData.weighingBaudRate} onChange={item => updateHardwareField('weighingBaudRate', item.value)} />
@@ -1221,36 +1142,40 @@ export default function SettingScreen() {
                     <Text style={styles.label}>Parity</Text>
                     <SettingDropdown icon="swap-horizontal"  wrapperStyle={null} data={PARITIES} labelField="label" valueField="value" value={hardwareData.weighingParity} onChange={item => updateHardwareField('weighingParity', item.value)} />
                   </View>
-                </View>
+                </div>
 
                 <View style={[styles.divider, { marginBottom: rV(10), borderBottomColor: 'var(--border-color)', borderBottomWidth: 0.5 }]} />
 
                 {/* Cash Drawer */}
-                <View style={[styles.row, { alignItems: 'center' }]}>
-                  <Text style={[styles.label, { marginBottom: 0, marginRight: 20 }]}>Cash Drawer</Text>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2">
+                  <Text style={[styles.label, { marginBottom: 0 }]}>Cash Drawer</Text>
                   <TouchableOpacity  onPress={() => updateHardwareField('cashDrawer', hardwareData.cashDrawer === 1 ? 0 : 1)}>
                     <View style={[styles.switchOuter, hardwareData.cashDrawer === 1 && styles.switchActive]}>
                       <View style={[styles.switchInner, { alignSelf: hardwareData.cashDrawer === 1 ? 'flex-end' : 'flex-start' }]} />
                     </View>
                   </TouchableOpacity>
-                  <View style={[styles.inputGroup, { maxWidth: rS(180) }]}>
+                  </div>
+                  <View style={[styles.inputGroup, { minWidth: 150, maxWidth: 180 }]}>
                     <Text style={styles.label}>Drawer Connector</Text>
                     <SettingDropdown icon="cash-register" disable={hardwareData.cashDrawer !== 1} wrapperStyle={(hardwareData.cashDrawer !== 1) && styles.disabledHardwareField} data={DRAWER_PINS} labelField="label" valueField="value" value={hardwareData.cashDrawerPin} onChange={item => updateHardwareField('cashDrawerPin', item.value)} />
                   </View>
+                  <div className="flex items-center gap-2">
                   <Text style={[styles.label, { marginBottom: 0 }]}>Open after completed sale</Text>
                   <TouchableOpacity disabled={hardwareData.cashDrawer !== 1} onPress={() => updateHardwareField('openDrawerAfterSale', hardwareData.openDrawerAfterSale === 1 ? 0 : 1)}>
                     <View style={[styles.switchOuter, hardwareData.openDrawerAfterSale === 1 && hardwareData.cashDrawer === 1 && styles.switchActive]}>
                       <View style={[styles.switchInner, { alignSelf: hardwareData.openDrawerAfterSale === 1 ? 'flex-end' : 'flex-start' }]} />
                     </View>
                   </TouchableOpacity>
-                </View>
+                  </div>
+                </div>
 
-                <View style={styles.testRow}>
+                <div className="my-2 flex flex-wrap items-center gap-2">
                   <Text style={styles.testTitle}>DEVICE DIAGNOSTICS</Text>
                   <TouchableOpacity  style={[styles.testButton, null]} onPress={() => runHardwareTest('printer')}><OutlineButtonContent icon="printer-outline" label="Print Test Page" /></TouchableOpacity>
 
 
-                </View>
+                </div>
                 <Diagnostics settings={hardwareData}/>
 
                 <TouchableOpacity
@@ -1289,7 +1214,7 @@ export default function SettingScreen() {
                     title="Bill Identity"
                   />
 
-                  <View style={styles.billingRow}>
+                  <div className="mb-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-end gap-2">
                     <View style={[styles.inputGroup, { flex: 1 }]}>
                       <Text style={styles.label}>Bill Prefix</Text>
                       <SettingInput
@@ -1323,7 +1248,7 @@ export default function SettingScreen() {
                         onChangeText={v => updateBillingField('refundDays', v)}
                       />
                     </View>
-                  </View>
+                  </div>
 
                   {/* ── Payment & Format ──────────────────────── */}
                   <BillingSectionHeading
@@ -1332,7 +1257,7 @@ export default function SettingScreen() {
                     title="Payment & Format"
                   />
 
-                  <View style={styles.billingRow}>
+                  <div className="mb-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-end gap-2">
                     <View style={[styles.inputGroup, { flex: 1 }]}>
                       <Text style={styles.label}>Default Payment Mode</Text>
                       <SettingDropdown
@@ -1382,7 +1307,7 @@ export default function SettingScreen() {
                         </View>
                       </Pressable>
                     </View>
-                  </View>
+                  </div>
 
                   {/* ── Bill Notes ─────────────────────────────── */}
                   <BillingSectionHeading
@@ -1436,7 +1361,7 @@ export default function SettingScreen() {
                     title="Behaviour"
                   />
 
-                  <View style={styles.toggleGrid}>
+                  <div className="grid grid-cols-1 gap-2 @[450px]:grid-cols-2 @[740px]:grid-cols-3">
                     {[
                       { label: 'Show company logo on bills', key: 'companyLogoOnBills' },
                       // { label: 'Confirm before printing bill', key: 'confirmationToPrintBill' },
@@ -1474,11 +1399,11 @@ export default function SettingScreen() {
                         </View>
                       </TouchableOpacity>
                     ))}
-                  </View>
+                  </div>
                 </ScrollView>
 
                 {/* ── Pinned footer ───────────────────────────────────── */}
-                <View style={styles.billingFooter}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--border-color) pt-2">
                   <Text style={styles.footerHint}>
                     {billingDirty
                       ? 'You have unsaved changes.'
@@ -1501,7 +1426,7 @@ export default function SettingScreen() {
                       </>
                     )}
                   </TouchableOpacity>
-                </View>
+                </div>
               </View>
             </KeyboardAvoidingView>
           )}
@@ -1513,7 +1438,9 @@ export default function SettingScreen() {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  marginBottom: rV(15),
+                  marginBottom: rV(10),
+                  flexWrap: 'wrap',
+                  gap: 8,
                 }}>
                 <Text
                   style={{
@@ -1540,17 +1467,11 @@ export default function SettingScreen() {
                   style={{ marginTop: rV(40) }}
                 />
               ) : (
-                <FlatList
-                  data={billColumns}
-                  contentContainerStyle={{ paddingRight: rS(12), paddingBottom: rV(12) }}
-                  numColumns={4}
-                  keyExtractor={item => item.billColId.toString()}
-                  columnWrapperStyle={{
-                    justifyContent: 'space-between',
-                    marginBottom: rV(10),
-                  }}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity
+                <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,158px),1fr))] gap-2">
+                    {billColumns.map(item => (
+                      <TouchableOpacity key={item.billColId}
                       activeOpacity={0.8}
                       onPress={() => onToggleBillColumn(item.billColId)}
                       style={styles.billColumnItem}>
@@ -1566,16 +1487,15 @@ export default function SettingScreen() {
                         {item.colName}
                       </Text>
                     </TouchableOpacity>
-                  )}
-                  ListFooterComponent={
-                    <TouchableOpacity
+                    ))}
+                  </div>
+                  <TouchableOpacity
                       style={styles.updateButton}
                       onPress={saveBillColumns}
                       disabled={loading}>
                       <SaveButtonContent />
                     </TouchableOpacity>
-                  }
-                />
+                </div>
               )}
             </View>
           )}
@@ -1583,7 +1503,7 @@ export default function SettingScreen() {
             <ScrollView
               contentContainerStyle={{
                 paddingBottom: rV(20),
-                paddingRight: rS(12),
+                paddingRight: rS(3),
               }}
               showsVerticalScrollIndicator={false}
             >
@@ -1593,7 +1513,7 @@ export default function SettingScreen() {
                 on this device.
               </Text>
 
-              <View style={styles.billingViewSettingsOptions}>
+              <div className="grid gap-2 @[480px]:grid-cols-2">
                 {[
                   {
                     key: 'table',
@@ -1630,7 +1550,7 @@ export default function SettingScreen() {
                         <MaterialCommunityIcons
                           name={option.icon}
                           size={22}
-                          color={isSelected ? 'var(--module-link)' : 'var(--module-link)'}
+                          color='var(--module-link)'
                         />
                       </View>
 
@@ -1656,7 +1576,7 @@ export default function SettingScreen() {
                     </TouchableOpacity>
                   );
                 })}
-              </View>
+              </div>
             </ScrollView>
           )}
           {selectedMenu === 'keyMapping' && (
@@ -1665,21 +1585,8 @@ export default function SettingScreen() {
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               >
-                <FlatList
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{ paddingBottom: rV(20), paddingRight: rS(12) }}
-                  showsVerticalScrollIndicator={true}
-                  keyboardShouldPersistTaps="handled"
-                  nestedScrollEnabled={true}
-                  data={keyMappings}
-                  numColumns={3}
-                  keyExtractor={item => item.keyMappingId.toString()}
-                  columnWrapperStyle={{
-                    justifyContent: 'space-between',
-                    marginBottom: rV(10),
-                  }}
-                  ListHeaderComponent={
-                    <View style={styles.keyMappingHeader}>
+                <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+                  <View style={styles.keyMappingHeader}>
                       <Text style={styles.keyMappingHeading}>KEY MAPPING</Text>
                       <TouchableOpacity
                         style={styles.defaultKeyTouchable}
@@ -1688,9 +1595,9 @@ export default function SettingScreen() {
                         <Text style={styles.defaultKeyText}>Default Keys</Text>
                       </TouchableOpacity>
                     </View>
-                  }
-                  renderItem={({ item }) => (
-                    <TouchableOpacity
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,235px),1fr))] gap-2">
+                    {keyMappings.map(item => (
+                      <TouchableOpacity key={item.keyMappingId}
                       activeOpacity={0.9}
                       onPress={() => setSelectedCard(item)}
                       style={[
@@ -1704,9 +1611,9 @@ export default function SettingScreen() {
                         <Text style={styles.keyText}>{item.shortKey || 'Select'}</Text>
                       </View>
                     </TouchableOpacity>
-                  )}
-                  ListFooterComponent={
-                    <View>
+                    ))}
+                  </div>
+                  <View>
                       {selectedCard ? (
                         <View style={styles.shortcutContainer}>
                           <Text style={styles.shortcutTitle}>
@@ -1758,28 +1665,13 @@ export default function SettingScreen() {
                         <SaveButtonContent />
                       </TouchableOpacity>
                     </View>
-                  }
-                />
+                </div>
               </KeyboardAvoidingView>
             </View>
           )}
 
           {selectedMenu === 'hotKeys' && (
-            <View style={{ flex: 1 }}>
-              <KeyboardAvoidingView
-                style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              >
-                <FlatList
-                  style={styles.hotKeysList}
-                  contentContainerStyle={{ paddingBottom: rV(20), paddingRight: rS(12) }}
-                  showsVerticalScrollIndicator={true}
-                  keyboardShouldPersistTaps="handled"
-                  nestedScrollEnabled={true}
-                  data={loading ? [] : hotKeyList}
-                  keyExtractor={item => item.id.toString()}
-                  renderItem={renderItem}
-                  ListHeaderComponent={
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
                     <View>
                       <View style={styles.hotKeysHeadingRow}>
                         <Text style={styles.hotKeysHeading}>HOT KEYS</Text>
@@ -1791,8 +1683,8 @@ export default function SettingScreen() {
                           <Text style={styles.addHotKeyText}>Add Hot Key</Text>
                         </TouchableOpacity>
                       </View>
-                      <View style={styles.filterMainContainer}>
-                        <View style={styles.leftFilterContainer}>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-y-2">
                           <TextInput
                             style={styles.searchInput}
                             placeholder="Search by Item Code/Name/key"
@@ -1820,35 +1712,56 @@ export default function SettingScreen() {
                           >
                             <SearchIcon />
                           </TouchableOpacity>
-                        </View>
+                        </div>
                         <MasterExportButton data={hotKeyList} title="Hot Keys" />
-                      </View>
-                      <View style={styles.tableHeader}>
-                        <Text style={[styles.headerText, { width: '15%' }]}>S.No</Text>
-                        <Text style={[styles.headerText, { width: '20%' }]}>Product Code</Text>
-                        <Text style={[styles.headerText, { width: '20%' }]}>Varinat Name</Text>
-                        <Text style={[styles.headerText, { width: '17%' }]}>Key</Text>
-                        <Text style={[styles.headerText, { width: '15%' }]}>Status</Text>
-                        <Text style={[styles.headerText, { width: '15%' }]}>Actions</Text>
-                      </View>
+                      </div>
                     </View>
-                  }
-                  ListEmptyComponent={
-                    loading ? (
-                      <ActivityIndicator size="large" color='var(--module-link)' style={{ marginVertical: 20 }} />
-                    ) : (
-                      <Text style={styles.emptyText}>No Host Keys Found</Text>
-                    )
-                  }
-                  ListFooterComponent={
-                    <View style={styles.paginationSection}>{renderPagination()}</View>
-                  }
-                />
-              </KeyboardAvoidingView>
-            </View>
+              <div role="region" aria-label="Hot keys table" tabIndex={0} className="min-h-36 overflow-auto rounded-lg border border-(--border-color)">
+                <table className="w-full min-w-[560px] text-left text-[13px] [&_th]:sticky [&_th]:top-0 [&_th]:bg-(--module-selected) [&_th]:p-2 [&_th]:font-semibold [&_td]:p-2">
+                  <thead>
+                    <tr>
+                      {['S.No', 'Product Code', 'Variant Name', 'Key', 'Status', 'Actions'].map(label => (
+                        <th key={label} scope="col">{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loading || !hotKeyList.length ? (
+                      <tr><td colSpan={6} className="h-20 text-center text-(--muted-color)">
+                        {loading ? <ActivityIndicator color="var(--module-link)" /> : 'No hot keys found'}
+                      </td></tr>
+                    ) : hotKeyList.map((item, index) => (
+                      <tr key={item.id} className="border-t border-(--border-color) hover:bg-(--table-hover)">
+                        <td>{(currentPage - 1) * (pagination.perPage || 10) + index + 1}</td>
+                        <td className="max-w-40 wrap-anywhere">{item.productCode}</td>
+                        <td className="max-w-64 wrap-anywhere">
+                          {item.productFullName}
+                          {item.packSize && <span className="block text-xs text-(--muted-color)">{item.packSize}</span>}
+                        </td>
+                        <td>{item.key}</td>
+                        <td>
+                          <span className={Number(item.status) === 1
+                            ? 'rounded-full bg-(--module-success-bg) px-2 py-1 text-xs text-(--module-success)'
+                            : 'rounded-full bg-(--module-error-bg) px-2 py-1 text-xs text-(--module-danger)'}>
+                            {Number(item.status) === 1 ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td>
+                          <button type="button" aria-label={'Edit hot key ' + item.key} onClick={() => handleEdit(item.id)} className="grid size-8 place-items-center rounded-md text-(--module-link) hover:bg-(--module-selected)">
+                            <EditIcon />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="shrink-0 overflow-x-auto">{renderPagination()}</div>
+            </div>
           )}
-        </View>
-      </View>
+          </section>
+        </div>
+      </div>
     </SafeAreaView>
   );
 }
@@ -1859,93 +1772,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--dropdown-bg)',
   },
 
-  subContainer: {
-    flex: 1,
-    backgroundColor: 'var(--module-field)',
-    paddingHorizontal: rS(12),
-    paddingBottom: rV(10),
-    borderTopColor: 'var(--border-color)',
-    borderTopWidth: 1,
-    flexDirection: 'row'
-  },
-
-  sidebar: {
-    flex: 0.25,
-    backgroundColor: 'var(--dropdown-bg)',
-    borderRadius: 10,
-    marginTop: rV(10),
-    marginRight: rS(12),
-    minHeight: 0,
-  },
-
-  menuScrollView: {
-    flex: 1,
-    minHeight: 0,
-  },
-
-  menuScrollContent: {
-    paddingBottom: rV(10),
-  },
-
-  contentContainer: {
-    flex: 0.75,
-    backgroundColor: 'var(--dropdown-bg)',
-    borderRadius: 10,
-    marginTop: rV(10),
-    paddingVertical: rV(16),
-    paddingHorizontal: rS(10),
-    minHeight: 0,
-    overflow: 'hidden',
-  },
-
-  settingHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    width: '100%',
-    paddingVertical: rV(7),
-    justifyContent: 'center',
-  },
-
-  settingTitle: {
-    color: 'var(--muted-color)',
-    marginLeft: rS(6),
-    fontSize: 15,
-    textAlign: 'center',
-    fontFamily: Fonts.FigtreeMedium,
-    textTransform: 'uppercase',
-  },
-
   divider: {
     borderBottomWidth: 1,
     borderBottomColor: 'var(--blue)',
   },
 
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rS(8),
-    marginHorizontal: rS(8),
-    marginTop: rV(12),
-    paddingVertical: rV(7),
-    paddingHorizontal: rS(8),
-    borderRadius: 10,
-  },
-
-  activeMenu: {
-    backgroundColor: 'var(--module-selected)',
-  },
-
-  menuText: {
-    flex: 1,
-    color: 'var(--text-color)',
-    fontSize: 14,
-    fontFamily: Fonts.FigtreeRegular,
-  },
-
-  activeMenuText: { color:'var(--module-link)',fontWeight:'600',
-    fontFamily: Fonts.FigtreeMedium,
-  },
   defaultKeyTouchable: {
     borderColor: 'var(--blue)',
     borderWidth: 1,
@@ -1964,7 +1795,7 @@ const styles = StyleSheet.create({
     color: 'var(--module-link)',
   },
   keyCard: {
-    width: '31%',
+    minWidth: 0,
     borderWidth: 1,
     borderColor: 'var(--border-color)',
     borderRadius: 8,
@@ -2026,7 +1857,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--blue)',
     borderRadius: 6,
     paddingHorizontal: rS(14),
-    height: rV(28),
+    height: rV(36),
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
@@ -2067,24 +1898,12 @@ const styles = StyleSheet.create({
     fontSize: 14
   },
 
-  filterMainContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: rV(10),
-  },
   tableContainer: {
     marginTop: rV(14),
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 8,
     overflow: 'hidden',
     flex: 1,
-  },
-  hotKeysList: {
-    flex: 1,
-    backgroundColor: 'var(--dropdown-bg)',
-    borderRadius: 8,
-    overflow: 'hidden',
   },
   hotKeysHeadingRow: {
     flexDirection: 'row',
@@ -2098,39 +1917,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeSemiBold,
   },
 
-  tableHeader: {
-    flexDirection: 'row',
-    backgroundColor: 'var(--module-field)',
-    paddingVertical: rV(8),
-    paddingHorizontal: rS(10),
-    alignItems: 'center',
-    marginTop: rV(5)
-  },
-
-  headerText: {
-    fontSize: 14,
-    color: 'var(--module-link)',
-    fontFamily: Fonts.FigtreeMedium,
-    textAlign: 'center',
-  },
-  emptyText: {
-    textAlign: 'center',
-    marginTop: rV(30),
-    color: 'var(--muted-color)',
-    fontSize: 14,
-    fontFamily: Fonts.FigtreeRegular,
-  },
-  leftFilterContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
   searchInput: {
-    height: rV(27),
+    flex: 1,
+    minWidth: 115,
+    height: 34,
     backgroundColor: 'var(--module-field)',
     borderColor: 'var(--border-color)',
     borderWidth: 1,
-    width: rS(155),
+
     borderRadius: 6,
     fontSize: 14,
     fontFamily: Fonts.FigtreeRegular,
@@ -2139,7 +1933,7 @@ const styles = StyleSheet.create({
   },
 
   hotkeyDropdownWrap: {
-    width: rS(82),
+    width: 115,
     marginLeft: rS(6),
   },
 
@@ -2161,8 +1955,8 @@ const styles = StyleSheet.create({
   },
 
   searchButton: {
-    width: rS(28),
-    height: rV(27),
+    width: 34,
+    height: 34,
     backgroundColor: 'var(--blue)',
     borderRadius: 6,
     marginLeft: rS(6),
@@ -2235,10 +2029,9 @@ const styles = StyleSheet.create({
     fontSize: 14
   },
   billColumnItem: {
-    width: '25%',
+    minHeight: 34,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: rV(12),
   },
 
   checkbox: {
@@ -2317,6 +2110,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--module-field)',
   },
   customTimeoutTextInput: {
+    minWidth: 0,
     flex: 1,
     paddingVertical: 0,
     color: 'var(--text-color)',
@@ -2372,12 +2166,6 @@ const styles = StyleSheet.create({
     marginTop: rV(12),
     marginBottom: rV(8),
   },
-  row: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: rV(15),
-    alignItems: 'flex-end',
-  },
   inputGroup: {
     flex: 1,
   },
@@ -2390,7 +2178,7 @@ const styles = StyleSheet.create({
   input: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: rV(28),
+    height: rV(36),
     borderWidth: 1,
     borderColor: 'var(--border-color)',
     borderRadius: 6,
@@ -2398,13 +2186,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   inputIcon: {
-    width: rS(23),
+    width: rS(28),
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'var(--blue)',
   },
   inputText: {
+    minWidth: 0,
     flex: 1,
     height: '100%',
     paddingVertical: 0,
@@ -2416,7 +2205,7 @@ const styles = StyleSheet.create({
   settingDropdownContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: rV(28),
+    height: rV(36),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
     borderRadius: 6,
@@ -2424,7 +2213,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   settingDropdownIcon: {
-    width: rS(20),
+    width: rS(28),
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2437,7 +2226,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: rS(6),
     backgroundColor: 'var(--dropdown-bg)',
   },
-  testRow: { flexDirection: 'row', alignItems: 'center', gap: rS(10), marginTop: rV(4) },
   testTitle: { color: 'var(--module-link)', fontSize: 13, fontFamily: Fonts.FigtreeSemiBold, marginRight: rS(8) },
   testButton: { minHeight: rV(26), borderWidth: 1, borderColor: 'var(--border-color)', borderRadius: 6, paddingHorizontal: rS(10), paddingVertical: rV(4), backgroundColor: 'var(--dropdown-bg)', justifyContent: 'center', alignItems: 'center' },
   testButtonText: { color: 'var(--module-link)', fontSize: 13, fontFamily: Fonts.FigtreeMedium },
@@ -2448,7 +2236,7 @@ const styles = StyleSheet.create({
   disabledHardwareField: { opacity: 0.45, backgroundColor: 'var(--module-field)' },
   disabledButton: { opacity: 0.4 },
   dropdownPlaceholder: {
-    height: rV(28),
+    height: rV(36),
     borderColor: 'var(--border-color)',
     borderWidth: 1,
     borderRadius: 8,
@@ -2532,6 +2320,8 @@ const styles = StyleSheet.create({
   },
   paginationWrapper: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2549,39 +2339,6 @@ const styles = StyleSheet.create({
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeMedium,
   },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: rV(10),
-    paddingHorizontal: rS(10),
-  },
-
-  rowText: {
-    fontSize: 14,
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeRegular,
-    textAlign: 'center',
-  },
-
-  statusContainer: {
-    borderRadius: 20,
-    paddingVertical: rV(4),
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: rS(37),
-  },
-
-  statusText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: Fonts.FigtreeMedium,
-  },
-  paginationSection: {
-    paddingTop: rV(10),
-    alignItems: 'center',
-    backgroundColor: 'var(--dropdown-bg)',
-  },
-
   // ── Bill Format Card ──
   billFormatCard: {
     flexDirection: 'row',
@@ -2590,7 +2347,7 @@ const styles = StyleSheet.create({
     borderColor: 'var(--border-color)',
     borderRadius: 6,
     backgroundColor: 'var(--dropdown-bg)',
-    height: rV(28),
+    height: rV(36),
     paddingHorizontal: rS(8),
   },
   billFormatCardPressed: {
@@ -2598,8 +2355,8 @@ const styles = StyleSheet.create({
     borderColor: 'var(--border-color)',
   },
   billFormatIconWrap: {
-    width: rS(16),
-    height: rS(16),
+    width: rS(24),
+    height: rS(24),
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: rS(5),
@@ -2643,12 +2400,6 @@ const styles = StyleSheet.create({
   },
 
   // ── Billing panel — compact layout ──
-  billingRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: rV(4),
-    alignItems: 'flex-end',
-  },
   billingHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2661,16 +2412,6 @@ const styles = StyleSheet.create({
   },
 
   // ── Billing panel — pinned footer ──
-  billingFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: rV(8),
-    paddingHorizontal: rS(4),
-    borderTopWidth: 1,
-    borderTopColor: 'var(--border-color)',
-    backgroundColor: 'var(--dropdown-bg)',
-  },
   footerHint: {
     color: 'var(--muted-color)',
     fontSize: 12,
@@ -2713,14 +2454,9 @@ const styles = StyleSheet.create({
   },
 
   // ── Billing panel — toggle grid ──
-  toggleGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: rS(6),
-  },
   toggleCard: {
-    width: '32%',
-    minHeight: rV(32),
+    minWidth: 0,
+    minHeight: rV(40),
     borderWidth: 1,
     borderColor: 'var(--border-color)',
     borderRadius: 6,
@@ -2734,10 +2470,10 @@ const styles = StyleSheet.create({
   },
   toggleLabel: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 13,
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeRegular,
-    lineHeight: 13,
+    lineHeight: 17,
   },
 
   // ── Billing section headings (icon + unique accent) ──
@@ -2753,8 +2489,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionIconWrap: {
-    width: rS(16),
-    height: rS(16),
+    width: rS(24),
+    height: rS(24),
     borderRadius: rS(8),
     justifyContent: 'center',
     alignItems: 'center',
@@ -2783,14 +2519,9 @@ const styles = StyleSheet.create({
     lineHeight: rV(18),
     fontFamily: Fonts.FigtreeRegular,
   },
-  billingViewSettingsOptions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: rS(5),
-  },
   billingViewSettingsOption: {
     flex: 1,
-    minWidth: rS(220),
+    minWidth: 0,
     minHeight: rV(35),
     flexDirection: 'row',
     alignItems: 'center',
@@ -2807,8 +2538,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--module-field)',
   },
   billingViewSettingsIcon: {
-    width: rS(26),
-    height: rS(26),
+    width: rS(36),
+    height: rS(36),
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',

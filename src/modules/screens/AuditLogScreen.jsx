@@ -2066,15 +2066,17 @@ const styles = StyleSheet.create({
     },
     exportMenuOverlay: {
         flex: 1,
-        justifyContent: 'flex-start',
-        alignItems: 'flex-end',
-        paddingTop: rV(107),
-        paddingRight: rS(26),
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 16,
         backgroundColor: 'rgba(0, 0, 0, 0.25)',
     },
 
     exportMenu: {
-        width: rS(30),
+        width: 300,
+        maxWidth: '100%',
+        maxHeight: '100%',
+        overflow: 'auto',
         backgroundColor: 'var(--dropdown-bg)',
         borderRadius: 8,
         padding: rS(4),
@@ -2091,21 +2093,21 @@ const styles = StyleSheet.create({
     exportMenuTitle: {
         color: 'var(--module-link)',
         fontFamily: Fonts.FigtreeSemiBold,
-        fontSize: responsiveFontSize(0.65),
-        paddingHorizontal: rS(1),
+        fontSize: 16,
+        padding: 12,
     },
 
     exportMenuItem: {
         borderTopWidth: 1,
         borderTopColor: 'var(--border-color)',
-        paddingHorizontal: rS(6),
-        paddingVertical: rV(7),
+        paddingHorizontal: 12,
+        paddingVertical: 12,
     },
 
     exportMenuItemText: {
         color: 'var(--text-color)',
         fontFamily: Fonts.FigtreeMedium,
-        fontSize: responsiveFontSize(0.6),
+        fontSize: 14,
     },
 
     // ==================================================

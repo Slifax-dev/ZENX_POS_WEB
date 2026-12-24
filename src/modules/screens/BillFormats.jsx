@@ -16,7 +16,6 @@ import { CustomHeader } from '../browser'
 import { CustomToast } from '../browser'   // ✅ your toast
 import { Fonts } from '../browser'
 import {  rS, rV  } from '../browser'
-import {  responsiveFontSize  } from '../browser'
 import { BILL_FORMATS, RECEIPT_SAMPLES, resolveBillFormat } from '../data/receiptSamples';
 import Receipt from '../components/ReceptScreens/Receipt';
 import A5Invoice from '../components/A5Invoice';
@@ -431,24 +430,19 @@ const BillFormats = () => {
                 >
                   <BillThumbnail selected={selected} />
 
-                  <View style={styles.formatInfo}>
-                    <Text
-                      numberOfLines={2}
-                      ellipsizeMode="tail"
-                      style={[
-                        styles.formatTitle,
-                        selected && styles.selectedFormatTitle,
-                      ]}
+                  <div className="min-w-0 flex-1 space-y-1 text-left font-sans wrap-anywhere">
+                    <div
+                      className={selected
+                        ? 'text-sm leading-[18px] font-bold text-(--module-link)'
+                        : 'text-sm leading-[18px] font-semibold text-(--text-color)'}
                     >
-                      {item.title}
-                    </Text>
-                    <Text style={styles.formatMeta} numberOfLines={1}>
-                      Priority {index + 1}  ·  {item.id}  ·  {componentName}
-                    </Text>
-                    <Text style={styles.formatSize} numberOfLines={1}>
-                      {item.size}
-                    </Text>
-                  </View>
+                      {item.title.replace(/\s+/g, ' ')}
+                    </div>
+                    <div className="text-xs leading-4 text-(--muted-color)">
+                      Priority {index + 1} &middot; {item.id} &middot; {componentName}
+                    </div>
+                    <div className="text-xs font-medium text-(--text-color)">{item.size}</div>
+                  </div>
 
                   {selected && (
                     <View style={styles.checkCircle}>
@@ -690,37 +684,6 @@ const styles = StyleSheet.create({
     width: '65%',
     height: rV(2),
     backgroundColor: 'var(--border-color)',
-  },
-  formatInfo: {
-    flex: 1,
-    justifyContent: 'center',
-    minWidth: 0,
-  },
-  formatTitle: {
-    fontSize: responsiveFontSize(1),
-    lineHeight: 18,
-    color: 'var(--text-color)',
-    fontWeight: '400',
-    fontFamily: Fonts.FigtreeRegular,
-    marginBottom: rV(4),
-    flexShrink: 1,
-  },
-  selectedFormatTitle: {
-    color: 'var(--module-link)',
-    fontFamily: Fonts.FigtreeMedium,
-    fontWeight: '400',
-    fontSize: responsiveFontSize(1),
-  },
-  formatSize: {
-    fontSize: 12,
-    color: 'var(--muted-color)',
-    fontFamily: Fonts.FigtreeRegular,
-  },
-  formatMeta: {
-    color: 'var(--muted-color)',
-    fontSize: 9,
-    marginTop: 2,
-    fontFamily: Fonts.FigtreeRegular,
   },
   applyContainer: {
     paddingHorizontal: rS(12),

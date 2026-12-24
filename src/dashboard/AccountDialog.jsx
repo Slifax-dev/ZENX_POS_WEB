@@ -256,7 +256,7 @@ export default function AccountDialog({
           : 'w-[min(92vw,480px)]')
       }
     >
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-5 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{view}</h2>
           {view === 'Help & Support' && (

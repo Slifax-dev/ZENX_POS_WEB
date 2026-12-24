@@ -1,28 +1,32 @@
+import './Billing.css'
 import { VariantPicker, ProductMatches } from './BillingProducts'
 import {
-  Barcode,
+  Barcode, CalendarCheck, CalendarX, RefreshCw, ArrowRight, Package, Tags, Gift, Check,
   Camera,
   Search,
   ShoppingCart,
   Keyboard,
   UserPlus,
   Plus,
+  X,
   Wallet,
   Banknote,
   CreditCard,
   Smartphone,
   ReceiptText,
 } from 'lucide-react'
+import AdditionalChargesModal from './AdditionalChargesModal'
 import { AmountEntry, SaleDialog } from './SaleDialog'
 import BarcodeScanner from '../components/BarcodeScanner'
-import CustomerFormScreen from '../screens/CustomerFormScreen'
-import { actions, shortcut } from './billingPreferences'
+import { BillingCustomerDialog, SalespersonDialog } from './BillingPeople'
+import { HelpKeys } from './HelpKeys'
+import { billColumns, shortcut } from './billingPreferences'
 import { SaleDialog as Modal, ConfirmSale } from './SaleDialog'
 import { BillItems } from './BillItems'
 import { billBusterChoices } from './billBuster'
 import { useState, useRef, useEffect } from 'react'
 import { useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { subDays, format } from 'date-fns'
 import { toast } from 'sonner'
 import api from '../api/apiServices'
@@ -43,10 +47,11 @@ import { BillDialog } from './BillDialog'
 import { Receipt } from './Receipt'
 import { openAfterSale } from './printer'
 import { getMethod } from '../api/axiosInstance'
-import { readScale } from './scale'
+import { WeightDialog } from './WeightDialog'
 import { Table, Status } from './Tables'
 
 export function Billing({ pages }) {
+  const navigate = useNavigate()
   const current = useData(api.zenxposGetDayCloseReport, {
     date: displayDate(today()),
   })
@@ -58,42 +63,64 @@ export function Billing({ pages }) {
     (q) => q.loading || q.error
   )
   const closePage = pages.find((p) => p.name === 'DayCloseScreen')
-  if (incomplete) return <Status query={incomplete} />
-  if (
-    closed(current.data?.dayClosed) ||
-    !closed(yesterday.data?.dayClosed) ||
-    pending.data?.pendingDates?.length
-  )
-    return (
-      <>
+  let gate = incomplete ? <Status query={incomplete} /> : null
+  const todayClosed = closed(current.data?.dayClosed)
+  const dates = pending.data?.pendingDates ?? []
+  if (!incomplete && (todayClosed || !closed(yesterday.data?.dayClosed) || dates.length)) {
+    const initialDate = todayClosed
+      ? displayDate(today())
+      : dates[0] || format(subDays(businessToday(), 1), 'dd-MM-yyyy')
+    function retry() {
+      current.refresh()
+      yesterday.refresh()
+      pending.refresh()
+    }
+    gate = (
+      <SaleDialog
+        kind="day-close"
+        title={todayClosed ? 'Today is already closed' : initialDate + ' is not closed'}
+        close={() => navigate('/dashboard')}
+      >
+        <CalendarX className="billing-status-icon" />
         <p>
-          {closed(current.data?.dayClosed)
-            ? 'Today is closed.'
-            : 'Close pending business days before billing.'}
+          {todayClosed
+            ? 'Billing is unavailable because today’s business day is closed.'
+            : <>Please close {initialDate}
+                {dates.length > 1 && ` and ${dates.length - 1} more pending ${dates.length === 2 ? 'day' : 'days'}`}
+                {' '}before starting billing for today.</>}
         </p>
-        {closePage && (
-          <Link
-            className="link"
-            to={closePage.path}
-            state={{
-              initialDate: closed(current.data?.dayClosed)
-                ? displayDate(today())
-                : pending.data?.pendingDates?.[0] ||
-                  format(subDays(businessToday(), 1), 'dd-MM-yyyy'),
-            }}
+        {!closePage && <p>Ask your administrator for Day Close access.</p>}
+        <div className="dialog-footer">
+          {!todayClosed && <button onClick={retry}><RefreshCw size={16} />Try Again</button>}
+          <button
+            className="primary"
+            disabled={!closePage}
+            onClick={() => navigate(closePage.path, { state: { initialDate } })}
           >
-            Day Close
-          </Link>
-        )}
-      </>
+            <CalendarCheck size={16} />{todayClosed ? 'View Day Close' : 'Day Close'}{!todayClosed && <ArrowRight size={15} />}
+          </button>
+        </div>
+      </SaleDialog>
     )
-  return <Sale canCreate={pages.some((p) => p.name === 'CustomerScreen')} />
+  }
+  return (
+    <>
+      <Sale blocked={!!gate} canCreate={pages.some((p) => p.name === 'CustomerScreen')} />
+      {gate}
+    </>
+  )
 }
 const idOf = (m) => m.paymentModeId ?? m.id
-function Sale({ canCreate }) {
+function Sale({ canCreate, blocked }) {
   const { allowRefund, allowDiscount, allowPriceOverride } = useSelector(
     (s) => s.roleAccess
   )
+  const [reviewing, setReviewing] = useState(false)
+  const [scaleItem, setScaleItem] = useState(null)
+  const [stockError, setStockError] = useState(null)
+  const [pendingItem, setPendingItem] = useState(null)
+  const barcodeInput = useRef(null)
+  const pendingQuantity = useRef(null)
   const [paying, setPaying] = useState(false)
   const [selection, select] = useState(null)
   const [question, ask] = useState(null)
@@ -137,7 +164,7 @@ function Sale({ canCreate }) {
     setScan(false)
     const text = String(code).trim()
     if (!text) return
-    setSearch(null)
+    setSearch('')
     setVariants(null)
     run(async () => {
       const found = await result(
@@ -154,8 +181,11 @@ function Sale({ canCreate }) {
   const [info, inspect] = useState(null)
   const [parts, split] = useState([])
   const [tender, pay] = useState('')
+  const [editingCharge, setEditingCharge] = useState(false)
   const [charge, setCharge] = useState('')
   function resetPayment() {
+    setReviewing(false)
+    setEditingCharge(false)
     split([])
     pay('')
     setCharge('')
@@ -194,6 +224,7 @@ function Sale({ canCreate }) {
         (t) => applyDiscount(r, t),
         {
           discount: true,
+          applied: r && Number(r.discountAmount) > 0 ? 'Product discount already applied' : undefined,
           percent: !r && Number(customer?.discount) > 0,
           max: r ? r.qty * r.salePrice : subtotal,
         }
@@ -220,8 +251,15 @@ function Sale({ canCreate }) {
   const [offers, setOffers] = useState(null)
   const [customer, setCustomer] = useState(null)
   const [customerText, findCustomer] = useState('')
+  const [customerQuery, setCustomerQuery] = useState('')
+  const customerTerm = customerText.trim()
+  useEffect(() => {
+    if (customerTerm.length < 3) return
+    const timer = setTimeout(() => setCustomerQuery(customerTerm), 600)
+    return () => clearTimeout(timer)
+  }, [customerTerm])
   const [smId, setSm] = useState('')
-  const [search, setSearch] = useState(null)
+  const [search, setSearch] = useState('')
   const [payment, setPayment] = useState(null)
   const [receipt, setReceipt] = useState(null)
   const [cleanup, setCleanup] = useState(false)
@@ -238,12 +276,14 @@ function Sale({ canCreate }) {
   const askStaff = Number(settings.data?.askSalesmanCode) === 1
   const staff = useData(askStaff && api.zenxposGetSalesMans, active)
   const modes = useData(api.zenxposGetPaymentModes, active)
-  const customers = useData(customerText && api.zenxposGetCustomers, {
+  const searchCustomers = reviewing && customerTerm.length >= 3 && customerTerm === customerQuery
+  const customers = useData(searchCustomers && api.zenxposGetCustomers, {
     ...active,
     customerType: '',
-    searchStr: customerText,
+    searchStr: customerTerm,
   })
-  const products = useData(search?.url, { searchStr: search?.text })
+  const query = search.trim()
+  const products = useData(query.length >= 3 && api.zenxposSearchProducts, { searchStr: query })
   const { busy, run } = useAction()
   const d = cart.data || {}
   const rows = (d.items || []).map((r) => ({
@@ -315,24 +355,37 @@ function Sale({ canCreate }) {
     split([])
     pay('')
     cart.refresh()
-    setSearch(null)
+    setSearch('')
   }
-  async function update(url, body) {
-    await result(postMethod(url, body))
+  async function update(url, body, editQty = false, item) {
+    try {
+      await result(postMethod(url, body))
+    } catch (error) {
+      const message = String(error.response?.data?.message || error.message)
+      if (!item || !/insufficient stock|not enough stock|out of stock|stock (is )?(low|insufficient|not available)|exceeds? (the )?available stock/i.test(message)) throw error
+      setStockError({ name: item.productFullName || item.productName, message })
+      return
+    }
     if (body?.variantId) select(keyOf(body))
+    if (editQty) pendingQuantity.current = keyOf(body)
     refresh()
   }
-  function change(url, body) {
-    run(() => update(url, body))
+  function change(url, body, editQty = false, item) {
+    run(() => update(url, body, editQty, item))
   }
-  function add(r, weight, inside = false) {
-    if (askStaff && !smId) return toast.error('Select a salesperson')
-    if (
-      weight == null &&
-      (Number(settings.data?.askQtyWhileAddingItems) ||
-        Number(r.allowWeighingScale))
-    )
-      return enter('Quantity', 1, (q) => add(r, q), {
+  function add(r, weight, inside = false, salesperson = '') {
+    if (askStaff && !salesperson) {
+      setPendingItem({ item: r, weight })
+      return
+    }
+    if (weight == null && Number(r.allowWeighingScale) && Number(r.allowDecimals)) {
+      setScaleItem({ item: r, save: qty => add(r, qty, false, salesperson) })
+      return
+    }
+    const promptQty = Number(settings.data?.askQtyWhileAddingItems)
+    const inlineQty = grid || billColumns(columns.data).qty
+    if (weight == null && (Number(r.allowWeighingScale) || (promptQty && !inlineQty)))
+      return enter('Quantity', 1, (q) => add(r, q, false, salesperson), {
         whole: !Number(r.allowDecimals),
       })
     const qty = weight ?? 1
@@ -354,18 +407,8 @@ function Sale({ canCreate }) {
       gstPercentage: r.taxPercent,
       billMode: 1,
       customerType: customer?.customerType || '',
-      smId,
-    })
-  }
-  function weigh(apply) {
-    run(async () => {
-      const q = await readScale(() =>
-        result(getMethod(api.zenxposGetHardwareSettings))
-      )
-      confirmAction('Scale reading', 'Use ' + q + ' kg?', () =>
-        run(() => apply(q))
-      )
-    })
+      smId: salesperson,
+    }, !!promptQty && weight == null, r)
   }
   function checkout() {
     if (
@@ -458,7 +501,7 @@ function Sale({ canCreate }) {
         method: mode.paymentMode,
         rows: live,
       })
-      setSearch(null)
+      setSearch('')
       try {
         await result(changeMethod(api.zenxposClearTempBill))
       } catch {
@@ -473,9 +516,22 @@ function Sale({ canCreate }) {
   const columns = useData(api.zenxposGetBillCols)
   const mappings = useData(api.zenxposGetShortcutKeys)
   const billRef = useRef(null)
-  const [help, setHelp] = useState(false)
+  const [help, setHelp] = useState(null)
+  function openHelp() {
+    const bill = billRef.current
+    if (!bill || bill.disabled) return
+    const controls = bill.querySelectorAll('button[data-action]:enabled')
+    setHelp({
+      side: bill.querySelector('.sale-right'),
+      buttons: new Map(Array.from(controls, button => [button.dataset.action, button])),
+    })
+  }
   useEffect(() => {
     if (
+      reviewing ||
+      scaleItem ||
+      stockError ||
+      pendingItem ||
       question ||
       paying ||
       entry ||
@@ -492,7 +548,10 @@ function Sale({ canCreate }) {
       return
     function handle(e) {
       if (help) {
-        if (e.key === 'Escape') setHelp(false)
+        if (e.key === 'Escape' || e.key === 'F2') {
+          e.preventDefault()
+          if (!e.repeat) setHelp(null)
+        }
         return
       }
       const action = shortcut(
@@ -501,7 +560,7 @@ function Sale({ canCreate }) {
       )
       if (!action || billRef.current?.disabled) return
       e.preventDefault()
-      if (action === 'help') return setHelp(true)
+      if (action === 'help') return openHelp()
       const target = billRef.current
       const button = target?.querySelector('[data-action="' + action + '"]')
       if (button && !button.disabled) button.click()
@@ -510,6 +569,10 @@ function Sale({ canCreate }) {
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
   }, [
+    reviewing,
+    scaleItem,
+    stockError,
+    pendingItem,
     question,
     paying,
     entry,
@@ -525,6 +588,48 @@ function Sale({ canCreate }) {
     uncertain,
     help,
   ])
+  const readyToScan = !busy && !blocked && !reviewing && !receipt && !!cart.data && !!settings.data
+  useEffect(() => {
+    if (!readyToScan || document.querySelector('dialog[open]')) return
+    const requested = pendingQuantity.current
+    pendingQuantity.current = null
+    if (requested) {
+      const qty = billRef.current?.querySelector('[aria-selected=true] [data-edit="qty"]')
+      if (qty?.dataset.rowKey === requested) {
+        qty.click()
+        return
+      }
+    }
+    barcodeInput.current?.focus({ preventScroll: true })
+  }, [readyToScan])
+
+  function checkOffers(automatic = false) {
+    if (!Number(allowDiscount)) return
+    run(async () => {
+      const schemes = await result(
+        postMethod(api.zenxposGetApplicableBillBuster, { totalAmount: total })
+      )
+      const choices = billBusterChoices(schemes)
+      if (choices.length) setOffers(choices)
+      else if (!automatic) toast.info('No Bill Buster offers for this bill')
+    })
+  }
+  function toggleReview() {
+    if (!reviewing) {
+      setSearch('')
+      setReviewing(true)
+      checkOffers(true)
+      return
+    }
+    run(async () => {
+      await result(postMethod(api.zenxposUpdateManualDiscount, {
+        customerId: '', discountPercentage: 0, discountValue: '',
+      }))
+      resetPayment()
+      findCustomer('')
+      refresh()
+    })
+  }
   function nextSale() {
     if (busy || cleanup) return
     select(null)
@@ -566,13 +671,7 @@ function Sale({ canCreate }) {
             {!!Number(r.allowDecimals) && !!Number(r.allowWeighingScale) && (
               <button
                 onClick={() =>
-                  weigh((qty) =>
-                    update(api.zenxposUpdateTempProductQty, {
-                      productId: r.productId,
-                      variantId: r.variantId,
-                      qty,
-                    })
-                  )
+                  setScaleItem({ item: r, save: qty => saveField(r, 'qty', qty) })
                 }
               >
                 Weigh
@@ -611,6 +710,7 @@ function Sale({ canCreate }) {
       <SaleDialog
         wide
         kind="receipt"
+        icon={ReceiptText}
         title={'Bill ' + receipt.number + ' saved'}
         close={nextSale}
       >
@@ -641,7 +741,7 @@ function Sale({ canCreate }) {
             disabled={busy || cleanup}
             onClick={nextSale}
           >
-            Close
+            <X size={16} />Close
           </button>
         </Receipt>
       </SaleDialog>
@@ -658,21 +758,41 @@ function Sale({ canCreate }) {
           retrying.
         </p>
       )}
+      {pendingItem && (
+        <SalespersonDialog staff={staff} initial={smId} close={() => setPendingItem(null)}
+          select={id => {
+            setSm(id)
+            setPendingItem(null)
+            add(pendingItem.item, pendingItem.weight, false, id)
+          }} />
+      )}
+      {scaleItem && <WeightDialog item={scaleItem.item} save={scaleItem.save} close={() => setScaleItem(null)} />}
+      {stockError && (
+        <SaleDialog kind="confirm" title="Insufficient Stock" close={() => setStockError(null)}>
+          <Package className="billing-status-icon" />
+          <strong>{stockError.name}</strong>
+          <p>{stockError.message}</p>
+          <div className="dialog-footer"><button className="primary" onClick={() => setStockError(null)}>Got it</button></div>
+        </SaleDialog>
+      )}
       {paying && (
         <SaleDialog
-          title="Checkout"
+          title="Payment Summary"
           kind="payment"
           close={() => {
             if (!busy) setPaying(false)
           }}
         >
           <div className="payable flex items-center justify-between gap-2 bg-(--module-selected) px-3 py-[9px] rounded-[10px] text-sm font-semibold [&_strong]:text-[21px] [&_strong]:wrap-anywhere">
-            <span>Bill amount · {live.length} items</span>
+            <span>Bill amount · {live.length} {live.length === 1 ? 'item' : 'items'}</span>
             <strong>{money(total)}</strong>
           </div>
           <fieldset disabled={busy || uncertain || !cart.data}>
-            <h4>Payment mode</h4>
-            <div className="mode-buttons [&_button[aria-pressed=true]]:bg-(--action)! [&_button[aria-pressed=true]]:text-white! grid gap-2 grid-cols-[repeat(auto-fit,minmax(110px,1fr))] [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:p-2.5! [&_button]:min-h-[46px]! [&_button]:font-semibold [&_button]:wrap-anywhere">
+            <div className="payment-head">
+              <h4>Payment Method</h4>
+              <button type="button" onClick={() => { split([]); pay(''); setPayment(null) }}>Clear All</button>
+            </div>
+            <div className="mode-buttons [&_button[aria-pressed=true]]:[background:var(--action)]! [&_button[aria-pressed=true]]:text-white! grid gap-2 grid-cols-[repeat(auto-fit,minmax(110px,1fr))] [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:p-2.5! [&_button]:min-h-[46px]! [&_button]:font-semibold [&_button]:wrap-anywhere">
               {methods.map((m) => {
                 const Icon = /cash$/i.test(m.paymentMode)
                   ? Banknote
@@ -770,14 +890,14 @@ function Sale({ canCreate }) {
                   </b>
                 </span>
                 <span>
-                  Change <b>{money(cashChange)}</b>
+                  Change Cash <b>{money(cashChange)}</b>
                 </span>
               </div>
               {invalid && (
                 <span role="alert">{error || 'Invalid charges'}</span>
               )}
-              <div className="dialog-footer flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0">
-                <button onClick={() => setPaying(false)}>Cancel</button>
+              <div className="dialog-footer">
+                <button onClick={() => setPaying(false)}><X size={16} />Cancel</button>
                 <button
                   className="primary"
                   disabled={
@@ -789,7 +909,7 @@ function Sale({ canCreate }) {
                   }
                   onClick={checkout}
                 >
-                  Save bill
+                  <Check size={16} />Confirm Payment
                 </button>
               </div>
             </div>
@@ -798,6 +918,13 @@ function Sale({ canCreate }) {
             <p role="alert">Check recent orders before retrying.</p>
           )}
         </SaleDialog>
+      )}
+      {reviewing && editingCharge && (
+        <AdditionalChargesModal
+          initialValue={charge}
+          onSave={setCharge}
+          close={() => setEditingCharge(false)}
+        />
       )}
       {entry && <AmountEntry entry={entry} close={() => setEntry(null)} />}
       {variants && (
@@ -812,20 +939,15 @@ function Sale({ canCreate }) {
       )}
       {scan && <BarcodeScanner close={() => setScan(false)} onRead={barcode} />}
       {creating && (
-        <Modal
-          wide
-          kind="customer"
-          title="New customer"
-          close={() => create(false)}
-        >
-          <CustomerFormScreen
-            onClose={() => create(false)}
-            onSuccess={() => {
-              create(false)
+        <BillingCustomerDialog search={customerTerm} close={() => create(false)}
+          saved={(body, id) => {
+            create(false)
+            if (id) choose({ ...body, id })
+            else {
+              findCustomer(body.mobile)
               customers.refresh()
-            }}
-          />
-        </Modal>
+            }
+          }} />
       )}
       {dialog && (
         <BillDialog
@@ -840,35 +962,15 @@ function Sale({ canCreate }) {
       {info && (
         <Modal
           wide
-          title={Array.isArray(info) ? 'Free products' : 'Product Details'}
+          icon={Array.isArray(info) ? Gift : Package}
+          title={Array.isArray(info) ? 'Free Product Details' : 'Product Details'}
           close={() => inspect(null)}
         >
           <ProductInfo data={info} />
         </Modal>
       )}
       {help && (
-        <Modal wide title="Billing shortcuts" close={() => setHelp(false)}>
-          <p>
-            Select a product to use its shortcuts. The last active item is
-            selected by default.
-          </p>
-          <Status query={mappings} />
-          <Table
-            columns={{
-              shortKey: 'Key',
-              keyName: 'Action',
-              availability: 'Availability',
-            }}
-            rows={(Array.isArray(mappings.data) ? mappings.data : [])
-              .filter((m) => m.shortKey)
-              .map((m) => ({
-                ...m,
-                availability: Object.hasOwn(actions, m.keyName)
-                  ? 'Web billing'
-                  : 'POS device',
-              }))}
-          />
-        </Modal>
+        <HelpKeys panel={help} mappings={mappings} close={() => setHelp(null)} />
       )}
       {columns.error && (
         <div>
@@ -876,13 +978,14 @@ function Sale({ canCreate }) {
         </div>
       )}
       {offers && (
-        <Modal title="Apply Bill Buster" close={() => setOffers(null)}>
+        <Modal icon={Tags} title="Bill Buster" close={() => setOffers(null)}>
           <div className="grid gap-2">
             {offers.map(({ label, body, product }, index) => (
-              <button
-                key={index}
+              <details className="offer-card" key={index}>
+                <summary>{label}</summary>
+                <button
                 type="button"
-                className="retail-button"
+                className="primary"
                 onClick={() =>
                   run(async () => {
                     await result(
@@ -898,8 +1001,9 @@ function Sale({ canCreate }) {
                   })
                 }
               >
-                {label}
+                Apply
               </button>
+              </details>
             ))}
           </div>
         </Modal>
@@ -908,6 +1012,11 @@ function Sale({ canCreate }) {
         ref={billRef}
         className="sale-layout grid min-w-0 grid-cols-[minmax(0,73fr)_minmax(305px,27fr)] gap-1.5 h-[calc(100dvh-82px)] min-h-[520px] max-[851px]:grid-cols-1 max-[851px]:h-auto"
         disabled={
+          blocked ||
+          !!stockError ||
+          !!scaleItem ||
+          !!pendingItem ||
+          editingCharge ||
           busy ||
           !!question ||
           paying ||
@@ -917,14 +1026,13 @@ function Sale({ canCreate }) {
           creating ||
           !!dialog ||
           !!info ||
-          help ||
           !cart.data ||
           !settings.data ||
           uncertain
         }
       >
-        <section className="sale-left @container relative flex min-h-0 min-w-0 flex-col gap-1.5">
-          <div className="sale-search [&_form]:flex! [&_form]:flex-nowrap! [&_form]:gap-1.5! [&_form]:min-w-0 [&_form]:items-end [&_label]:flex-1 [&_input]:min-w-0 [&_input]:w-full grid grid-cols-[minmax(245px,2fr)_minmax(0,3fr)] gap-1.5 @max-[636px]:grid-cols-[minmax(175px,1fr)_minmax(0,1fr)] max-[851px]:grid-cols-2 max-[621px]:grid-cols-1 @max-[481px]:grid-cols-1 [&_label_span]:flex [&_label_span]:items-center [&_label_span]:gap-[7px] [&_label_span]:h-[18px] [&_label_span]:font-semibold [&_button]:bg-(--module-selected)! [&_button]:text-(--module-link)! [&_button]:font-semibold @max-[636px]:[&_button]:p-[7px]!">
+        <fieldset disabled={reviewing} className="sale-left @container relative flex min-h-0 min-w-0 flex-col gap-1.5">
+          <div className="sale-search [&_form]:flex! [&_form]:flex-nowrap! [&_form]:gap-1.5! [&_form]:min-w-0 [&_form]:items-end [&_label]:flex-1 [&_input]:min-w-0 [&_input]:w-full grid grid-cols-[minmax(245px,2fr)_minmax(0,3fr)] gap-1.5 @max-[636px]:grid-cols-[minmax(175px,1fr)_minmax(0,1fr)] max-[851px]:grid-cols-2 max-[621px]:grid-cols-1 @max-[481px]:grid-cols-1 [&_label_span]:flex [&_label_span]:items-center [&_label_span]:gap-[7px] [&_label_span]:h-[18px] [&_label_span]:font-semibold [&_form_button]:bg-(--module-selected)! [&_form_button]:text-(--module-link)! [&_form_button]:font-semibold @max-[636px]:[&_form_button]:p-[7px]!">
             <form
               className="tools"
               onSubmit={(e) => {
@@ -937,6 +1045,7 @@ function Sale({ canCreate }) {
               <label>
                 <span>Scan barcode</span>
                 <input
+                  ref={barcodeInput}
                   name="code"
                   autoComplete="off"
                   required
@@ -959,53 +1068,45 @@ function Sale({ canCreate }) {
                 <Camera size={18} />
               </button>
             </form>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                const text = e.currentTarget.elements.product.value.trim()
-                if (!text) return
-
-                setVariants(null)
-                setSearch({ text, url: api.zenxposSearchProducts })
-              }}
-            >
-              <label>
-                <span>
-                  <Search size={16} /> Item search
-                </span>
-                <input
-                  placeholder="Search by item name / item code"
-                  required
-                  name="product"
-                  minLength={3}
-                />
+            <div className="item-search">
+              <label htmlFor="billing-product">
+                <span><Search size={16} /> Item search</span>
               </label>
-              <button>Search</button>
-            </form>
-          </div>
-          <Status query={products} />
-          {Array.isArray(products.data) && (
-            <div className="matches retail-panel [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]! absolute inset-x-0 top-[71px] z-4 max-h-[65%] overflow-auto bg-(--dropdown-bg)! p-2 @max-[481px]:top-[140px] max-[851px]:static max-[851px]:max-h-[310px]">
-              <button
-                className="ml-auto mb-1 block"
-                onClick={() => {
-                  setSearch(null)
-                  setVariants(null)
+              <div
+                className="item-search-anchor"
+                onBlur={event => {
+                  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSearch('')
                 }}
               >
-                Close results
-              </button>
-              <ProductMatches
-                rows={products.data}
-                select={item => {
-                  setSearch(null)
-                  add(item)
-                }}
-                details={details}
-                weigh={item => weigh(q => add(item, q, true))}
-              />
+                <input
+                  id="billing-product"
+                  type="search"
+                  placeholder="Search by Item name/ Item Code"
+                  name="product"
+                  autoComplete="off"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setSearch('')
+                  }}
+                />
+                {query.length >= 3 && (
+                  <div className="matches">
+                    <Status query={products} />
+                    {Array.isArray(products.data) && (
+                      <ProductMatches
+                        rows={products.data}
+                        select={item => {
+                          setSearch('')
+                          add(item)
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+          </div>
           <div className="cart-panel retail-panel flex flex-1 flex-col min-h-0 overflow-hidden rounded-[10px]! max-[851px]:min-h-[300px] max-[851px]:max-h-[55dvh] max-[851px]:flex-auto">
             <BillItems
               rows={rows}
@@ -1035,7 +1136,7 @@ function Sale({ canCreate }) {
                   )}
                 </b>
               </span>
-              <div className="view-select ml-auto flex items-center gap-0.5 [&_button[aria-pressed=true]]:bg-(--action)! [&_button[aria-pressed=true]]:text-white!">
+              <div className="view-select ml-auto flex items-center gap-0.5 [&_button[aria-pressed=true]]:[background:var(--action)]! [&_button[aria-pressed=true]]:text-white!">
                 <button aria-pressed={!grid} onClick={() => switchView(false)}>
                   Table
                 </button>
@@ -1092,7 +1193,7 @@ function Sale({ canCreate }) {
               Free products
             </button>
           </div>
-        </section>
+        </fieldset>
         <section className="sale-right retail-panel flex min-h-0 min-w-0 flex-col">
           <div className="sale-scroll p-2 overflow-auto flex-1">
             {lastBill?.number && (
@@ -1101,128 +1202,105 @@ function Sale({ canCreate }) {
                 Last bill #{lastBill.number} · {money(lastBill.total)}
               </button>
             )}
-            <div className="customer-title flex items-center justify-between gap-2 mb-2.5 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-[7px] [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
-              <h3>
-                <UserPlus size={17} />
-                Customer
-              </h3>{' '}
-              {!customer && canCreate && (
-                <button onClick={() => create(true)}>Add customer</button>
-              )}
-              {customer && (
-                <button onClick={() => choose(null)}>Remove customer</button>
-              )}
-            </div>
-            <div className="customer-search [&_form]:flex! [&_form]:flex-nowrap! [&_form]:gap-1.5! [&_form]:min-w-0 [&_form]:items-end [&_label]:flex-1 [&_input]:min-w-0 [&_input]:w-full">
-              {customer ? (
-                <b>{customer.customerName}</b>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    findCustomer(e.currentTarget.elements.mobile.value.trim())
-                  }}
-                >
-                  <label>
-                    <span className="sr-only">Customer mobile or name</span>
-                    <input
-                      name="mobile"
-                      placeholder="Search by mobile / name"
-                      minLength="3"
-                      required
-                    />
-                  </label>
-                  <button>Find</button>
-                </form>
-              )}
-              <Status query={customers} />
-              {!customer && customers.data && (
-                <Table
-                  rows={customers.data.customers}
-                  columns={{ customerName: 'Customer', mobile: 'Mobile' }}
-                  actions={(r) => (
-                    <button
-                      onClick={() => {
-                        choose(r)
-                      }}
-                    >
-                      Select
-                    </button>
-                  )}
-                />
-              )}
-            </div>
-            <div className="sale-fields flex items-end gap-2 my-1.5 [&_label]:flex-1 [&_:is(input,select)]:w-full [&_:is(input,select)]:min-w-0 [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:flex-1 [&_button]:font-semibold [&_button]:text-[13px]! [&_button]:text-(--module-link)! [&_button]:py-[5px]! [&_button]:px-2! [&_button]:min-h-[34px]!">
-              {askStaff && (
-                <label>
-                  Salesperson
-                  <select value={smId} onChange={(e) => setSm(e.target.value)}>
-                    <option value="">Select</option>
-                    {staff.data?.salesMans?.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.smName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button
-                onClick={() =>
-                  enter(
-                    'Additional charge',
-                    charge || 0,
-                    (v) => setCharge(String(v)),
-                    { zero: true }
-                  )
-                }
-              >
-                <Plus size={15} /> Additional charge
-                {Number(charge) > 0 ? ' · ' + money(charge) : ''}
-              </button>
-            </div>
-            <div className="tools sale-offers gap-1.5! [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
-              {' '}
-              {!!Number(allowDiscount) && live.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    run(async () => {
-                      const schemes = await result(
-                        postMethod(api.zenxposGetApplicableBillBuster, {
-                          totalAmount: total,
-                        })
-                      )
-                      const choices = billBusterChoices(schemes)
-                      if (!choices.length)
-                        return toast.info('No Bill Buster offers for this bill')
-                      setOffers(choices)
-                    })
-                  }
-                >
-                  Bill Buster
-                </button>
-              )}{' '}
-              {!!Number(allowDiscount) &&
-                live.some((r) => Number(r.allowDiscount)) && (
-                  <>
-                    <button onClick={() => applyDiscount()}>
-                      Bill discount
-                    </button>
-                    <button
-                      onClick={() =>
-                        run(async () => {
-                          await result(
-                            changeMethod(api.zenxposClearManualDiscount)
-                          )
-                          refresh()
-                        })
-                      }
-                    >
-                      Clear discount
-                    </button>
-                  </>
+            <button className="review-toggle" disabled={!live.length} onClick={toggleReview}>
+              {reviewing ? 'Add/Modify Products' : 'Proceed to Check out'}
+            </button>
+            <fieldset className="billing-options" disabled={!reviewing}>
+              <div className="customer-title flex items-center justify-between gap-2 mb-2.5 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-[7px] [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
+                <h3>
+                  <UserPlus size={17} />
+                  Customer
+                </h3>{' '}
+                {!customer && canCreate && (
+                  <button onClick={() => create(true)}>Add customer</button>
                 )}
-            </div>
+                {customer && (
+                  <button onClick={() => choose(null)}>Remove customer</button>
+                )}
+              </div>
+              <div className="customer-search">
+                {customer ? (
+                  <b>{customer.customerName} {customer.mobile}</b>
+                ) : (
+                  <input
+                    type="search"
+                    aria-label="Customer mobile or name"
+                    name="mobile"
+                    placeholder="Search by Customer mobile / name"
+                    value={customerText}
+                    onChange={event => findCustomer(event.target.value)}
+                    onKeyDown={event => {
+                      if (event.key === 'Escape') findCustomer('')
+                    }}
+                  />
+                )}
+                <Status query={customers} />
+                {!customer && customers.data && (
+                  <div className="customer-matches">
+                    {customers.data.customers?.map(person => (
+                      <button key={person.id} onClick={() => choose(person)}>
+                        <span>{person.customerName?.charAt(0).toUpperCase()}</span>
+                        <strong>{person.customerName}<small>{person.mobile}</small></strong>
+                      </button>
+                    ))}
+                    {!customers.data.customers?.length && (canCreate
+                      ? <button onClick={() => create(true)}>Add new customer</button>
+                      : <p>No customers found</p>)}
+                  </div>
+                )}
+              </div>
+              <div className="sale-fields flex items-end gap-2 my-1.5 [&_label]:flex-1 [&_:is(input,select)]:w-full [&_:is(input,select)]:min-w-0 [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:flex-1 [&_button]:font-semibold [&_button]:text-[13px]! [&_button]:text-(--module-link)! [&_button]:py-[5px]! [&_button]:px-2! [&_button]:min-h-[34px]!">
+                {askStaff && (
+                  <label>
+                    Salesperson
+                    <select value={smId} onChange={(e) => setSm(e.target.value)}>
+                      <option value="">Select</option>
+                      {staff.data?.salesMans?.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.smName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button
+                  onClick={() => setEditingCharge(true)}
+                >
+                  <Plus size={15} /> Additional Charge
+                </button>
+              </div>
+              <div className="tools sale-offers gap-1.5! [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
+                {' '}
+                {!!Number(allowDiscount) && live.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => checkOffers()}
+                  >
+                    Bill Buster
+                  </button>
+                )}{' '}
+                {!!Number(allowDiscount) && !customer &&
+                  live.some((r) => Number(r.allowDiscount)) && (
+                    <>
+                      <button onClick={() => applyDiscount()}>
+                        Bill discount
+                      </button>
+                      <button
+                        onClick={() =>
+                          run(async () => {
+                            await result(
+                              changeMethod(api.zenxposClearManualDiscount)
+                            )
+                            refresh()
+                          })
+                        }
+                      >
+                        Clear discount
+                      </button>
+                    </>
+                  )}
+              </div>
+            </fieldset>
             <h3 className="summary-title [border-top:var(--line)] pt-1.5 my-1.5">Bill Summary</h3>
             <div className="summary-lines grid gap-1 text-[13px] tabular-nums [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:gap-2 [&_span]:text-(--muted-color)">
               {[
@@ -1233,7 +1311,9 @@ function Sale({ canCreate }) {
                 ...(Number(charge) ? [['Additional charge', charge]] : []),
               ].map(([title, value]) => (
                 <div key={title}>
-                  <span>{title}</span>
+                  <span>{title}{title === 'Additional charge' && (
+                    <button className="remove-charge" aria-label="Remove charge from summary" onClick={() => setCharge('')}><X size={14} /></button>
+                  )}</span>
                   <b>{money(value)}</b>
                 </div>
               ))}
@@ -1241,13 +1321,13 @@ function Sale({ canCreate }) {
           </div>
           <div className="checkout-footer grid gap-1.5 p-2.5 [border-top:var(--line)] [&_button]:flex [&_button]:items-center [&_button]:justify-center [&_button]:gap-[7px] [&_button]:p-[5px]!">
             <div className="payable flex items-center justify-between gap-2 bg-(--module-selected) px-3 py-[9px] rounded-[10px] text-sm font-semibold [&_strong]:text-[21px] [&_strong]:wrap-anywhere">
-              <span>Total payable</span>
+              <span>Amount Payable</span>
               <strong>{money(total)}</strong>
             </div>
             <button
               className="primary checkout min-h-[46px]! text-base! font-bold"
               onClick={() => setPaying(true)}
-              disabled={!live.length || !(total > 0) || (askStaff && !smId)}
+              disabled={!reviewing || !live.length || !(total > 0) || (askStaff && !smId)}
             >
               <ShoppingCart size={18} />
               Checkout
@@ -1255,9 +1335,10 @@ function Sale({ canCreate }) {
             <button
               type="button"
               className="retail-button min-h-8! text-[13px]!"
-              onClick={() => setHelp(true)}
+              disabled={reviewing}
+              onClick={openHelp}
             >
-              <Keyboard size={16} /> Help &amp; Shortcuts
+              <Keyboard size={16} /> Help &amp; Shortcuts (F2)
             </button>
           </div>
         </section>
@@ -1302,7 +1383,7 @@ function ProductInfo({ data }) {
   )
   return (
     <div className="product-info [&_dl]:grid [&_dl]:grid-cols-[repeat(auto-fit,minmax(165px,1fr))] [&_dl]:gap-2 [&_dl_div]:bg-(--input-bg) [&_dl_div]:rounded-[7px] [&_dl_div]:p-2 [&_dl_div]:wrap-anywhere [&_dt]:text-xs [&_dt]:text-(--muted-color) [&_dt]:capitalize [&_dd]:font-semibold [&_dd]:text-sm">
-      <h3>
+      <h3 className="product-ident"><Barcode size={18} />
         {data.productFullName || data.productName}{' '}
         {data.productCode && <small>· {data.productCode}</small>}
       </h3>
@@ -1316,7 +1397,7 @@ function ProductInfo({ data }) {
           ],
         ].map(([label, value], i) => (
           <div key={label}>
-            {label}
+            {i === 2 ? <Package size={17} /> : <Banknote size={17} />} {label}
             <strong>
               {value == null ? '—' : i === 2 ? value : money(value)}
             </strong>

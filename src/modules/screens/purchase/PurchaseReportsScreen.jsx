@@ -1,3 +1,4 @@
+import '../../components/reports.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from '../../native';
 import {  useNavigation  } from '../../browser'
@@ -112,7 +113,7 @@ export default function PurchaseReportsScreen() {
 
   return (
     <Screen title="Purchase Reports" subtitle="Registers, pending items and purchase analysis">
-      <View style={local.body}>
+      <View dataSet={{ purchaseReports: true }} style={local.body}>
         <ScrollView style={local.side} contentContainerStyle={{ paddingBottom: 20 }}>
           {groups.map(({ group, items }) => (
             <View key={group} style={{ marginBottom: 10 }}>
@@ -126,29 +127,31 @@ export default function PurchaseReportsScreen() {
             </View>
           ))}
         </ScrollView>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingRight: 18, paddingBottom: 24, gap: 10 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flex: 1, minHeight: 0, paddingRight: 18, paddingBottom: 12, gap: 10 }}>
           {meta ? (
             <>
+              <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
               <View>
                 <Text style={local.title}>{meta.title}</Text>
                 <Text style={styles.hint}>{meta.description}</Text>
               </View>
               <View style={[styles.grid, { alignItems: 'flex-end', gap: 10 }]}>
-                {uses('dates') ? <DateField label="From" value={filters.fromDate} onChange={value => set('fromDate', value)} style={local.filter} /> : null}
-                {uses('dates') ? <DateField label="To" value={filters.toDate} onChange={value => set('toDate', value)} style={local.filter} /> : null}
+                {uses('dates') ? <DateField inline label="From" value={filters.fromDate} onChange={value => set('fromDate', value)} style={local.filter} /> : null}
+                {uses('dates') ? <DateField inline label="To" value={filters.toDate} onChange={value => set('toDate', value)} style={local.filter} /> : null}
                 {uses('supplier') ? <Select label="Supplier" value={filters.supplierId} options={supplierOptions} searchFirst placeholder="All suppliers" allowClear onChange={value => set('supplierId', value)} style={[local.filter, { flexBasis: 200 }]} /> : null}
                 {STATUS_OPTIONS[key] ? <Select label="Status" value={filters.status} options={STATUS_OPTIONS[key].map(value => ({ value, label: STATUS[value]?.label || value }))} placeholder="All" allowClear onChange={value => set('status', value)} style={local.filter} /> : null}
                 {uses('product') ? <Field label="Product" value={searchText} onChangeText={setSearchText} placeholder="Name, code or barcode" hint={searchText.trim() && searchText.trim().length < 3 ? 'Type at least 3 letters' : null} style={[local.filter, { flexBasis: 210 }]} /> : null}
                 {uses('product') && categories.length ? <Select label="Category" value={filters.categoryId} options={categories} placeholder="All" allowClear onChange={value => set('categoryId', value)} style={local.filter} /> : null}
                 {uses('product') && brands.length ? <Select label="Brand" value={filters.brandId} options={brands} placeholder="All" allowClear onChange={value => set('brandId', value)} style={local.filter} /> : null}
                 <View style={{ flex: 1 }} />
-                <Btn label="Excel" icon="microsoft-excel" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToCSV(exportRows(), null, fileName(), store.name, result.title, metaRows())} style={{ marginBottom: 10 }} />
+                <Btn label="CSV" icon="microsoft-excel" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToCSV(exportRows(), null, fileName(), store.name, result.title, metaRows())} style={{ marginBottom: 10 }} />
                 <Btn label="PDF" icon="file-pdf-box" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToPDF(exportRows(), null, fileName(), result.title, store.name, metaRows())} style={{ marginBottom: 10 }} />
               </View>
+              </ScrollView>
               {loading && !result ? <ActivityIndicator color={C.primary} style={{ margin: 30 }} /> : null}
               {result ? (
                 <>
-                  <Table rows={result.rows} keyOf={(_row, index) => String(index)} empty="Nothing for these filters."
+                  <Table scrollRows fixedSummary rows={result.rows} keyOf={(_row, index) => String(index)} empty="Nothing for these filters."
                     columns={result.columns.map((column, index) => {
                       const numeric = ['money', 'qty', 'percent'].includes(column.type), wide = ['product', 'supplier', 'particulars', 'section'].includes(column.key);
                       return {
@@ -168,7 +171,7 @@ export default function PurchaseReportsScreen() {
               ) : null}
             </>
           ) : <Empty icon="chart-box-outline" text="Loading reports…" />}
-        </ScrollView>
+        </View>
       </View>
     </Screen>
   );
@@ -182,6 +185,6 @@ const local = StyleSheet.create({
   itemActive: { backgroundColor: 'var(--blue)' },
   itemText: { flex: 1, fontFamily: Fonts.FigtreeMedium, fontSize: 14, color: C.text },
   title: { fontFamily: Fonts.FigtreeBold, fontSize: 18, color: C.text },
-  filter: { flexBasis: 160, flexGrow: 0, marginBottom: 10 },
+  filter: { flexBasis: 170, flexGrow: 1, marginBottom: 10 },
   pill: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 },
 });

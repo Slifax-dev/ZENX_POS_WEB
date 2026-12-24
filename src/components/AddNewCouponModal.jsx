@@ -151,8 +151,8 @@ export default function AddNewCouponModal({
       close={onClose}
       wide
     >
-      <form onSubmit={save} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={save} className="promotion-editor__form promotion-coupon-form">
+        <section className="promotion-card"><div className="promotion-card__heading"><h3>Coupon details</h3><p>Set the code, discount, redemption rules and valid dates.</p></div><div className="promotion-fields">
           <Field
             label="Coupon Name *"
             value={form.couponName}
@@ -228,9 +228,9 @@ export default function AddNewCouponModal({
           </label>
           <Field label="Lock Days" value={lock} onChange={() => {}} readOnly />
           <StatusField value={form.status} onChange={(v) => set('status', v)} />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
+        </div></section>
+        {error && <p className="promotion-error" role="alert">{error}</p>}
+        <div className="promotion-editor__actions">
           <button type="button" className="retail-button" onClick={onClose}>
             Cancel
           </button>

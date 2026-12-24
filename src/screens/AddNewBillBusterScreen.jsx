@@ -151,22 +151,22 @@ export default function AddNewBillBusterScreen({
     }
   }
   return (
-    <section className="retail-panel space-y-5">
-      <header className="flex items-center justify-between">
+    <section className="retail-panel promotion-editor space-y-6">
+      <header className="promotion-editor__header">
         <div>
-          <h2 className="text-xl font-bold">
+          <h2 className="promotion-editor__title">
             {editData ? 'Edit Bill Buster' : 'Create Bill Buster'}
           </h2>
           <p className="text-sm text-[color:var(--muted-color)]">
             Configure the bill threshold and its reward.
           </p>
         </div>
-        <button className="retail-button" onClick={onBack}>
+        <button type="button" className="retail-button" onClick={onBack}>
           Back to Bill Busters
         </button>
       </header>
-      <form className="space-y-5" onSubmit={save}>
-        <div className="grid gap-4 md:grid-cols-3">
+      <form className="promotion-editor__form" onSubmit={save}>
+        <section className="promotion-card"><div className="promotion-card__heading"><h3>Offer details</h3><p>Set the bill threshold, offer window and availability.</p></div><div className="promotion-fields">
           <Field label="Scheme Name *" value={name} onChange={setName} />
           <Field
             label="Bill Amount *"
@@ -191,11 +191,11 @@ export default function AddNewBillBusterScreen({
           />
           <Field label="To Date *" type="date" value={to} onChange={setTo} />
           <StatusField value={status} onChange={setStatus} />
-        </div>
-        <div className="rounded-xl border border-[var(--border-color)] p-4">
+        </div></section>
+        <section className="promotion-card">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="font-semibold">Product rewards</h3>
+              <div className="promotion-card__heading"><h3>Product rewards</h3><p>Choose free items or a product discount when there is no overall scheme discount.</p></div>
               <p className="text-xs text-[color:var(--muted-color)]">
                 Leave empty when using a scheme discount percentage.
               </p>
@@ -276,9 +276,9 @@ export default function AddNewBillBusterScreen({
                 </button>
               </div>
             ))}
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
+        </section>
+        {error && <p className="promotion-error" role="alert">{error}</p>}
+        <div className="promotion-editor__actions">
           <button type="button" className="retail-button" onClick={onBack}>
             Cancel
           </button>

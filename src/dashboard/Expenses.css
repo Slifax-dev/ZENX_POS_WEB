@@ -118,8 +118,8 @@
 .expense-cancel-dialog::backdrop { background: rgb(9 18 32 / .48); }
 .expense-cancel-dialog h3 { margin: 0; font-size: 1.1rem; }
 .expense-cancel-dialog p { margin: 10px 0 20px; color: var(--muted-color); }
-.expense-cancel-dialog .tools { justify-content: flex-end; gap: 8px; }
-.expense-cancel-dialog .tools button { width: auto; }
+.pos-page :is(.expense-dialog, .expense-cancel-dialog) .tools { width: 100%; align-items: stretch; gap: 10px; }
+.pos-page :is(.expense-dialog, .expense-cancel-dialog) .tools button { flex: 1 1 110px; min-width: 0; }
 .expense-dialog::backdrop {
   background: rgb(0 0 0 / 0.48);
 }
