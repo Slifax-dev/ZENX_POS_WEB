@@ -1726,7 +1726,7 @@ const styles = StyleSheet.create({
   modalCancel: { color: colors.black, fontFamily: Fonts.FigtreeMedium },
   modalDone: { color: 'var(--module-link)', fontFamily: Fonts.FigtreeSemiBold },
   noteModalHeader: {
-    height: rV(28),
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1750,6 +1750,9 @@ const styles = StyleSheet.create({
   },
   noteModalBottomBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingVertical: 6,
+    rowGap: 6,
     alignItems: 'center',
     justifyContent: 'flex-end',
     height: rV(35),
@@ -1760,7 +1763,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   noteModalActionBtn: {
-    height: rV(26),
+    minHeight: 36,
     paddingHorizontal: rS(12),
     borderRadius: rS(3),
     justifyContent: 'center',
@@ -1789,8 +1792,8 @@ const styles = StyleSheet.create({
   },
   noteCard: {
     width: '100%',
-    maxWidth: '70%',
-    maxHeight: '92%',
+    maxWidth: 900,
+    maxHeight: '100%',
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 12,
     overflow: 'hidden',

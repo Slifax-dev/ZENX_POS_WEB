@@ -225,22 +225,22 @@ export default function AddNewHappyHourScreen({
     }
   }
   return (
-    <section className="retail-panel space-y-5">
-      <header className="flex items-center justify-between">
+    <section className="retail-panel promotion-editor space-y-6">
+      <header className="promotion-editor__header">
         <div>
-          <h2 className="text-xl font-bold">
+          <h2 className="promotion-editor__title">
             {editData ? 'Edit Happy Hour' : 'Create Happy Hour'}
           </h2>
           <p className="text-sm text-[color:var(--muted-color)]">
             Set an active date and time window for discounts.
           </p>
         </div>
-        <button className="retail-button" onClick={onBack}>
+        <button type="button" className="retail-button" onClick={onBack}>
           Back to Happy Hours
         </button>
       </header>
       {!editData && (
-        <div className="flex gap-2">
+        <div className="promotion-editor__tabs">
           <button
             className={
               tab === 'happyHours' ? 'retail-primary' : 'retail-button'
@@ -257,8 +257,8 @@ export default function AddNewHappyHourScreen({
           </button>
         </div>
       )}
-      <form onSubmit={save} className="space-y-5">
-        <div className="grid gap-4 md:grid-cols-3">
+      <form onSubmit={save} className="promotion-editor__form">
+        <section className="promotion-card"><div className="promotion-card__heading"><h3>Offer details</h3><p>Name, discount window and availability</p></div><div className="promotion-fields">
           <Field label="Happy Hour Name *" value={name} onChange={setName} />
           {tab === 'happyHours' && (
             <Field
@@ -292,11 +292,11 @@ export default function AddNewHappyHourScreen({
           />
           <Field label="To Date *" type="date" value={to} onChange={setTo} />
           <StatusField value={status} onChange={setStatus} />
-        </div>
+        </div></section>
         {tab === 'happyHours' ? (
-          <div className="rounded-xl border border-[var(--border-color)] p-4">
+          <section className="promotion-card">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-semibold">Products</h3>
+              <div className="promotion-card__heading"><h3>Products in this offer</h3><p>Add each product variant that receives the discount.</p></div>
               <button
                 type="button"
                 className="retail-button"
@@ -370,10 +370,10 @@ export default function AddNewHappyHourScreen({
                 </button>
               </div>
             ))}
-          </div>
+          </section>
         ) : (
-          <div className="space-y-3 rounded-xl border border-[var(--border-color)] p-4">
-            <h3 className="font-semibold">Discount groups</h3>
+          <section className="promotion-card space-y-4">
+            <div className="promotion-card__heading"><h3>Discount groups</h3><p>Set a discount for a category, brand or other group.</p></div>
             <div className="grid items-end gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
               <label className="block space-y-1 text-sm">
                 <span>Group Type</span>
@@ -460,10 +460,10 @@ export default function AddNewHappyHourScreen({
                 </button>
               </div>
             ))}
-          </div>
+          </section>
         )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
+        {error && <p className="promotion-error" role="alert">{error}</p>}
+        <div className="promotion-editor__actions">
           <button type="button" className="retail-button" onClick={onBack}>
             Cancel
           </button>

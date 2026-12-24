@@ -6,10 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
 } from '../native';
-import { 
-  widthPercentageToDP as wp,
-  heightPercentageToDP as hp,
- } from '../browser'
 import {  rS, rV  } from '../browser'
 import { Fonts } from '../browser'
 import { CancelBlackIcon as CancelBlackIcon } from '../icons'
@@ -25,7 +21,7 @@ const EANVariantPickerModal = ({ isVisible, onClose, items, ean, onSelect }) => 
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
+        <View accessibilityLabel="Select variant" style={styles.modalContent}>
           {/* Header */}
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -110,8 +106,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
-    width: wp(92),
-    maxHeight: hp(70),
+    width: '92%',
+    maxWidth: 760,
+    maxHeight: '85%',
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 12,
     paddingBottom: rV(12),

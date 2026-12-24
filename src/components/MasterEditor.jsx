@@ -191,7 +191,7 @@ export default function MasterEditor({
   }
   const content = (
     <>
-      <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color)] pb-2">
+      <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--border-color)] pb-2">
         <h3 id="editor-title">
           {editData ? 'Edit' : 'Create'} {title}
         </h3>
@@ -240,7 +240,7 @@ export default function MasterEditor({
           ))}
         </div>
         {errors.server && <p role="alert">{errors.server}</p>}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border-color)] pt-3">
+        <div className="flex w-full flex-wrap justify-end gap-2 border-t border-[var(--border-color)] pt-3">
           <button
             className="flex items-center gap-2"
             type="button"

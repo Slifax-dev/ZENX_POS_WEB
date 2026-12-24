@@ -1,0 +1,65 @@
+.sale-dialog[data-kind="charges"] {
+  width: clamp(360px, 40vw, 540px);
+  padding: 0;
+  border-radius: 12px;
+}
+.sale-dialog[data-kind="charges"] .dialog-title {
+  margin: 0;
+  padding: 8px 14px;
+}
+.sale-dialog[data-kind="charges"] h3 { font-size: 18px; font-weight: 700; }
+.sale-dialog[data-kind="charges"] form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 14px;
+}
+.sale-dialog[data-kind="charges"] label {
+  display: block;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.charge-required { color: var(--module-danger); }
+.charge-input {
+  display: flex;
+  align-items: stretch;
+  margin-top: 6px;
+  border: var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.charge-input:focus-within { outline: 2px solid var(--module-link); }
+.charge-input > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  background: #264b79;
+  color: white;
+}
+.sale-dialog .charge-input input {
+  flex: 1;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 14px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+}
+.sale-dialog[data-kind="charges"] [role="alert"] { padding-inline: 14px; }
+.charge-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: var(--line);
+  padding: 12px 14px;
+}
+.sale-dialog .charge-actions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: min(46%, 116px);
+  border-radius: 6px;
+}
+.charge-actions button[type="submit"] { background: #264b79; color: white; }
+.charge-actions button[type="button"] { color: var(--module-link); }

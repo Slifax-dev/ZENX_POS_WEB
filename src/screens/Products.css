@@ -111,13 +111,6 @@ dialog.products:not([open]) {
   max-height: 90dvh;
   overflow: auto;
 }
-.product-modal.small {
-  width: min(94vw, 460px);
-}
-.product-modal.small[open] {
-  display: grid;
-  gap: 12px;
-}
 .product-modal::backdrop {
   background: rgb(0 0 0 / 0.5);
 }

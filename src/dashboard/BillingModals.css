@@ -1,0 +1,238 @@
+@media screen {
+  .billing-page .sale-dialog {
+    --gutter: clamp(14px, 2vw, 22px);
+    padding: 0 var(--gutter) var(--gutter);
+    background: var(--dropdown-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 18px 70px #030f2738;
+    scrollbar-width: thin;
+  }
+  .billing-page .sale-dialog::backdrop { background: rgb(5 15 36 / 50%); }
+  .billing-page .sale-dialog .sale-dialog::backdrop { background: rgb(5 15 36 / 27%); }
+  .billing-page .sale-dialog .dialog-title {
+    min-height: 56px;
+    margin: 0 calc(-1 * var(--gutter)) 16px;
+    padding: 10px var(--gutter);
+    border-bottom: 1px solid var(--border-color);
+    background: var(--dropdown-bg);
+  }
+  .billing-page .dialog-title h3 {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    font-size: 18px;
+    font-weight: 650;
+    color: var(--text-color);
+  }
+  .billing-page .dialog-title h3 svg { color: var(--module-link); flex-shrink: 0; }
+  .billing-page .dialog-title button {
+    background: transparent;
+    color: var(--muted-color);
+    border-color: transparent;
+    border-radius: 50%;
+  }
+  .billing-page .dialog-title button:hover { color: var(--module-link); background: var(--module-selected); }
+  .billing-page .sale-dialog :is(input, select, textarea) { font: inherit; color: var(--text-color); }
+  .billing-page .sale-dialog button { font-weight: 550; }
+  .billing-page .sale-dialog button.primary {
+    background: var(--action);
+    color: white;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .billing-page .sale-dialog button.primary:enabled:hover { filter: brightness(1.08); }
+  .billing-page .sale-dialog .billing-form,
+  .billing-page .sale-dialog .discount-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+    font-size: 14px;
+  }
+  .billing-page .sale-dialog .billing-field { display: grid; gap: 6px; font-weight: 500; font-size: 14px; }
+  .billing-page .required-mark { color: var(--module-danger); }
+  .billing-input, .recall-search {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--input-bg);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .billing-input > span {
+    width: 42px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: white;
+    background: var(--action);
+  }
+  .billing-page .sale-dialog .billing-input :is(input, select, textarea),
+  .billing-page .sale-dialog .recall-search input {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    padding: 8px 11px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .billing-input:focus-within, .recall-search:focus-within {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 14%, transparent);
+  }
+  .billing-page .billing-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding: 14px var(--gutter) 0;
+    margin: 4px calc(-1 * var(--gutter)) -5px;
+    border-top: 1px solid var(--border-color);
+  }
+  .billing-page .sale-dialog :is(.billing-actions, .dialog-footer) button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .billing-page .billing-actions button { width: min(116px, 46%); }
+  .billing-page .sale-dialog .billing-actions button:not(.primary) { color: var(--module-link); }
+  .billing-page .billing-date-options { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  .billing-page .billing-date-options label, .billing-page .billing-table-scroll td label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .billing-page .sale-dialog input[type=radio] {
+    min-height: 0;
+    padding: 0;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--blue);
+  }
+  .billing-page .sale-dialog .recall-search { display: flex; align-items: center; padding-left: 12px; }
+  .recall-search svg { color: var(--muted-color); }
+  .billing-table-scroll { max-height: 46dvh; overflow: auto; border: var(--line); border-radius: 10px; }
+  .billing-table-scroll th { position: sticky; top: 0; }
+  .billing-table-scroll tr[aria-selected] { cursor: pointer; }
+  .billing-table-scroll tr[aria-selected=true] { background: var(--module-selected); }
+  .billing-table-scroll p { text-align: center; padding: 18px; color: var(--muted-color); }
+  .billing-page .sale-dialog[data-kind=amount] { width: 304px !important; }
+  .billing-page .sale-dialog .keypad-value { text-align: right; font-size: 22px; width: 100%; font-variant-numeric: tabular-nums; }
+  .billing-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .billing-page .billing-keypad button {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    width: 46px;
+    height: 46px;
+    justify-self: center;
+    font-size: 18px;
+    padding: 0;
+    box-shadow: 0 2px 0 var(--border-color);
+  }
+  .billing-page .billing-keypad .primary { grid-column: 1 / -1; }
+  .billing-page .sale-dialog:is([data-kind=day-close], [data-kind=confirm]) .dialog-title {
+    padding-inline: 46px;
+    border: 0;
+    margin-bottom: 0;
+    justify-content: center;
+  }
+  .billing-page .sale-dialog:is([data-kind=day-close], [data-kind=confirm]) .dialog-title button { right: 10px; }
+  .billing-status-icon {
+    margin: 0 auto;
+    padding: 10px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--module-selected);
+    color: var(--module-link);
+  }
+  .applied-discount, .refund-breakdown > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    background: var(--module-selected);
+    border-radius: 8px;
+  }
+  .applied-discount button, .refund-breakdown b { margin-left: auto; }
+  .billing-page .sale-dialog .applied-discount button { color: var(--module-danger); min-height: 28px; padding: 4px 8px; }
+  .refund-breakdown { display: grid; gap: 6px; margin-top: 14px; }
+  .billing-page .sale-dialog .billing-input input:read-only { color: var(--muted-color); }
+  .billing-page .sale-dialog[data-kind=receipt] .receipt-actions { padding-block: 8px; }
+}
+@media screen {
+  .billing-page .payment-head, .billing-page .weight-summary, .billing-page .scale-display {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .billing-page .payment-head { margin: 14px 0 8px; }
+  .billing-page .payment-head h4 { margin: 0; }
+  .billing-page .payment-head button { color: var(--module-link); border: 0; background: transparent; min-height: 28px; padding: 4px; font-size: 13px; }
+  .billing-page .sale-dialog .payment-summary { background: var(--input-bg); border-radius: 10px; padding: 12px; }
+  .billing-page .sale-dialog .payment-summary span:last-child { color: var(--module-success); }
+  .billing-page .sale-dialog .tender-form > label { font-size: 14px; }
+  .billing-page .sale-dialog .tender-form > label input { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .billing-page .sale-dialog[data-kind=payment] .dialog-footer { margin-top: 2px; }
+  .billing-page .sale-dialog[data-kind=payment] .dialog-footer button.primary { flex-grow: 2; }
+  .billing-page .scale-display {
+    border-radius: 12px;
+    padding: 16px;
+    flex-direction: column;
+    background: var(--module-selected);
+    color: var(--module-link);
+  }
+  .billing-page .scale-display strong { font-size: 32px; font-variant-numeric: tabular-nums; }
+  .billing-page .scale-display button { display: inline-flex; align-items: center; gap: 6px; }
+  .billing-page .weight-summary b { font-size: 18px; }
+  .billing-page .sale-dialog .variant-hint { color: var(--muted-color); margin: 6px 0 12px; font-size: 13px; }
+  .billing-page .product-ident, .billing-page .price-strip > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .billing-page .product-ident svg, .billing-page .price-strip svg { color: var(--module-link); }
+  .billing-page .price-strip strong { width: 100%; }
+  .billing-page .product-info h4 { margin: 16px 0 8px; }
+  .billing-page .sale-dialog .offer-card {
+    padding: 14px;
+    border: var(--line);
+    border-radius: 10px;
+    background: var(--input-bg);
+  }
+  .billing-page .offer-card summary { font-weight: 600; cursor: pointer; }
+  .billing-page .offer-card button { margin-top: 12px; width: 100%; }
+  .billing-page dialog.product-modal.small:modal {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: 18px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+    text-align: center;
+  }
+  .billing-page dialog.product-modal.small:modal video { max-height: 100%; height: 100%; object-fit: contain; }
+  .billing-page dialog.product-modal.small h3 { text-align: left; font-size: 18px; }
+  .billing-page dialog.product-modal.small button { position: absolute; right: 16px; top: 10px; }
+  .billing-page dialog.product-modal.small [role=alert] { max-width: 480px; justify-self: center; }
+  .billing-page .sale-dialog .required-mark { font-size: 13px; }
+  @media (max-width: 480px) {
+    .billing-page .sale-dialog .billing-date-options { gap: 6px 10px; font-size: 13px; }
+    .billing-page .sale-dialog .billing-date-options b { flex: 0 0 100%; }
+    .billing-page .sale-dialog .billing-actions button { flex: 1; }
+    .billing-page .sale-dialog .payment-summary { gap: 4px; padding: 10px 6px; }
+    .billing-page .sale-dialog .payment-summary b { font-size: 14px; }
+  }
+}

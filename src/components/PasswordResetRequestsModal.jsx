@@ -45,10 +45,10 @@ export default function PasswordResetRequestsModal({ onClose }) {
     <dialog
       ref={ref}
       aria-label="Password Requests"
-      className="pos-page m-auto w-[min(480px,94vw)] rounded-xl bg-[var(--dropdown-bg)] text-[var(--text-color)] backdrop:bg-black/50"
+      className="pos-page p-4! m-auto w-[min(480px,94vw)] rounded-xl bg-[var(--dropdown-bg)] text-[var(--text-color)] backdrop:bg-black/50"
       onCancel={(e) => (busy ? e.preventDefault() : onClose())}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h3>Password Requests</h3>
         <button disabled={busy} onClick={onClose}>
           Close

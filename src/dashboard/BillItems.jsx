@@ -26,6 +26,8 @@ function Editable({ row, field, enabled, select, save }) {
     return (
       <button
         className="line-value text-[length:inherit]! min-h-7! py-0.5! px-[5px]! text-right rounded-[5px]! text-(--module-link)! bg-(--input-bg)! font-semibold"
+        data-edit={field}
+        data-row-key={row.key}
         aria-label={label}
         onClick={() => {
           select()

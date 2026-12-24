@@ -161,6 +161,7 @@ function Dialog({ children, close }) {
   return createPortal(
     <dialog
       ref={ref}
+      className="module-dialog"
       onCancel={close}
       style={{
         margin: 'auto',
@@ -207,7 +208,7 @@ export function DateTimePicker({ value, onChange, minimumDate, maximumDate }) {
     </Dialog>
   )
 }
-export function InlineDateField({ value, onChange, placeholder = 'Select date', style, disabled = false }) {
+export function InlineDateField({ value, onChange, placeholder = 'Select date', style, disabled = false, maximumDate, required = false, openOnClick = false }) {
   const isoValue = value ? (() => {
     const parts = String(value).split('-')
     if (parts.length !== 3) return ''
@@ -219,8 +220,20 @@ export function InlineDateField({ value, onChange, placeholder = 'Select date', 
       type="date"
       value={isoValue}
       disabled={disabled}
+      required={required}
+      max={maximumDate ? day(maximumDate) : undefined}
+      onClick={openOnClick ? event => {
+        const input = event.currentTarget
+        try {
+          input.showPicker?.()
+        } catch (error) {
+          // Embedded pages and synthetic clicks may only use the native indicator.
+          if (!['NotAllowedError', 'SecurityError'].includes(error.name)) throw error
+        }
+      } : undefined}
       onChange={(event) => {
         const selected = event.target.value
+        if ((required && !selected) || event.target.validity.rangeOverflow) return
         if (selected) {
           const [year, month, day] = selected.split('-')
           onChange(`${day}-${month}-${year}`)
@@ -406,7 +419,7 @@ export function CashfreeCheckoutModal({
         placeItems: 'center',
       }}
     >
-      <div className="retail-panel grid gap-3">
+      <div className="module-dialog checkout-dialog" role="dialog" aria-modal="true" aria-label={title}>
         <strong>{title}</strong>
         <button
           className="retail-primary"

@@ -5,7 +5,10 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-const entry = fileURLToPath(new URL('./modules-fixture.jsx', import.meta.url))
+const dialogs = process.argv.includes('--dialogs')
+const fixture = dialogs ? './dialogs-fixture.jsx'
+  : process.argv.includes('--reports') ? './reports-fixture.jsx' : './modules-fixture.jsx'
+const entry = fileURLToPath(new URL(fixture, import.meta.url))
 const output = await build({
   logLevel: 'error',
   plugins: [
@@ -18,7 +21,12 @@ const output = await build({
  const product={id:4,productId:4,productFullName:'Tea',productShortName:'Tea',productCode:'P01',status:1,unitTypeName:'g'}
  let variants=[{id:101,variantCode:'V1',packSize:'500 g',variantQty:0,status:1},{id:102,variantCode:'V2',packSize:'250 g',variantQty:0,status:1}]
  export function getMethod(url,body){
+ if(window.reportApi)return Promise.resolve(window.reportApi(url,body))
  if(window.saleApi)return Promise.resolve(window.saleApi(url,body))
+ if(url==='api/integrations')return Promise.resolve({success:true,data:[{code:'demo',name:'Demo payments',description:'Payment gateway for retail billing',requestStatus:'requested'}]})
+ if(url==='api/getHotKeys')return Promise.resolve({success:true,data:{hotKeys:[{...product,key:'F8',status:0}],pagination:{lastPage:1}}})
+ if(url==='api/getKeyMappings')return Promise.resolve({success:true,data:[{keyMappingId:1,keyName:'Quantity override',shortKey:'F4'}]})
+ if(url==='api/getBillCols')return Promise.resolve({success:true,data:[{billColId:1,colName:'Product Name',appStatus:1}]})
  if(url==='api/getProducts')return Promise.resolve({success:true,data:{products:[product],pagination:{lastPage:1}}})
  if(url==='api/getProductById')return Promise.resolve({success:true,data:{productDetails:product,variants}})
  if(url==='api/getProductCodePreview')return Promise.resolve({success:true,data:{productCode:'P02',variantCode:'P02-003'}})
@@ -57,8 +65,13 @@ const server = createServer((req, res) => {
     })
     return
   }
+  if (req.url === '/compact') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.end('<!doctype html><iframe width="360" height="640" src="/"></iframe>')
+    return
+  }
   if (req.url === '/') {
-    res.setHeader('Content-Type', 'text/html')
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.end(
       '<!doctype html>' +
         chunks
@@ -71,7 +84,8 @@ const server = createServer((req, res) => {
     )
     return
   }
-  const file = chunks.find((x) => '/' + x.fileName === req.url)
+  const pathname = req.url.split('?')[0]
+  const file = chunks.find((x) => '/' + x.fileName === pathname)
   if (!file) {
     res.writeHead(404)
     res.end()
@@ -82,10 +96,10 @@ const server = createServer((req, res) => {
     file.type === 'chunk'
       ? 'application/javascript'
       : file.fileName.endsWith('.css')
-      ? 'text/css'
+      ? 'text/css; charset=utf-8'
       : 'application/octet-stream'
   )
-  res.end(file.code || file.source)
+  res.end(file.code ?? file.source)
 })
 let browser, timer
 function finish(code) {
@@ -101,11 +115,13 @@ server.listen(0, '127.0.0.1', () => {
       'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     [
       '--headless=new',
+      ...(dialogs ? ['--window-size=1320,880'] : []),
       '--disable-gpu',
       '--disable-background-networking',
       '--no-first-run',
       '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'zenx-ui-')),
-      'http://127.0.0.1:' + server.address().port,
+      'http://127.0.0.1:' + server.address().port +
+        (dialogs && process.argv.includes('--compact') ? '/compact' : '/'),
     ],
     { windowsHide: true, stdio: 'ignore' }
   )

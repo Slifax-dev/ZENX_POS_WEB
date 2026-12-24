@@ -1,5 +1,6 @@
 import { purchaseScreens } from '../dashboard/menu.js'
 export const reports = {
+  PaymentCollectionScreen: 'payment',
   SalesReportScreen: 'sales',
   ProfitMarginReportScreen: 'profit',
   BillSummaryReportScreen: 'bills',
