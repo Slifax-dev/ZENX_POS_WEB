@@ -547,7 +547,7 @@ export function ReasonModal({ visible, title, message, confirmLabel = 'Confirm',
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { width: 460 }]}>
+        <View accessibilityLabel={title} style={[styles.sheet, { width: 460 }]}>
           <Text style={styles.sheetTitle}>{title}</Text>
           {message ? <Text style={[styles.hint, { marginVertical: 8, fontSize: 13 }]}>{message}</Text> : null}
           <Field label="Reason" required value={reason} onChangeText={setReason} multiline maxLength={255} autoFocus />
@@ -954,9 +954,9 @@ export const styles = StyleSheet.create({
   choiceActive: { backgroundColor: 'var(--blue)', borderColor: 'var(--blue)' },
   choiceText: { fontFamily: Fonts.FigtreeMedium, fontSize: 13, color: 'var(--text-color)' },
   backdrop: { flex: 1, backgroundColor: 'rgba(16,24,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  sheet: { width: 520, maxWidth: '100%', backgroundColor: 'var(--dropdown-bg)', borderRadius: 14, padding: 16 },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  sheetTitle: { fontFamily: Fonts.FigtreeBold, fontSize: 17, color: C.text },
+  sheet: { width: 520, maxHeight: '100%', overflow: 'auto', maxWidth: '100%', backgroundColor: 'var(--dropdown-bg)', borderRadius: 14, padding: 16 },
+  sheetHead: { gap: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  sheetTitle: { flexShrink: 1, minWidth: 0, fontFamily: Fonts.FigtreeBold, fontSize: 17, color: C.text },
   option: { paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: 'var(--border-color)', borderRadius: 6 },
   optionText: { fontFamily: Fonts.FigtreeMedium, fontSize: 14, color: C.text },
   optionSub: { fontFamily: Fonts.FigtreeRegular, fontSize: 12, color: C.muted, marginTop: 2 },

@@ -5,7 +5,10 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-const entry = fileURLToPath(new URL(process.argv.includes('--reports') ? './reports-fixture.jsx' : './modules-fixture.jsx', import.meta.url))
+const dialogs = process.argv.includes('--dialogs')
+const fixture = dialogs ? './dialogs-fixture.jsx'
+  : process.argv.includes('--reports') ? './reports-fixture.jsx' : './modules-fixture.jsx'
+const entry = fileURLToPath(new URL(fixture, import.meta.url))
 const output = await build({
   logLevel: 'error',
   plugins: [
@@ -62,6 +65,11 @@ const server = createServer((req, res) => {
     })
     return
   }
+  if (req.url === '/compact') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.end('<!doctype html><iframe width="360" height="640" src="/"></iframe>')
+    return
+  }
   if (req.url === '/') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.end(
@@ -107,11 +115,13 @@ server.listen(0, '127.0.0.1', () => {
       'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     [
       '--headless=new',
+      ...(dialogs ? ['--window-size=1320,880'] : []),
       '--disable-gpu',
       '--disable-background-networking',
       '--no-first-run',
       '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'zenx-ui-')),
-      'http://127.0.0.1:' + server.address().port,
+      'http://127.0.0.1:' + server.address().port +
+        (dialogs && process.argv.includes('--compact') ? '/compact' : '/'),
     ],
     { windowsHide: true, stdio: 'ignore' }
   )

@@ -40,7 +40,9 @@ export default function CouponScreen() {
     <>
       <PromotionPage
         title="Coupons"
+        addLabel="New Coupon"
         description="Create or manage coupon offers"
+        searchPlaceholder="Search by Coupon Name"
         search={search}
         setSearch={setSearch}
         status={status}
@@ -77,19 +79,22 @@ export default function CouponScreen() {
           setEditing(null)
           setOpen(true)
         }}
-        onExport={() => exportRows('coupons.csv', list.rows)}
+        onExport={(format) =>
+          exportRows('coupons.csv', list.rows, format, 'Coupons')
+        }
       >
         <PromotionTable
           rows={list.rows}
           onEdit={edit}
           columns={[
             {
-              label: '#',
+              label: 'S.No',
               render: (_, i) =>
                 (list.page - 1) * Number(list.pagination.perPage || 10) + i + 1,
             },
             { label: 'Coupon Code', key: 'couponCode' },
             { label: 'Coupon Name', key: 'couponName' },
+            { label: 'Bill Amount', key: 'minAmount' },
             {
               label: 'Discount',
               render: (r) =>
@@ -97,11 +102,10 @@ export default function CouponScreen() {
                   ? `${r.discountPercentage}%`
                   : r.discountValue || '-',
             },
-            { label: 'Valid From', key: 'fromDate' },
-            { label: 'Valid To', key: 'toDate' },
+            { label: 'Expire on', key: 'toDate' },
             {
               label: 'Status',
-              render: (r) => (Number(r.status) === 1 ? 'Active' : 'Inactive'),
+              render: (r) => (Number(r.status) === 1 ? 'Active' : 'In-Active'),
             },
           ]}
         />

@@ -22,6 +22,11 @@
   background: var(--blue);
   color: white;
 }
+.pos-page.retail-panel .retail-primary {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
 .retail-primary:hover:not(:disabled) { opacity: 0.9; }
 .retail-button:disabled,
 .retail-primary:disabled { cursor: not-allowed; opacity: 0.5; }
@@ -38,3 +43,57 @@
 .retail-link { color: var(--blue); font-weight: 600; }
 .retail-link:hover { text-decoration: underline; }
 .retail-workspace { --panel-bg: var(--card-bg); }
+
+
+/* Shared layout for promotion creation and edit forms. */
+.promotion-editor { box-sizing:border-box; width:100%; max-width:1280px; min-width:0; margin-inline:auto; }
+.promotion-editor__header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-bottom:1.1rem; border-bottom:1px solid var(--border-color); }
+.promotion-editor__title { margin:0; font-size:1.45rem; line-height:1.25; font-weight:750; letter-spacing:-.02em; }
+.promotion-editor__header p { margin:.35rem 0 0; color:var(--muted-color); font-size:.9rem; }
+.promotion-editor__form { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; width:100%; min-width:0; gap:1rem; }
+.promotion-editor__form > * { box-sizing:border-box; width:100%; min-width:0; }
+.promotion-editor__tabs { display:flex; flex-wrap:wrap; gap:.55rem; }
+.promotion-card { box-sizing:border-box; width:100%; min-width:0; padding:1.15rem; border:1px solid var(--border-color); border-radius:1rem; background:var(--card-bg); box-shadow:0 2px 10px rgb(15 23 42 / .035); }
+.promotion-card__heading { margin-bottom:1rem; }
+.promotion-card__heading h3 { margin:0; font-size:1rem; font-weight:700; }
+.promotion-card__heading p { margin:.3rem 0 0; color:var(--muted-color); font-size:.82rem; line-height:1.45; }
+.promotion-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.promotion-fields > label { min-width:0; }
+.promotion-card .retail-input { min-height:2.75rem; border-radius:.65rem; }
+.promotion-editor__actions { position:static; display:flex; justify-content:flex-end; gap:.6rem; width:100%; box-sizing:border-box; padding:1rem 0 .2rem; border-top:1px solid var(--border-color); background:transparent; }
+.promotion-error { margin:0; padding:.75rem .9rem; border:1px solid #fecaca; border-radius:.7rem; background:#fef2f2; color:#b91c1c; font-size:.875rem; }
+.promotion-coupon-form .promotion-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media(max-width:760px) { .promotion-fields,.promotion-coupon-form .promotion-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:520px) { .promotion-editor__header { align-items:flex-start; flex-direction:column; } .promotion-fields,.promotion-coupon-form .promotion-fields { grid-template-columns:1fr; } .promotion-card { padding:.9rem; } .promotion-editor__actions { position:static; } }
+
+.promotion-inline-editor { display:grid; gap:1rem; }
+.promotion-inline-editor fieldset { margin:0; }
+.promotion-inline-editor .promotion-editor__actions { grid-column:1 / -1; position:static; padding-bottom:0; }
+.promotion-inline-editor fieldset > label { min-width:0; }
+@media(max-width:760px) { .promotion-inline-editor .promotion-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:520px) { .promotion-inline-editor .promotion-fields { grid-template-columns:1fr; } }
+
+
+/* Purchase, item and group discount editor layout. */
+.promotion-editor__eyebrow { margin:0 0 .35rem !important; color:var(--blue) !important; font-size:.7rem !important; font-weight:750; letter-spacing:.12em; }
+.promotion-inline-editor { gap:1.25rem; padding:1.5rem; }
+.promotion-inline-editor > * { width:100%; min-width:0; box-sizing:border-box; }
+.promotion-inline-editor .promotion-editor__header { width:100%; box-sizing:border-box; padding-bottom:1.15rem; }
+.promotion-editor__fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; width:100%; min-width:0; box-sizing:border-box; margin:0; padding:0; border:0; }
+.promotion-editor__fieldset > .promotion-card { width:100%; }
+.promotion-editor__fieldset .promotion-fields { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
+.promotion-editor__fieldset .promotion-fields > * { min-width:0; }
+.promotion-editor__fieldset .promotion-fields--purchase { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.promotion-editor__fieldset .promotion-fields--purchase .promotion-field--wide { grid-column:1 / -1; }
+.promotion-match-card { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; }
+.promotion-match-card .promotion-card__heading { margin-bottom:.5rem; }
+.promotion-match-card .retail-input { width:100%; }
+.promotion-pricing-card__header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.promotion-price-list { display:grid; gap:.7rem; }
+.promotion-price-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end; gap:.85rem; padding:.9rem; border:1px solid var(--border-color); border-radius:.8rem; background:var(--input-bg); }
+.promotion-price-row__remove { min-height:2.75rem; }
+.promotion-empty-tier { display:grid; gap:.2rem; padding:1.25rem; border:1px dashed var(--border-color); border-radius:.8rem; color:var(--muted-color); text-align:center; }
+.promotion-empty-tier strong { color:var(--text-color); font-size:.9rem; }
+.promotion-inline-editor .promotion-editor__actions { justify-content:flex-end; margin-top:.1rem; padding-top:1rem; }
+@media(max-width:760px) { .promotion-inline-editor { padding:1rem; } .promotion-editor__fieldset .promotion-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .promotion-editor__fieldset .promotion-fields--purchase { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:520px) { .promotion-inline-editor { padding:.85rem; } .promotion-inline-editor .promotion-editor__header { align-items:flex-start; } .promotion-editor__fieldset .promotion-fields,.promotion-editor__fieldset .promotion-fields--purchase { grid-template-columns:1fr; } .promotion-editor__fieldset .promotion-fields--purchase .promotion-field--wide { grid-column:auto; } .promotion-price-row { grid-template-columns:1fr; } .promotion-pricing-card__header { align-items:flex-start; flex-direction:column; } }

@@ -2,14 +2,15 @@ import { StyleSheet } from '../native';
 import { Fonts } from '../browser'
 import {  rS, rV  } from '../browser'
 
-const KEY_SIZE = rS(25);
+const KEY_SIZE = 34;
 
 export const keypadStyles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     justifyContent: 'flex-start',
     alignItems: 'flex-end',
-    paddingTop: rV(130),
+    paddingTop: 12,
+    paddingBottom: 12,
     paddingRight: rS(12),
     backgroundColor: 'transparent',
   },
@@ -25,8 +26,10 @@ export const keypadStyles = StyleSheet.create({
     right: rS(12),
   },
   wrapper: {
-    width: '27%',
-    maxWidth: rS(200),
+    width: 232,
+    maxWidth: '94%',
+    maxHeight: '100%',
+    overflow: 'auto',
     paddingHorizontal: rS(6),
     paddingVertical: rV(12),
     borderRadius: 16,

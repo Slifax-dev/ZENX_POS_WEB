@@ -153,6 +153,8 @@ async function testSale(el) {
     { ...item, packSize: 500, unitTypeName: 'g', priority: 0 },
     { ...item, variantId: 102, packSize: 1, unitTypeName: 'kg', salePrice: 60, priority: 1 },
   ]
+  let staffRequired = false
+  let addedBy
   const added = []
   let scanned = false,
     discounted = false,
@@ -164,9 +166,14 @@ async function testSale(el) {
     day = 0
   window.saleApi = (url, body) => {
     const answers = {
-      'api/getDayCloseReport': { dayClosed: day++ === 0 ? 0 : 1 },
+      'api/getDayCloseReport': { dayClosed: url === 'api/getDayCloseReport' && day++ >= 3 ? 1 : 0 },
+      'api/getApplicableBillBuster': [],
+      'api/getCustomers': { customers: [{ id: 22, customerName: 'Anu', mobile: '9999999999' }] },
       'api/getPendingDayCloses': { pendingDates: [] },
+      'api/getSalesMans': { salesMans: [{ id: 7, smName: 'Kiran' }] },
       'api/getBillingSettings': {
+        askQtyWhileAddingItems: Number(staffRequired),
+        askSalesmanCode: Number(staffRequired),
         paymentModeId: 6,
         billFormatNumber: 'BF007',
         companyLogoOnBills: 1,
@@ -192,21 +199,32 @@ async function testSale(el) {
               totalDiscount: 2.5,
             }
           : { items: held ? [] : [item], subTotal: 60, totalDiscount: 5 },
-      'api/getShortcutKeys': [{ shortKey: 'F4', keyName: 'Qty Override' }],
+      'api/getShortcutKeys': [
+        { shortKey: 'F4', keyName: 'Qty Override' },
+        { shortKey: 'F5', keyName: 'ReCall' },
+        { shortKey: 'F6', keyName: 'Price Override' },
+      ],
       'api/getBillCols': [
+        { colName: 'Qty', appStatus: Number(staffRequired) },
         { colName: 'Product Name', appStatus: 1 },
         { colName: 'Amount', appStatus: 1 },
       ],
       'api/getSuspendedItems': [{ suspendedNumber: 9 }],
       'api/searchEanCode': body?.searchStr === '222222' ? packs : [item],
-      'api/searchProducts': packs,
+      'api/searchProducts': packs.map(pack => ({
+        ...pack, variantCode: 'HIDDEN123', hsnCode: '1234', eanCode: '456789',
+        discountPercentage: 10, allowWeighingScale: 0,
+      })),
       'api/getPrint': {
         items: [item],
         billDetails: { netAmount: 55 },
         payments: [{ paymentModeId: 6, amount: 55 }],
       },
     }
-    if (url === 'api/addProductToTemp') added.push(body.variantId)
+    if (url === 'api/addProductToTemp') {
+      added.push(body.variantId)
+      addedBy = body.smId
+    }
     if (
       url === 'api/addProductToTemp' &&
       body.variantId === 101 &&
@@ -230,7 +248,7 @@ async function testSale(el) {
         body.billNumber === 8
     if (url === 'api/overingBill') cancelled = body.billNo === 8
     if (url === 'api/saveBill') {
-      saved = body.total === 55 && body.paymentModes[0].amount === 55
+      saved = body.additionalCharges === 5 && body.total === 60 && body.paymentModes[0].amount === 60
       return { success: true, data: { billNo: 8 } }
     }
     return { success: true, data: answers[url] }
@@ -250,12 +268,18 @@ async function testSale(el) {
     root.render(
       <Provider store={store}>
         <MemoryRouter>
-          <Billing pages={[]} />
+          <section className="pos-page billing-page"><Billing pages={[]} /></section>
         </MemoryRouter>
       </Provider>
     )
     await pause(300)
     if (!el.innerText.includes('55.00')) throw Error('Cart total')
+    if (!el.querySelector('dialog[open]')?.innerText.includes('Try Again') ||
+        !el.querySelector('.sale-layout:disabled')?.innerText.includes('55.00'))
+      throw Error('Expected a disabled cart behind the day close dialog')
+    await click('Try Again')
+    if (el.querySelector('dialog[open]') || !el.querySelector('.sale-layout:enabled'))
+      throw Error('Expected billing to unlock after day close')
     el.querySelector('[name=code]').value = '8901234567890'
     await click('Add barcode')
     async function scanPacks() {
@@ -275,12 +299,31 @@ async function testSale(el) {
     await scanPacks()
     await click('Select variant 1')
     if (added.join() !== '101,102,101') throw Error('Wrong barcode selection')
-    el.querySelector('[name=product]').value = 'Tea'
-    await click('Search')
+    const productInput = el.querySelector('[name=product]')
+    async function typeProduct(value) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(productInput, value)
+      productInput.dispatchEvent(new Event('input', { bubbles: true }))
+      await pause(120)
+    }
+    await typeProduct('Te')
+    if (el.querySelector('.matches')) throw Error('Premature search')
+    await typeProduct('Tea')
+    const inputBox = productInput.getBoundingClientRect()
+    const resultsBox = el.querySelector('.matches').getBoundingClientRect()
+    if (Math.abs(inputBox.left - resultsBox.left) > 1 ||
+        Math.abs(inputBox.width - resultsBox.width) > 1 ||
+        Math.abs(resultsBox.top - inputBox.bottom - 4) > 1)
+      throw Error('Search dropdown alignment')
     const pack = [...el.querySelectorAll('.matches button')].find(b => b.textContent.includes('1 kg'))
     if (!pack?.innerText.includes('MRP')) throw Error('Missing search pack or MRP')
-    pack.click()
+    const matches = el.querySelector('.matches')
+    if (matches.querySelectorAll('button').length !== 2 ||
+        /Details|Weigh|HIDDEN123/.test(matches.innerText) ||
+        !['2.', 'HSN: 1234', 'EAN: 456789', '10% Off'].every(t => pack.innerText.includes(t)))
+      throw Error('Product search row mismatch')
+    pack.querySelector('.match-price').click()
     await pause(120)
+    if (productInput.value || el.querySelector('.matches')) throw Error('Search did not clear')
     if (added.join() !== '101,102,101,102') throw Error('Wrong search selection')
     await click('Grid')
     const card = el.querySelector('.bill-cards article')
@@ -312,6 +355,27 @@ async function testSale(el) {
     await click('Table')
     if (!el.querySelector('.bill-table [aria-selected=true]'))
       throw Error('Table selection missing')
+    await click('Help & Shortcuts (F2)')
+    const panel = el.querySelector('dialog.help-keys[open]')
+    const shortcuts = panel?.querySelectorAll('.help-keys-grid button')
+    if (panel?.querySelector('h3')?.textContent !== 'Help Keys' ||
+        panel.querySelector('table') || panel.innerText.includes('Availability') ||
+        shortcuts.length !== 3 || !shortcuts[1].disabled ||
+        shortcuts[0].querySelector('kbd')?.textContent !== 'F4' ||
+        shortcuts[0].offsetTop !== shortcuts[1].offsetTop ||
+        shortcuts[2].offsetTop <= shortcuts[0].offsetTop)
+      throw Error('Help Keys grid or disabled state')
+    shortcuts[0].click()
+    await pause(100)
+    if (el.querySelector('.help-keys') || !el.querySelector('dialog[aria-label="Quantity"][open]'))
+      throw Error('Help Keys did not open quantity')
+    await click('Close')
+    for (const key of ['F2', 'Escape', 'F2', 'F2']) {
+      const open = !!el.querySelector('.help-keys[open]')
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
+      await pause(80)
+      if (!!el.querySelector('.help-keys[open]') === open) throw Error('Help key ' + key)
+    }
     await click('Qty')
     await click('Close')
     await click('Price')
@@ -330,30 +394,78 @@ async function testSale(el) {
     if (!scanned || !discounted) throw Error('Barcode or item discount failed')
     await click('Hold')
     el.querySelector('[name=customerName]').value = 'Test'
-    await click('Hold bill')
+    await click('Save')
     await click('Recall')
-    await click('Find bill')
-    await click('Resume')
+    el.querySelector('.billing-table-scroll tbody tr').click()
+    await pause(60)
+    await click('Recall')
     for (const label of ['Refund', 'Cancel bill', 'Reprint']) {
       await click(label)
       el.querySelector('[name=number]').value = '8'
-      await click('Find bill')
+      const lookup = el.querySelector('dialog[open] .billing-form')
+      const radios = lookup.querySelectorAll('input[type=radio]')
+      if (!lookup.elements.date.readOnly || radios.length !== 2) throw Error('Date selection')
+      radios[1].click()
+      await pause(50)
+      if (lookup.elements.date.readOnly) throw Error('Previous date locked')
+      radios[0].click()
+      await pause(50)
+      lookup.querySelector('button[type=submit]').click()
+      await pause(130)
       if (label === 'Refund') {
         await click('Return item')
         await click('Done')
         await click('Confirm refund')
-        await click('Confirm')
+        await click('Confirm Refund')
       }
       if (label === 'Cancel bill') {
         await click('Confirm cancellation')
-        await click('Confirm')
+        await click('Confirm Cancel')
       }
       await click('Close')
     }
+    if (!el.querySelector('.billing-options:disabled') || !el.querySelector('.checkout:disabled'))
+      throw Error('Payment available before review')
+    await click('Proceed to Check out')
+    if (!productInput.matches(':disabled')) throw Error('Product editing during checkout')
+    const mobile = el.querySelector('[name=mobile]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(mobile, 'Anu')
+    mobile.dispatchEvent(new Event('input', { bubbles: true }))
+    await pause(750)
+    const match = el.querySelector('.customer-matches button')
+    if (!match?.innerText.includes('9999999999')) throw Error('Customer search')
+    match.click()
+    await pause(120)
+    await click('Remove customer')
+    await click('Add/Modify Products')
+    if (productInput.matches(':disabled')) throw Error('Product editing stayed locked')
+    await click('Proceed to Check out')
+    async function editCharge(initial, amount, action) {
+      el.querySelector('.sale-fields button').click()
+      await pause(100)
+      const dialog = el.querySelector('dialog[data-kind=charges][open]')
+      const input = dialog.querySelector('input')
+      if (input.value !== initial || document.activeElement !== input)
+        throw Error('Unexpected charge value or focus')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, amount)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await pause(50)
+      dialog.querySelector('.billing-actions button[type=' + action + ']').click()
+      await pause(100)
+    }
+    await editCharge('', '5', 'submit')
+    await editCharge('5', '12', 'button')
+    if (!el.querySelector('.payable').innerText.includes('60.00')) throw Error('Charge cancel')
+    await click('Remove charge from summary')
+    if (!el.querySelector('.payable').innerText.includes('55.00')) throw Error('Charge removal')
+    await editCharge('', '5', 'submit')
     await click('Checkout')
     await click('Card')
     await click('Cash')
-    await click('Save bill')
+    const cash = el.querySelector('.mode-buttons [aria-pressed=true]')
+    if (!cash?.innerText.includes('Cash') || getComputedStyle(cash).backgroundImage === 'none')
+      throw Error('Selected payment mode is not highlighted')
+    await click('Confirm Payment')
     for (let i = 0; i < 30 && !el.querySelector('.bill-qr'); i++)
       await pause(100)
     if (
@@ -373,6 +485,27 @@ async function testSale(el) {
         'Billing payloads ' +
           JSON.stringify({ saved, refunded, cancelled, held })
       )
+    staffRequired = true
+    day = 2
+    root.render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <section className="pos-page billing-page"><Billing key="staff" pages={[]} /></section>
+        </MemoryRouter>
+      </Provider>
+    )
+    await pause(300)
+    const barcode = el.querySelector('[name=code]')
+    if (document.activeElement !== barcode) throw Error('Barcode not focused')
+    barcode.value = '123456789'
+    await click('Add barcode')
+    const salesperson = el.querySelector('[data-kind=staff] select')
+    salesperson.value = '7'
+    salesperson.dispatchEvent(new Event('change', { bubbles: true }))
+    await pause(50)
+    await click('Select')
+    if (String(addedBy) !== '7' || !document.activeElement.matches('.line-input'))
+      throw Error('Salesperson and inline quantity flow')
   } finally {
     root.unmount()
     delete window.saleApi
@@ -573,6 +706,21 @@ async function run() {
       (v) => v !== undefined
     )) {
       current = child || page.name
+      if (current === 'BusinessSettingsScreen') {
+        window.saleApi = (url, body) => {
+          if (url === 'api/getProfile') return { success: true, data: {
+            businessName: 'Zenx Retail', businessTypeTitle: 'Retail', email: 'owner@example.org',
+            mobile: '9876543210', contactPerson: 'Owner', address: 'Main Road, Block 2, Market Junction',
+            stateName: 'Telangana', city: 'Hyderabad', gstCode: '36', pincode: '500001',
+            businessTypeId: 8, stateId: 5,
+          } }
+          if (url === 'api/updateProfile') {
+            window.savedBusiness = JSON.parse(body.get('data'))
+            return { success: true }
+          }
+          throw Error('Unexpected business request ' + url)
+        }
+      }
       el.dataset.theme = 'dark'
       const root = createRoot(el, { onUncaughtError: fail })
       root.render(
@@ -640,6 +788,56 @@ async function run() {
             fail('White screen in dark mode')
         }
         el.dataset.theme = 'dark'
+      }
+      if (current === 'BusinessSettingsScreen') {
+        const field = name => el.querySelector('[aria-label="' + name + '"]')
+        const settings = el.querySelector('.business-scroll')
+        const submit = el.querySelector('.business-update')
+        if (!settings || !submit) throw Error('Missing business settings')
+        for (const width of [288, 360, 710, 920, 1280]) {
+          el.style.width = width + 'px'
+          for (const theme of ['dark', 'light']) {
+            el.dataset.theme = theme
+            await pause(35)
+            const fields = el.querySelectorAll('.business-field input, .business-field textarea')
+            if (fields.length !== 18 || [...fields].some(input => input.offsetHeight < 40))
+              fail('Business input sizing ' + width)
+            if (settings.scrollWidth > settings.clientWidth + 1 || panel.scrollWidth > panel.clientWidth + 1)
+              fail('Business overflow ' + width)
+            const left = el.querySelector('.business-sidebar section').getBoundingClientRect()
+            const right = el.querySelector('.business-details').getBoundingClientRect()
+            if (width >= 920 ? left.width < 260 || left.right > right.left : left.bottom > right.top)
+              fail('Business sidebar ' + width)
+            const footer = submit.getBoundingClientRect().top
+            settings.scrollTop = settings.scrollHeight
+            await pause(25)
+            if (submit.getBoundingClientRect().top !== footer) fail('Business footer moved')
+            settings.scrollTop = 0
+          }
+        }
+        el.style.width = ''
+        if (!field('Business Name').readOnly || !field('Store Address').readOnly || field('Email').readOnly)
+          fail('Business read-only fields')
+        async function enter(name, value) {
+          const input = field(name)
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          await pause(65)
+        }
+        await enter('Email', 'invalid')
+        submit.click()
+        await pause(90)
+        if (window.savedBusiness || document.activeElement !== field('Email')) fail('Email validation')
+        await enter('Email', 'shop@example.org')
+        await enter('GST No.', '29abc')
+        if (field('State Code').value !== '29') fail('GST state code')
+        submit.click()
+        await pause(110)
+        if (window.savedBusiness?.email !== 'shop@example.org' || window.savedBusiness?.gstNumber !== '29ABC' ||
+            window.savedBusiness?.businessTypeId !== 8 || window.savedBusiness?.stateId !== 5)
+          fail('Business update payload')
+        delete window.savedBusiness
+        delete window.saleApi
       }
       if (current === 'SettingScreen') {
         for (const label of [

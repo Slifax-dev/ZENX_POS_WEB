@@ -1,3 +1,5 @@
+import { SuspendFields, BillDateFields } from './BillingFields'
+import { SuspendedList } from './SuspendedList'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import api from '../api/apiServices'
@@ -18,7 +20,6 @@ const quantity = (items, r) =>
 import { Receipt } from './Receipt'
 export function BillDialog({ kind, close, reset, customer, config, previous }) {
   const { busy, run } = useAction()
-  const [list, setList] = useState([])
   const [entry, setEntry] = useState(null)
   const [question, ask] = useState(null)
   const [warning, warn] = useState('')
@@ -55,10 +56,6 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
       reset()
       close()
       toast.success('Bill held')
-      return
-    }
-    if (kind === 'Recall') {
-      setList(await post(api.zenxposGetSuspendedItems, fields))
       return
     }
     const query = {
@@ -124,7 +121,11 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
   }
   function confirmBill() {
     ask({
-      title: isRefund ? 'Confirm refund' : 'Confirm cancellation',
+      title: isRefund ? 'Confirm Refund' : 'Confirm cancellation',
+      confirmLabel: isRefund ? 'Confirm Refund' : 'Confirm Cancel',
+      details: isRefund && <div className="refund-breakdown">
+        {split.map(p => <div key={p.paymentModeId}><span>{p.paymentMode || p.paymentModeId}</span><b>{money(p.amount)}</b></div>)}
+      </div>,
       message:
         (isRefund ? 'Refund ' + money(summary.total) + ' for' : 'Cancel') +
         ' bill #' +
@@ -188,7 +189,7 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
     <Modal
       wide={!!bill || kind === 'Recall'}
       kind="lookup"
-      title={kind}
+      title={({ Hold: 'Suspend', Recall: 'Suspended List', 'Cancel bill': 'Overing/Cancel' })[kind] || kind}
       close={() => {
         if (!busy) close()
       }}
@@ -197,104 +198,21 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
       {question && <ConfirmSale question={question} close={() => ask(null)} />}
       {warning && <p role="alert">{warning}</p>}
       <fieldset disabled={busy || locked} className="space-y-3">
-        {!bill && (
+        {!bill && kind !== 'Recall' && (
           <form
-            className="tools"
+            className="billing-form"
             onSubmit={(e) => {
               e.preventDefault()
               const fields = Object.fromEntries(new FormData(e.currentTarget))
               perform(() => search(fields))
             }}
           >
-            {kind === 'Hold' ? (
-              <>
-                <label>
-                  Mobile Number
-                  <input
-                    name="customerMobile"
-                    placeholder="Enter mobile number"
-                    inputMode="tel"
-                    maxLength={10}
-                    defaultValue={customer?.mobile}
-                    pattern="[0-9]{10}"
-                  />
-                </label>
-                <label>
-                  Customer Name
-                  <input
-                    name="customerName"
-                    placeholder="Enter customer name"
-                    defaultValue={customer?.customerName}
-                  />
-                </label>
-              </>
-            ) : kind === 'Recall' ? (
-              <input name="searchStr" placeholder="Name, number or mobile" />
-            ) : (
-              <>
-                <label>
-                  Bill number
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    name="number"
-                    defaultValue={
-                      kind === 'Reprint' ? previous?.number : undefined
-                    }
-                  />
-                </label>
-                <label>
-                  Date
-                  <input
-                    required
-                    type="date"
-                    name="date"
-                    max={today()}
-                    defaultValue={
-                      kind === 'Reprint' && previous?.date
-                        ? displayDate(previous.date)
-                        : today()
-                    }
-                  />
-                </label>
-              </>
-            )}
-            <div className="dialog-footer flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0">
-              <button type="button" onClick={close}>
-                Cancel
-              </button>
-              <button className="primary">
-                {kind === 'Hold' ? 'Hold bill' : 'Find bill'}
-              </button>
-            </div>
+            {kind === 'Hold'
+              ? <SuspendFields customer={customer} close={close} />
+              : <BillDateFields kind={kind} previous={previous} close={close} />}
           </form>
         )}
-        {kind === 'Recall' && (
-          <Table
-            columns={{
-              suspendedNumber: 'Hold #',
-              customerName: 'Customer',
-              customerMobile: 'Mobile',
-            }}
-            rows={list}
-            actions={(r) => (
-              <button
-                onClick={() =>
-                  perform(async () => {
-                    await post(api.zenxposResumeSuspendedBill, {
-                      suspendedNumber: r.suspendedNumber,
-                    })
-                    reset()
-                    close()
-                  })
-                }
-              >
-                Resume
-              </button>
-            )}
-          />
-        )}
+        {kind === 'Recall' && <SuspendedList close={close} perform={perform} reset={reset} />}
         {bill && !isRefund && (
           <>
             <Receipt

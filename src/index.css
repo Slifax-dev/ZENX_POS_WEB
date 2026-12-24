@@ -72,3 +72,78 @@
   .auth-card input[type=checkbox] { @apply size-4 accent-primary; }
   button:enabled { cursor: pointer; }
 }
+
+/* The navigation drawer uses showModal too, but stays pinned to the edge. */
+@media screen {
+  dialog:modal:not([data-drawer]) {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
+    max-height: min(92dvh, 100dvh - 24px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    scroll-padding-block: 4rem 1rem;
+  }
+  dialog:modal :where(fieldset, form, label, input, select, textarea) {
+    min-width: 0;
+  }
+  dialog:modal :where(h2, h3) {
+    min-width: 0;
+    line-height: 1.35;
+  }
+  dialog:modal button[aria-label="Close"] {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 5px;
+  }
+  dialog:modal::backdrop { background: rgb(3 12 28 / 52%); }
+  dialog.product-modal.small {
+    width: min(460px, 94vw);
+    padding: 18px;
+    border-radius: 14px;
+    border: var(--line);
+    color: var(--text-color);
+    background: var(--dropdown-bg);
+  }
+  dialog.product-modal.small[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  dialog.product-modal video { width: 100%; max-height: 52dvh; object-fit: contain; }
+  dialog.product-modal.small form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  dialog.product-modal.small :is(label, input) { width: 100%; }
+  dialog.product-modal.small .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+}
+
+.module-dialog > div,
+.checkout-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.checkout-dialog {
+  width: min(420px, 92vw);
+  max-height: 92dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 20px;
+  background: var(--dropdown-bg);
+  color: var(--text-color);
+  border: var(--line);
+  border-radius: 16px;
+  box-shadow: 0 12px 42px #0003;
+}
+.module-dialog button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: var(--line);
+  border-radius: 10px;
+}
+.module-dialog button.retail-primary { background: var(--action); color: white; }

@@ -1,15 +1,12 @@
 import { AsyncStorage } from '../browser'
 import { useDispatch } from 'react-redux';
 import { clearUser } from '../../redux/authSlice';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
-  TextInput,
   TouchableOpacity,
-  Image,
   Alert,
   ActivityIndicator,
   Modal,
@@ -20,9 +17,10 @@ import { Icon } from '../browser'
 
 import { CustomHeader } from '../browser'
 import LoadingOverlay from '../components/LoadingOverlay';
-import {  rS, rV  } from '../browser'
+import { rS } from '../browser'
 import { Fonts } from '../browser'
-import { ImageUploadIcon as ImageUploadIcon } from '../icons'
+import { Building2, CalendarDays, Contact, FileText, ImagePlus, MapPin, RefreshCw, Save, Trash2 } from 'lucide-react'
+import './BusinessSettings.css'
 import ApiServices from '../../api/apiServices'
 import {HelperModule} from '../browser'
 import {  launchImageLibrary  } from '../browser'
@@ -35,6 +33,7 @@ import {
 
 export default function BusinessSettingsScreen({ route, navigation }) {
   const dispatch = useDispatch();
+  const settings = useRef(null);
   const { getMethod, postMethod } = HelperModule();
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -191,7 +190,10 @@ export default function BusinessSettingsScreen({ route, navigation }) {
   };
 
   const handleUpdate = async () => {
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      requestAnimationFrame(() => settings.current?.querySelector('[aria-invalid="true"]')?.focus());
+      return;
+    }
     try {
       setUpdating(true);
       const formData = new FormData();
@@ -325,353 +327,241 @@ export default function BusinessSettingsScreen({ route, navigation }) {
     <SafeAreaView style={styles.container}>
       <CustomHeader />
 
-      <View style={styles.subContainer}>
-        {/* PAGE TITLE */}
-        <View style={styles.businessContainer}>
-          <Text style={styles.businessText}>Business Settings</Text>
-        </View>
-
-        {/* MAIN LAYOUT: fixed left + scrollable right + fixed footer */}
-        <View style={styles.mainContainer}>
-          {/* ---------- LEFT (FIXED) ---------- */}
-          <View style={styles.leftContainer}>
-            <View style={styles.logoBlock}>
-              <Text style={styles.sectionTitle}>BUSINESS LOGO</Text>
-              <TouchableOpacity
-                style={styles.logoUpload}
-                onPress={handleLogoUpload}
-                activeOpacity={0.85}
-              >
-                {logo ? (
-                  <Image
-                    source={{ uri: logo }}
-                    style={styles.businessLogo}
-                    resizeMode="contain"
+      <div ref={settings} className="business-settings">
+        <h2>Business Settings</h2>
+        <div className="business-scroll">
+          <div className="business-layout">
+            <aside className="business-sidebar">
+              <section>
+                <h3><Building2 />Business details</h3>
+                <button className="business-logo" onClick={handleLogoUpload}>
+                  {logo ? <img src={logo} alt="Business logo" /> : <ImagePlus />}
+                  <span>{logo ? 'Change logo' : 'Upload logo'}
+                    <small>512 &times; 512 px &middot; Max 5 MB</small>
+                  </span>
+                </button>
+                <Field
+                  label="Business Name"
+                  required
+                  value={form.businessName}
+                  placeholder="Enter business name"
+                  onChangeText={v => updateField('businessName', v)}
+                  editable={false}
+                />
+                <Field
+                  label="Business Type"
+                  required
+                  value={form.businessType}
+                  placeholder="Select business type"
+                  onChangeText={v => updateField('businessType', v)}
+                  editable={false}
+                />
+                <Field
+                  label="Email"
+                  required
+                  value={form.email}
+                  placeholder="Enter email"
+                  onChangeText={v => {
+                    updateField('email', v);
+                    if (errors.email) setErrors(p => ({ ...p, email: '' }));
+                  }}
+                  keyboardType="email-address"
+                  error={errors.email}
+                />
+              </section>
+              <section>
+                <h3><CalendarDays />License details</h3>
+                <Field
+                  label="Last Renewal Date"
+                  value={form.lastRewenalDate}
+                  editable={false}
+                />
+                <Field
+                  label="Expiry Date"
+                  value={form.expiryDate}
+                  editable={false}
+                />
+              </section>
+            </aside>
+            <div className="business-details">
+              <section>
+                <h3><MapPin />Store address</h3>
+                <div className="business-fields">
+                  <Field
+                    wide
+                    label="Store Address"
+                    required
+                    value={form.address}
+                    placeholder="Store address"
+                    editable={false}
+                    error={errors.address}
                   />
-                ) : (
-                  <>
-                    <ImageUploadIcon />
-                    <Text style={styles.uploadText}>Upload Logo</Text>
-                    <Text style={styles.uploadSize}>Max 5 MB</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              <Text style={styles.imageSize}>512 × 512 px</Text>
-            </View>
-
-            <View style={styles.leftDivider} />
-
-            <Text style={styles.sectionTitle}>BUSINESS DETAILS</Text>
-
-            <Field
-              label="Business Name"
-              required
-              value={form.businessName}
-              placeholder="Enter business name"
-              onChangeText={v => updateField('businessName', v)}
-              editable={false}
-            />
-
-            <Field
-              label="Business Type"
-              required
-              value={form.businessType}
-              placeholder="Select business type"
-              onChangeText={v => updateField('businessType', v)}
-              editable={false}
-            />
-
-            <Field
-              label="Email"
-              required
-              value={form.email}
-              placeholder="Enter email"
-              onChangeText={v => {
-                updateField('email', v);
-                if (errors.email) setErrors(p => ({ ...p, email: '' }));
-              }}
-              keyboardType="email-address"
-              error={errors.email}
-            />
-          </View>
-
-          {/* ---------- RIGHT (SCROLL + FIXED FOOTER) ---------- */}
-          <View style={styles.rightPane}>
-            <ScrollView
-              style={styles.rightScroll}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.rightScrollContent}
-            >
-              {/* STORE DETAILS */}
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>STORE DETAILS</Text>
-
-                <View style={styles.row}>
-                  <View style={styles.flexLarge}>
-                    <Field
-                      label="Store Address"
-                      required
-                      value={form.address}
-                      placeholder="Store address"
-                      editable={false}
-                      error={errors.address}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="State Code"
-                      required
-                      value={form.gstCode}
-                      placeholder="2 digits"
-                      onChangeText={v => {
-                        const code = v.replace(/\D/g, '').slice(0, 2);
-                        updateField('gstCode', code);
-                        if (errors.gstCode)
-                          setErrors(p => ({ ...p, gstCode: '' }));
-                      }}
-                      maxLength={2}
-                      keyboardType="number-pad"
-                      error={errors.gstCode}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="State"
-                      required
-                      value={form.state}
-                      placeholder="Enter state"
-                      onChangeText={v => {
-                        updateField('state', v);
-                        if (errors.state)
-                          setErrors(p => ({ ...p, state: '' }));
-                      }}
-                      error={errors.state}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.row}>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="City"
-                      required
-                      value={form.city}
-                      placeholder="Enter city"
-                      onChangeText={v => {
-                        updateField('city', v);
-                        if (errors.city)
-                          setErrors(p => ({ ...p, city: '' }));
-                      }}
-                      error={errors.city}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="Pincode"
-                      required
-                      value={form.pincode}
-                      placeholder="6 digits"
-                      onChangeText={v => {
-                        updateField('pincode', v);
-                        if (errors.pincode)
-                          setErrors(p => ({ ...p, pincode: '' }));
-                      }}
-                      keyboardType="number-pad"
-                      maxLength={6}
-                      error={errors.pincode}
-                    />
-                  </View>
-                  <View style={styles.flexLarge}>
-                    <Field
-                      label="Contact Person Name"
-                      required
-                      value={form.contactPerson}
-                      placeholder="Enter contact person"
-                      onChangeText={v => {
-                        updateField('contactPerson', v);
-                        if (errors.contactPerson)
-                          setErrors(p => ({ ...p, contactPerson: '' }));
-                      }}
-                      maxLength={10}
-                      error={errors.contactPerson}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.row}>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="Mobile Number"
-                      required
-                      value={form.mobile}
-                      placeholder="10 digit mobile"
-                      onChangeText={v => {
-                        updateField('mobile', v);
-                        if (errors.mobile)
-                          setErrors(p => ({ ...p, mobile: '' }));
-                      }}
-                      keyboardType="phone-pad"
-                      maxLength={10}
-                      error={errors.mobile}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="Alternate Mobile"
-                      value={form.alternateMobile}
-                      placeholder="Enter alternate"
-                      onChangeText={v => updateField('alternateMobile', v)}
-                      keyboardType="phone-pad"
-                    />
-                  </View>
-                  <View style={styles.flexLarge}>
-                    <Field
-                      label="UPI ID"
-                      value={form.upiId}
-                      placeholder="Enter UPI ID"
-                      onChangeText={v => updateField('upiId', v)}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.row}>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="GST No."
-                      value={form.gstNumber}
-                      placeholder="Enter GST number"
-                      onChangeText={v => {
-                        const gstValue = v.toUpperCase();
-                        setForm(prev => {
-                          const updated = {
-                            ...prev,
-                            gstNumber: gstValue,
-                          };
-                          if (gstValue.length >= 2) {
-                            const gstStateCode = gstValue.substring(0, 2);
-                            if (
-                              /^\d{2}$/.test(gstStateCode) &&
-                              prev.gstCode !== gstStateCode
-                            ) {
-                              updated.gstCode = gstStateCode;
-                            }
+                  <Field
+                    label="State Code"
+                    required
+                    value={form.gstCode}
+                    placeholder="2 digits"
+                    onChangeText={v => {
+                      const code = v.replace(/\D/g, '').slice(0, 2);
+                      updateField('gstCode', code);
+                      if (errors.gstCode)
+                        setErrors(p => ({ ...p, gstCode: '' }));
+                    }}
+                    maxLength={2}
+                    keyboardType="number-pad"
+                    error={errors.gstCode}
+                  />
+                  <Field
+                    label="State"
+                    required
+                    value={form.state}
+                    placeholder="Enter state"
+                    onChangeText={v => {
+                      updateField('state', v);
+                      if (errors.state)
+                        setErrors(p => ({ ...p, state: '' }));
+                    }}
+                    error={errors.state}
+                  />
+                  <Field
+                    label="City"
+                    required
+                    value={form.city}
+                    placeholder="Enter city"
+                    onChangeText={v => {
+                      updateField('city', v);
+                      if (errors.city)
+                        setErrors(p => ({ ...p, city: '' }));
+                    }}
+                    error={errors.city}
+                  />
+                  <Field
+                    label="Pincode"
+                    required
+                    value={form.pincode}
+                    placeholder="6 digits"
+                    onChangeText={v => {
+                      updateField('pincode', v);
+                      if (errors.pincode)
+                        setErrors(p => ({ ...p, pincode: '' }));
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    error={errors.pincode}
+                  />
+                </div>
+              </section>
+              <section>
+                <h3><Contact />Contact &amp; payment</h3>
+                <div className="business-fields">
+                  <Field
+                    label="Contact Person Name"
+                    required
+                    value={form.contactPerson}
+                    placeholder="Enter contact person"
+                    onChangeText={v => {
+                      updateField('contactPerson', v);
+                      if (errors.contactPerson)
+                        setErrors(p => ({ ...p, contactPerson: '' }));
+                    }}
+                    maxLength={10}
+                    error={errors.contactPerson}
+                  />
+                  <Field
+                    label="UPI ID"
+                    value={form.upiId}
+                    placeholder="Enter UPI ID"
+                    onChangeText={v => updateField('upiId', v)}
+                  />
+                  <Field
+                    label="Mobile Number"
+                    required
+                    value={form.mobile}
+                    placeholder="10 digit mobile"
+                    onChangeText={v => {
+                      updateField('mobile', v);
+                      if (errors.mobile)
+                        setErrors(p => ({ ...p, mobile: '' }));
+                    }}
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    error={errors.mobile}
+                  />
+                  <Field
+                    label="Alternate Mobile"
+                    value={form.alternateMobile}
+                    placeholder="Enter alternate"
+                    onChangeText={v => updateField('alternateMobile', v)}
+                    keyboardType="phone-pad"
+                  />
+                </div>
+              </section>
+              <section>
+                <h3><FileText />Registration details</h3>
+                <div className="business-fields">
+                  <Field
+                    label="GST No."
+                    value={form.gstNumber}
+                    placeholder="Enter GST number"
+                    onChangeText={v => {
+                      const gstValue = v.toUpperCase();
+                      setForm(prev => {
+                        const updated = {
+                          ...prev,
+                          gstNumber: gstValue,
+                        };
+                        if (gstValue.length >= 2) {
+                          const gstStateCode = gstValue.substring(0, 2);
+                          if (
+                            /^\d{2}$/.test(gstStateCode) &&
+                            prev.gstCode !== gstStateCode
+                          ) {
+                            updated.gstCode = gstStateCode;
                           }
-                          return updated;
-                        });
-                        if (errors.gstCode)
-                          setErrors(p => ({ ...p, gstCode: '' }));
-                      }}
-                      maxLength={15}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="PAN No."
-                      value={form.panNumber}
-                      placeholder="Enter PAN number"
-                      onChangeText={v => updateField('panNumber', v)}
-                      maxLength={10}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="FSSAI No."
-                      value={form.fssaiNumber}
-                      placeholder="Enter FSSAI number"
-                      onChangeText={v => updateField('fssaiNumber', v)}
-                      maxLength={14}
-                      keyboardType="number-pad"
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="Trade License No."
-                      value={form.tradeLicenseNumber}
-                      placeholder="Enter license no."
-                      onChangeText={v => updateField('tradeLicenseNumber', v)}
-                    />
-                  </View>
-                </View>
-              </View>
-
-              {/* LICENSE DETAILS */}
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>LICENSE DETAILS</Text>
-                <View style={styles.row}>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="Last Renewal Date"
-                      value={form.lastRewenalDate}
-                      editable={false}
-                    />
-                  </View>
-                  <View style={styles.flexSmall}>
-                    <Field
-                      label="Expiry Date"
-                      value={form.expiryDate}
-                      editable={false}
-                    />
-                  </View>
-                </View>
-              </View>
-            </ScrollView>
-
-            {/* FIXED FOOTER BUTTONS (styles matched to AddNewCustomerModal) */}
-            <View style={styles.footerBar}>
-              <TouchableOpacity
-                style={styles.deleteAccountButton}
-                onPress={() => setDeleteAccountInfoVisible(true)}
-                activeOpacity={0.8}
-              >
-                <View style={styles.buttonContent}>
-                  <Icon name="trash-can-outline" size={16} color='var(--module-danger)' />
-                  <Text style={styles.deleteAccountButtonText}>
-                    Delete Account
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <View style={styles.footerActions}>
-                <TouchableOpacity
-                  style={styles.renewButton}
-                  onPress={openRenewal}
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.buttonContent}>
-                    <Icon name="refresh" size={16} color='var(--module-link)' />
-                    <Text style={styles.renewButtonText}>Renew Plan</Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.updateButton,
-                    updating && styles.disabledButton,
-                  ]}
-                  onPress={handleUpdate}
-                  disabled={updating}
-                  activeOpacity={0.8}
-                >
-                  {updating ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : (
-                    <View style={styles.buttonContent}>
-                      <Icon
-                        name="content-save-outline"
-                        size={16}
-                        color="#FFFFFF"
-                      />
-                      <Text style={styles.updateButtonText}>
-                        Update Changes
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </View>
-      </View>
+                        }
+                        return updated;
+                      });
+                      if (errors.gstCode)
+                        setErrors(p => ({ ...p, gstCode: '' }));
+                    }}
+                    maxLength={15}
+                  />
+                  <Field
+                    label="PAN No."
+                    value={form.panNumber}
+                    placeholder="Enter PAN number"
+                    onChangeText={v => updateField('panNumber', v)}
+                    maxLength={10}
+                  />
+                  <Field
+                    label="FSSAI No."
+                    value={form.fssaiNumber}
+                    placeholder="Enter FSSAI number"
+                    onChangeText={v => updateField('fssaiNumber', v)}
+                    maxLength={14}
+                    keyboardType="number-pad"
+                  />
+                  <Field
+                    label="Trade License No."
+                    value={form.tradeLicenseNumber}
+                    placeholder="Enter license no."
+                    onChangeText={v => updateField('tradeLicenseNumber', v)}
+                  />
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+        <div className="business-actions">
+          <button className="business-delete" onClick={() => setDeleteAccountInfoVisible(true)}>
+            <Trash2 />Delete Account
+          </button>
+          <button onClick={openRenewal}><RefreshCw />Renew Plan</button>
+          <button className="business-update" onClick={handleUpdate} disabled={updating}>
+            <Save />{updating ? 'Updating...' : 'Update Changes'}
+          </button>
+        </div>
+      </div>
 
       {/* EXPIRY NOTICE MODAL */}
       <Modal
@@ -776,11 +666,8 @@ export default function BusinessSettingsScreen({ route, navigation }) {
   );
 }
 
-/* -------------------------------------------------------
-   REUSABLE FIELD — styled to match AddNewCustomerModal
-------------------------------------------------------- */
-
 const Field = ({
+  wide = false,
   label,
   required = false,
   value = '',
@@ -791,27 +678,26 @@ const Field = ({
   maxLength,
   error,
 }) => {
+  const Control = wide ? 'textarea' : 'input';
   return (
-    <View style={styles.fieldContainer}>
-      <Text allowFontScaling={false} style={styles.label}>
-        {label}
-        {required && <Text style={styles.required}> *</Text>}
-      </Text>
-      <View style={[styles.inputContainer, !editable && styles.disabledInput]}>
-        <TextInput
-          value={value}
-          placeholder={placeholder}
-          placeholderTextColor='var(--muted-color)'
-          style={[styles.input, !editable && styles.disabledInputText]}
-          onChangeText={onChangeText}
-          keyboardType={keyboardType}
-          editable={editable}
-          maxLength={maxLength}
-          allowFontScaling={false}
-        />
-      </View>
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-    </View>
+    <label className="business-field" data-wide={wide}>
+      <span>{label}{required && <b> *</b>}</span>
+      <Control
+        rows={wide ? 2 : undefined}
+        aria-label={label}
+        aria-required={required}
+        aria-invalid={!!error}
+        aria-describedby={error ? 'business-error-' + label.replaceAll(' ', '-') : undefined}
+        value={value}
+        placeholder={placeholder}
+        onChange={event => onChangeText?.(event.target.value)}
+        inputMode={{ 'phone-pad': 'tel', 'number-pad': 'numeric', 'email-address': 'email' }[keyboardType]}
+        readOnly={!editable}
+        title={!editable ? value : undefined}
+        maxLength={maxLength}
+      />
+      {error && <small role="alert" id={'business-error-' + label.replaceAll(' ', '-')}>{error}</small>}
+    </label>
   );
 };
 
@@ -822,227 +708,7 @@ const Field = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'var(--dropdown-bg)',
-  },
-
-  subContainer: {
-    flex: 1,
-    backgroundColor: 'var(--module-field)',
-    paddingHorizontal: rS(12),
-    paddingBottom: rV(8),
-    borderTopColor: 'var(--border-color)',
-    borderTopWidth: 1,
-  },
-
-  businessContainer: {
-    flexDirection: 'row',
-    marginTop: rV(4),
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  businessText: {
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeBold,
-    fontSize: 18,
-  },
-
-  /* MAIN LAYOUT */
-  mainContainer: {
-    marginTop: rV(8),
-    flex: 1,
-    flexDirection: 'row',
-    gap: rS(10),
-  },
-
-  /* LEFT (FIXED) */
-  leftContainer: {
-    width: rS(140),
-    backgroundColor: 'var(--dropdown-bg)',
-    borderWidth: 1,
-    borderColor: 'var(--border-color)',
-    borderRadius: 10,
-    paddingHorizontal: rS(10),
-    paddingVertical: rV(10),
-    alignSelf: 'stretch',
-  },
-
-  logoBlock: { alignItems: 'center', width: '100%' },
-
-  logoUpload: {
-    height: rV(66),
-    width: rV(66),
-    borderWidth: 1.2,
-    borderColor: 'var(--blue)',
-    borderStyle: 'dashed',
-    borderRadius: 8,
-    backgroundColor: 'var(--module-field)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-
-  businessLogo: { width: '100%', height: '100%' },
-
-  uploadText: {
-    fontFamily: Fonts.FigtreeRegular,
-    fontSize: 11,
-    color: 'var(--muted-color)',
-    marginTop: rV(3),
-  },
-
-  uploadSize: {
-    fontFamily: Fonts.FigtreeRegular,
-    fontSize: 10,
-    color: 'var(--module-link)',
-    marginTop: 1,
-  },
-
-  imageSize: {
-    textAlign: 'center',
-    fontFamily: Fonts.FigtreeRegular,
-    fontSize: 12,
-    color: 'var(--muted-color)',
-    marginTop: rV(4),
-  },
-
-  leftDivider: {
-    height: 1,
-    backgroundColor: 'var(--module-field)',
-    marginVertical: rV(10),
-  },
-
-  sectionTitle: {
-    fontFamily: Fonts.FigtreeSemiBold,
-    fontSize: 13,
-    color: 'var(--module-link)',
-    letterSpacing: 0.3,
-    marginBottom: rV(8),
-  },
-
-  /* RIGHT (SCROLL) */
-  rightPane: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: 'var(--dropdown-bg)',
-    borderWidth: 1,
-    borderColor: 'var(--border-color)',
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-
-  rightScroll: { flex: 1 },
-
-  rightScrollContent: {
-    paddingHorizontal: rS(12),
-    paddingTop: rV(10),
-    paddingBottom: rV(6),
-  },
-
-  /* CARD */
-  card: {
-    backgroundColor: 'var(--dropdown-bg)',
-    borderWidth: 1,
-    borderColor: 'var(--border-color)',
-    borderRadius: 8,
-    paddingHorizontal: rS(10),
-    paddingVertical: rV(8),
-    marginBottom: rV(8),
-  },
-
-  cardTitle: {
-    fontFamily: Fonts.FigtreeSemiBold,
-    fontSize: 13,
-    color: 'var(--module-link)',
-    letterSpacing: 0.4,
-    marginBottom: rV(6),
-  },
-
-  /* ROW */
-  row: {
-    flexDirection: 'row',
-    gap: rS(8),
-  },
-
-  flexSmall: { flex: 1 },
-  flexLarge: { flex: 2.15 },
-
-  /* FIELD — matched to AddNewCustomerModal */
-  fieldContainer: {
-    marginBottom: rV(8),
-  },
-
-  label: {
-    fontSize: 14,
-    marginBottom: rV(5),
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeMedium,
-  },
-
-  required: { color: 'var(--module-danger)' },
-
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: rV(25),
-    borderColor: 'var(--border-color)',
-    borderWidth: 1,
-    borderRadius: 6,
-    backgroundColor: 'var(--module-field)',
-  },
-
-  input: {
-    flex: 1,
-    height: '100%',
-    paddingVertical: 0,
-    paddingHorizontal: rS(8),
-    fontSize: 13,
-    color: 'var(--text-color)',
-    fontFamily: Fonts.FigtreeRegular,
-  },
-
-  disabledInput: {
-    backgroundColor: 'var(--module-field)',
-    borderColor: 'var(--border-color)',
-  },
-  disabledInputText: {
-    color: 'var(--muted-color)',
-  },
-
-  errorText: {
-    color: 'var(--module-danger)',
-    fontFamily: Fonts.FigtreeRegular,
-    fontSize: 10.5,
-    marginTop: rV(2),
-  },
-
-  /* FIXED FOOTER — same look & feel as AddNewCustomerModal */
-  footerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: 'var(--border-color)',
-    backgroundColor: 'var(--dropdown-bg)',
-    paddingVertical: rV(8),
-    paddingHorizontal: rS(10),
-  },
-
-  footerActions: {
-    flexDirection: 'row',
-    gap: rS(8),
-  },
-
-  /* BUTTONS — copied height/min-width/padding from AddNewCustomerModal */
-  renewButton: {
-    height: rV(20),
-    minWidth: wp(10),
-    paddingHorizontal: rS(14),
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'var(--border-color)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    minHeight: 0,
     backgroundColor: 'var(--dropdown-bg)',
   },
 
@@ -1054,7 +720,7 @@ const styles = StyleSheet.create({
 
   updateButton: {
     backgroundColor: 'var(--blue)',
-    height: rV(20),
+    minHeight: 40,
     minWidth: wp(10),
     paddingHorizontal: rS(14),
     borderRadius: 6,
@@ -1064,24 +730,6 @@ const styles = StyleSheet.create({
 
   updateButtonText: {
     color: '#FFFFFF',
-    fontFamily: Fonts.FigtreeMedium,
-    fontSize: 14,
-  },
-
-  deleteAccountButton: {
-    height: rV(20),
-    minWidth: wp(10),
-    paddingHorizontal: rS(14),
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'var(--border-color)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'var(--module-field)',
-  },
-
-  deleteAccountButtonText: {
-    color: 'var(--module-danger)',
     fontFamily: Fonts.FigtreeMedium,
     fontSize: 14,
   },
@@ -1108,7 +756,7 @@ const styles = StyleSheet.create({
     color: 'var(--text-color)',
   },
   expiryNoticeModal: {
-    width: '92%',
+    width: '100%',
     maxWidth: 460,
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 12,
@@ -1124,19 +772,20 @@ const styles = StyleSheet.create({
   expiryNoticeActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
     marginTop: 20,
   },
   expiryLaterButton: {
-    minHeight: rV(28),
+    minHeight: 40,
     paddingHorizontal: rS(10),
     justifyContent: 'center',
   },
 
   /* DELETE ACCOUNT MODAL */
   deleteAccountModal: {
-    width: '92%',
+    width: '100%',
     maxWidth: 460,
     backgroundColor: 'var(--dropdown-bg)',
     borderRadius: 12,
@@ -1157,12 +806,13 @@ const styles = StyleSheet.create({
   deleteAccountActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: rS(8),
     marginTop: 20,
   },
   deleteCancelButton: {
-    height: rV(20),
+    minHeight: 40,
     minWidth: wp(10),
     paddingHorizontal: rS(14),
     borderRadius: 6,
@@ -1178,7 +828,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   deleteConfirmButton: {
-    height: rV(20),
+    minHeight: 40,
     minWidth: wp(10),
     paddingHorizontal: rS(14),
     borderRadius: 6,

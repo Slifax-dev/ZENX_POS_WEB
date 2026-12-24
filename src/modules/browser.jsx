@@ -161,6 +161,7 @@ function Dialog({ children, close }) {
   return createPortal(
     <dialog
       ref={ref}
+      className="module-dialog"
       onCancel={close}
       style={{
         margin: 'auto',
@@ -418,7 +419,7 @@ export function CashfreeCheckoutModal({
         placeItems: 'center',
       }}
     >
-      <div className="retail-panel grid gap-3">
+      <div className="module-dialog checkout-dialog" role="dialog" aria-modal="true" aria-label={title}>
         <strong>{title}</strong>
         <button
           className="retail-primary"

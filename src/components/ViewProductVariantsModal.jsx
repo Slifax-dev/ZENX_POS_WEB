@@ -14,7 +14,7 @@ export default function ViewProductVariantsModal({ data, onClose }) {
       onCancel={onClose}
       aria-label="Product details"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 [&_button]:shrink-0">
         <div>
           <h2>{p.productFullName}</h2>
           <small>

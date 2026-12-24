@@ -1,0 +1,155 @@
+.business-settings {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  font-size: 14px;
+  color: var(--text-color);
+  background: var(--dropdown-bg);
+}
+.business-settings h2 {
+  font-size: 20px;
+  font-weight: 700;
+  padding: 16px 20px;
+  border-bottom: var(--line);
+}
+.business-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--module-field);
+  scroll-padding: 20px;
+}
+.business-layout {
+  display: grid;
+  grid-template-columns: clamp(270px, 28%, 350px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+}
+.business-sidebar, .business-details, .business-settings section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.business-settings section {
+  background: var(--dropdown-bg);
+  border: var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+.business-settings h3, .business-settings button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.business-settings h3 { font-size: 16px; }
+.business-settings svg { width: 18px; height: 18px; flex: none; }
+.business-settings h3 svg { color: var(--module-link); }
+.business-settings .business-logo {
+  text-align: left;
+  padding: 12px;
+  border: 1px dashed var(--border-color);
+  border-radius: 10px;
+  background: var(--module-field);
+  color: var(--module-link);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.business-logo img, .business-logo svg {
+  width: 60px;
+  height: 60px;
+  background: var(--dropdown-bg);
+  border-radius: 8px;
+  object-fit: contain;
+}
+.business-logo svg { padding: 17px; }
+.business-logo small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-color);
+}
+.business-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 15px 18px;
+}
+.business-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.business-field[data-wide=true] { grid-column: 1 / -1; }
+.business-field :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-color);
+  font-size: 14px;
+  font-weight: 400;
+}
+.business-field textarea { resize: vertical; min-height: 62px; padding-block: 9px; field-sizing: content; }
+.business-field :is(input, textarea)::placeholder { color: var(--muted-color); }
+.business-field :is(input, textarea):read-only { background: var(--module-field); color: var(--muted-color); }
+.business-field b, .business-field small { color: var(--module-danger); font-size: 12px; }
+.business-field :is(input, textarea)[aria-invalid=true] { border-color: var(--module-danger); }
+.business-settings :is(input, textarea, button):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.business-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: var(--line);
+}
+.business-actions button {
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 8px;
+  border: var(--line);
+  padding: 8px 16px;
+  color: var(--module-link);
+}
+.business-actions .business-delete { color: var(--module-danger); margin-right: auto; border-color: transparent; }
+.business-actions .business-update { background: var(--action); color: white; }
+.business-settings button:enabled { cursor: pointer; }
+.business-settings button:enabled:hover { border-color: currentColor; }
+.business-settings button:disabled { opacity: .65; cursor: wait; }
+@container (min-width: 1080px) {
+  .business-details section:first-child .business-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 810px) {
+  .business-layout { grid-template-columns: minmax(0, 1fr); }
+  .business-sidebar { display: contents; }
+  .business-sidebar section:last-child { order: 1; }
+  .business-sidebar section { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .business-sidebar h3 { grid-column: 1 / -1; }
+  .business-logo { grid-row: span 2; align-self: stretch; }
+  .business-sidebar section:first-child label:last-child { grid-column: 1 / -1; }
+}
+@container (max-width: 580px) {
+  .business-settings h2 { padding: 12px 14px; font-size: 18px; }
+  .business-layout { padding: 10px; gap: 10px; }
+  .business-details, .business-fields, .business-settings section { gap: 12px; }
+  .business-fields, .business-sidebar section { grid-template-columns: minmax(0, 1fr); }
+  .business-settings section { padding: 14px; }
+  .business-field :is(input, textarea) { font-size: 16px; }
+  .business-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+  .business-actions button { font-size: 13px; padding: 6px; gap: 5px; width: 100%; }
+  .business-actions .business-update { grid-column: 1 / -1; }
+}

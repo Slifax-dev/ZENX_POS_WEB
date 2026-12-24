@@ -105,7 +105,7 @@ export default function AddNewCategoryModal({ editData, onClose, onSuccess }) {
       className="m-auto w-[min(460px,94vw)] rounded-2xl bg-[var(--dropdown-bg)] p-4 text-[var(--text-color)] shadow-xl backdrop:bg-black/50"
     >
       {/* Header */}
-      <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color)] pb-2">
+      <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--border-color)] pb-2">
         <h3 id="category-title" className="text-lg font-semibold">
           {editData ? 'Edit Category' : 'Create Category'}
         </h3>

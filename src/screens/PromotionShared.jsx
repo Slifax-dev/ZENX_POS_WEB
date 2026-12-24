@@ -1,5 +1,5 @@
 /* eslint react-refresh/only-export-components: off */
-import { exportToCSV } from '../modules/exports'
+import { exportToCSV, exportToPDF } from '../modules/exports'
 import { toast } from 'sonner'
 import { useRef, useCallback, useEffect, useState } from 'react'
 import { postMethod, getMethod } from '../api/axiosInstance'
@@ -32,18 +32,20 @@ export function usePromotionList(
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const latest = useRef(0)
-  const extraKey = JSON.stringify(extra)
+  const filters = useRef({ search, status, extra })
+  filters.current = { search, status, extra }
   const load = useCallback(
     async (nextPage = 1) => {
       const request = ++latest.current
       setLoading(true)
       setPage(nextPage)
       try {
+        const { search: currentSearch, status: currentStatus, extra: currentExtra } = filters.current
         const res = await postMethod(endpoint, {
           page: nextPage,
-          ...('groupType' in JSON.parse(extraKey) ? {} : { searchStr: search }),
-          status,
-          ...JSON.parse(extraKey),
+          ...('groupType' in currentExtra ? {} : { searchStr: currentSearch }),
+          status: currentStatus,
+          ...currentExtra,
         })
         if (request !== latest.current) return
         if (!res?.success)
@@ -60,7 +62,7 @@ export function usePromotionList(
         if (request === latest.current) setLoading(false)
       }
     },
-    [endpoint, extraKey, listKey, search, status]
+    [endpoint, listKey]
   )
   // Fetch the list when the endpoint or its filters change.
   useEffect(() => {
@@ -88,11 +90,14 @@ export function PromotionPage({
   hideSearch,
   actions,
   onReset,
+  addLabel,
+  searchPlaceholder,
 }) {
+  const [exportOpen, setExportOpen] = useState(false)
   const last = Number(pagination?.lastPage || 1)
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="relative z-30 flex flex-wrap items-center gap-3">
         <div className="mr-auto">
           <h2 className="text-xl font-bold">{title}</h2>
           <p className="text-sm text-[color:var(--muted-color)]">
@@ -101,19 +106,54 @@ export function PromotionPage({
         </div>
         {actions}
         {onExport && (
-          <button className="retail-button" onClick={onExport}>
-            Export CSV
-          </button>
+          <div
+            className="relative"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                setExportOpen(false)
+            }}
+            onKeyDown={(e) => e.key === 'Escape' && setExportOpen(false)}
+          >
+            <button
+              className="retail-button"
+              aria-expanded={exportOpen}
+              onClick={() => setExportOpen((open) => !open)}
+            >
+              Export
+            </button>
+            {exportOpen && (
+              <div className="absolute right-0 top-full z-50 mt-1 grid min-w-28 gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--dropdown-bg)] p-2 shadow-lg">
+                <button
+                  className="retail-button"
+                  onClick={() => {
+                    setExportOpen(false)
+                    onExport('csv')
+                  }}
+                >
+                  CSV
+                </button>
+                <button
+                  className="retail-button"
+                  onClick={() => {
+                    setExportOpen(false)
+                    onExport('pdf')
+                  }}
+                >
+                  PDF
+                </button>
+              </div>
+            )}
+          </div>
         )}
         <button className="retail-primary" onClick={onAdd}>
-          ＋ New {title.replace(/s$/, '')}
+          {addLabel ? '+ ' + addLabel : 'New ' + title.replace(/s$/, '')}
         </button>
       </header>
       <div className="retail-panel flex flex-wrap gap-3">
         {!hideSearch && (
           <input
             className="retail-input min-w-56 flex-1"
-            placeholder={`Search ${title.toLowerCase()}`}
+            placeholder={searchPlaceholder || 'Search ' + title.toLowerCase()}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && load(1)}
@@ -146,7 +186,14 @@ export function PromotionPage({
       <div className="retail-panel overflow-x-auto">
         {loading ? <p className="p-8 text-center">Loading…</p> : children}
         {last > 1 && (
-          <div className="mt-4 flex items-center justify-end gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+            <button
+              className="retail-button"
+              disabled={page <= 1}
+              onClick={() => load(1)}
+            >
+              First
+            </button>
             <button
               className="retail-button"
               disabled={page <= 1}
@@ -154,6 +201,16 @@ export function PromotionPage({
             >
               Back
             </button>
+            {Array.from({ length: last }, (_, i) => i + 1).map((n) => (
+              <button
+                key={n}
+                className={n === page ? 'retail-primary' : 'retail-button'}
+                aria-current={n === page ? 'page' : undefined}
+                onClick={() => load(n)}
+              >
+                {n}
+              </button>
+            ))}
             <span className="px-2 text-sm">
               Page {page} of {last}
             </span>
@@ -163,6 +220,13 @@ export function PromotionPage({
               onClick={() => load(page + 1)}
             >
               Next
+            </button>
+            <button
+              className="retail-button"
+              disabled={page >= last}
+              onClick={() => load(last)}
+            >
+              Last
             </button>
           </div>
         )}
@@ -218,25 +282,35 @@ export function PromotionTable({ columns, rows, onEdit }) {
 }
 
 export function Modal({ title, close, children, wide = false }) {
+
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        const box = e.currentTarget.getBoundingClientRect()
+        if (e.clientX < box.left || e.clientX > box.right ||
+            e.clientY < box.top || e.clientY > box.bottom) close()
+      }}
+      className={'rounded-2xl bg-[var(--panel-bg)] text-[var(--text-color)] px-5 pb-5 shadow-2xl ' +
+        (wide ? 'w-5xl' : 'w-3xl')}
     >
-      <div
-        className={`my-auto w-full ${
-          wide ? 'max-w-5xl' : 'max-w-3xl'
-        } rounded-2xl bg-[var(--panel-bg)] p-5 shadow-2xl`}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold">{title}</h3>
-          <button className="retail-button" onClick={close}>
-            Close
-          </button>
-        </div>
-        {children}
+      <div className="sticky top-0 z-10 mb-4 flex items-center justify-between gap-3 bg-[var(--panel-bg)] py-4">
+        <h3 className="text-lg font-bold">{title}</h3>
+        <button type="button" className="retail-button shrink-0" onClick={close}>
+          Close
+        </button>
       </div>
-    </div>
+      {children}
+    </dialog>
   )
 }
 
@@ -316,19 +390,18 @@ export function useGroupOptions() {
   }
   return { options, load }
 }
-export function exportRows(filename, rows) {
+export function exportRows(filename, rows, format = 'csv', title) {
   if (!rows.length) return
   const keys = [...new Set(rows.flatMap(Object.keys))]
-  exportToCSV(
-    rows.map((row) =>
-      keys.map((k) =>
+  const values = rows.map((row) =>
+    keys.map((k) =>
         row[k] && typeof row[k] === 'object'
           ? JSON.stringify(row[k])
           : row[k] ?? ''
-      )
-    ),
-    keys,
-    filename.replace(/\.csv$/i, '')
+    )
   )
+  const name = filename.replace(/\.csv$/i, '')
+  if (format === 'pdf') exportToPDF(values, keys, name, title || name)
+  else exportToCSV(values, keys, name)
 }
 export { api, postMethod, getMethod }

@@ -606,6 +606,7 @@ export default function Workspace({ resumePath, renewal }) {
       </aside>
       {drawer && (
         <dialog
+          data-drawer=""
           ref={showMobileMenu}
           data-area={current.area ? 'purchase' : 'main'}
           onCancel={close}

@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import OfferIdeas from './OfferIdeas'
 import { useState } from 'react'
+import { businessDateTimeText } from '../utils/serverClock'
 import AddNewHappyHourScreen from './AddNewHappyHourScreen'
 import {
   PromotionPage,
@@ -10,6 +11,17 @@ import {
   postMethod,
   usePromotionList,
 } from './PromotionShared'
+
+const dateKey = (value) =>
+  /^\d{2}-\d{2}-\d{4}$/.test(String(value || ''))
+    ? String(value).split('-').reverse().join('')
+    : null
+const statusText = (row) => {
+  if (Number(row.status) !== 1) return 'In-Active'
+  const today = dateKey(businessDateTimeText().slice(0, 10))
+  const end = dateKey(row.toDate)
+  return end && today && end < today ? 'Expired' : 'Active'
+}
 
 export default function HappyHourScreen() {
   const [tab, setTab] = useState('happyHours')
@@ -57,32 +69,40 @@ export default function HappyHourScreen() {
     )
   return (
     <section className="space-y-4">
-      <div className="flex gap-2 border-b border-[var(--border-color)] pb-3">
-        <button
-          className={tab === 'happyHours' ? 'retail-primary' : 'retail-button'}
-          onClick={() => {
-            setTab('happyHours')
-            setSearch('')
-            setStatus('')
-          }}
-        >
-          Product Wise Happy Hours
-        </button>
-        <button
-          className={tab === 'groupWise' ? 'retail-primary' : 'retail-button'}
-          onClick={() => {
-            setTab('groupWise')
-            setSearch('')
-            setStatus('')
-          }}
-        >
-          Group Wise Happy Hours
-        </button>
-      </div>
       <PromotionPage
-        actions={<OfferIdeas />}
-        title={tab === 'happyHours' ? 'Happy Hours' : 'Group Wise Happy Hours'}
-        description="Manage date and time based discounts"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <OfferIdeas />
+            <button
+              className={tab === 'happyHours' ? 'retail-primary' : 'retail-button'}
+              onClick={() => {
+                setTab('happyHours')
+                setSearch('')
+                setStatus('')
+              }}
+            >
+              Happy Hours
+            </button>
+            <button
+              className={tab === 'groupWise' ? 'retail-primary' : 'retail-button'}
+              onClick={() => {
+                setTab('groupWise')
+                setSearch('')
+                setStatus('')
+              }}
+            >
+              Group-wise Happy Hours
+            </button>
+          </div>
+        }
+        title="Happy Hour"
+        addLabel="Create New"
+        description="Create or manage Happy Hour offers"
+        searchPlaceholder={
+          tab === 'happyHours'
+            ? 'Search by Happy Hour Name'
+            : 'Search by Group Wise Happy Hour Name'
+        }
         search={search}
         setSearch={setSearch}
         status={status}
@@ -92,32 +112,31 @@ export default function HappyHourScreen() {
         page={list.page}
         load={list.load}
         onAdd={() => setForm({ data: null, type: tab })}
-        onExport={() => exportRows('happy-hours.csv', list.rows)}
+        onExport={(format) =>
+          exportRows('happy-hours.csv', list.rows, format, 'Happy Hours')
+        }
       >
         <PromotionTable
           rows={list.rows}
           onEdit={edit}
           columns={[
             {
-              label: '#',
+              label: 'S.No',
               render: (_, i) =>
                 (list.page - 1) * Number(list.pagination.perPage || 10) + i + 1,
             },
-            { label: 'Name', key: 'happyHourName' },
+            { label: 'HH Name', key: 'happyHourName' },
             ...(tab === 'happyHours'
               ? [{ label: 'Discount %', key: 'discountPercentage' }]
               : []),
             {
-              label: 'Date Range',
+              label: 'From & To Date',
               render: (r) => `${r.fromDate || '—'} – ${r.toDate || '—'}`,
             },
-            {
-              label: 'Time',
-              render: (r) => `${r.fromTime || '—'} – ${r.toTime || '—'}`,
-            },
+            { label: 'Expires On', key: 'toDate' },
             {
               label: 'Status',
-              render: (r) => (Number(r.status) === 1 ? 'Active' : 'Inactive'),
+              render: statusText,
             },
           ]}
         />

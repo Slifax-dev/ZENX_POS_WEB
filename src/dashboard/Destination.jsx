@@ -81,6 +81,14 @@ export default function Destination({
   const Master = masters[page.name]
   if (Master) return <Master open={open} onAccessChange={onAccessChange} />
   const Screen = screens[page.name]
+  const isPromotionScreen = [
+    'CouponScreen',
+    'BillBusterScreen',
+    'HappyHourScreen',
+    'GroupWiseDiscountScreen',
+    'ItemWiseDiscountScreen',
+    'PurchaseWiseSchemesScreen',
+  ].includes(page.name)
   if (Screen === Billing)
     return (
       <section className="pos-page billing-page p-0! gap-1.5! [&_[data-action=void]]:text-(--module-danger) [&_[data-action=clear]]:text-(--module-danger) [&_[data-action=cancel]]:text-(--module-danger)">
@@ -96,12 +104,14 @@ export default function Destination({
     )
   return (
     <section className="pos-page retail-panel">
-      <div className="flex items-center justify-between gap-3">
-        <h2>{page.label}</h2>
-        <Link className="link" to="/dashboard">
-          Dashboard
-        </Link>
-      </div>
+      {!isPromotionScreen && (
+        <div className="flex items-center justify-between gap-3">
+          <h2>{page.label}</h2>
+          <Link className="link" to="/dashboard">
+            Dashboard
+          </Link>
+        </div>
+      )}
       <Screen name={page.name} pages={pages} />
     </section>
   )
