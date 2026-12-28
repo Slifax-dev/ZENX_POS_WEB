@@ -9,7 +9,7 @@ import {
   FlatList,
   Platform,
   Modal,
-  Alert,
+  Alert as NativeAlert,
   ActivityIndicator,
   ScrollView,
 } from '../native';
@@ -38,6 +38,11 @@ import { fmtNum, fmtInt } from '../utils/formatNumber';
 
 // ✅ API helper
 import {HelperModule} from '../browser'
+import { stockAlert } from '../utils/stockFeedback'
+
+const Alert = {
+  alert: (...args) => stockAlert(NativeAlert, ...args),
+}
 import ApiServices from '../../api/apiServices'
 
 const PAGE_SIZE = 10;

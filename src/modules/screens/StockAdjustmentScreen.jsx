@@ -9,7 +9,7 @@ import {
   FlatList,
   Platform,
   Modal,
-  Alert,
+  Alert as NativeAlert,
   ActivityIndicator,
   ScrollView,
 } from '../native';
@@ -36,6 +36,11 @@ import {  exportToCSV, exportToPDF  } from '../browser'
 import { fmtNum, fmtInt } from '../utils/formatNumber';
 import {HelperModule} from '../browser'
 import ApiServices from '../../api/apiServices'
+import { stockAlert } from '../utils/stockFeedback'
+
+const Alert = {
+  alert: (...args) => stockAlert(NativeAlert, ...args),
+}
 
 const PAGE_SIZE = 10;
 const EXPORT_HEADERS = ['S.No', 'Type', 'Reason', 'Date', 'User', 'Status'];

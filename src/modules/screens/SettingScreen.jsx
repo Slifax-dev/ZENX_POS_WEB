@@ -145,7 +145,7 @@ export default function SettingScreen() {
   ];
 
   const [selectedMenu, setSelectedMenu] = useState(navigation.route?.params?.section==='hotKeys'?'hotKeys':'hardware');
-  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(0);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(5);
   const [customTimeoutText, setCustomTimeoutText] = useState('');
   const [integrations, setIntegrations] = useState([]);
   const [integrationNote, setIntegrationNote] = useState('');
@@ -220,7 +220,7 @@ export default function SettingScreen() {
   useEffect(() => {
     AsyncStorage.getItem(SESSION_TIMEOUT_STORAGE_KEY)
       .then(value => {
-        const minutes = value === null ? 0 : Number(value);
+        const minutes = value === null ? 5 : Number(value);
         const validMinutes = Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440
           ? minutes
           : 5;
