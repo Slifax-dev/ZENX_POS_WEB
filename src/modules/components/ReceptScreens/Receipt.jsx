@@ -120,7 +120,7 @@ const toPrintStyles = raw => {
 };
 
 
-const Receipt = ({ bill, printerWidth = null, printMode = false }) => {
+const Receipt = ({ bill, printerWidth = null, printMode = false, textScale = 1 }) => {
   const { width: screenWidth } = useWindowDimensions();
 
   const receiptWidth = printerWidth
@@ -128,7 +128,7 @@ const Receipt = ({ bill, printerWidth = null, printMode = false }) => {
     : Math.min(screenWidth - 20, 576);
 
   const scale = receiptWidth / 576;
-  const boost = printMode ? PRINT_FONT_BOOST : 1;
+  const boost = printMode ? PRINT_FONT_BOOST * textScale : 1;
 
   const sizes = {
     storeName: Math.max(15, 23 * scale) * boost,

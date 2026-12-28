@@ -80,3 +80,4 @@ article.zen-receipt table :is(th, td):not(:first-child) { white-space: nowrap; o
 article.zen-receipt { padding: 0; }
 .zen-raster { position: fixed; left: -10000px; top: 0; }
 @media print { body:has(> .zen-paper) > .zen-raster { display: none !important; } }
+article.zen-receipt[data-layout] { font: 14px/1.35 Figtree, 'Segoe UI', Arial, sans-serif; border-radius: 4px; }

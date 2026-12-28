@@ -21,6 +21,8 @@ import A5Invoice from '../modules/components/A5Invoice'
 import { toAppBill } from './billData'
 import './receipt.css'
 const BILL_PX = 576
+// The app size looks small on paper, so printed bills use larger text.
+const PRINT_TEXT = 1.2
 const CSS_PX_PER_MM = 96 / 25.4
 function Code({ value }) {
   const [qr, set] = useState('')
@@ -136,7 +138,7 @@ export function Receipt({ data, number, date, label, config, children, summary, 
       {format.component === 'A5Invoice' ? (
         <A5Invoice type={format.type} bill={bill} printerWidth={printMode ? BILL_PX : BILL_PX - 16} printMode={printMode} />
       ) : (
-        <AppReceipt bill={bill} printerWidth={printMode ? BILL_PX : null} printMode={printMode} />
+        <AppReceipt bill={bill} printerWidth={printMode ? BILL_PX : null} printMode={printMode} textScale={PRINT_TEXT} />
       )}
       {qr && (
         <footer>
