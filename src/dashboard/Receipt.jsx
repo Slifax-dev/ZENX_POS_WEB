@@ -1,13 +1,27 @@
 import { Printer } from 'lucide-react'
-import { cloneElement, useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSelector } from 'react-redux'
 import { resolveBillFormat } from '../modules/data/receiptSamples'
 import { paymentCode, printRaster } from './receiptPrint'
-import { pairPrinter, printerName } from './printer'
-import { money, useAction } from './operations'
+import {
+  pairPrinter,
+  printerName,
+  restorePrinter,
+  savedPrinter,
+  selectSystemPrint,
+  autoPrintOn,
+  setAutoPrint,
+} from './printer'
+import { toast } from 'sonner'
+import { useAction } from './operations'
 import WhatsAppBillButton from './WhatsAppBillButton'
+import AppReceipt from '../modules/components/ReceptScreens/Receipt'
+import A5Invoice from '../modules/components/A5Invoice'
+import { toAppBill } from './billData'
 import './receipt.css'
+const BILL_PX = 576
+const CSS_PX_PER_MM = 96 / 25.4
 function Code({ value }) {
   const [qr, set] = useState('')
   useEffect(() => {
@@ -32,7 +46,7 @@ function Code({ value }) {
     return <p role="status">{qr ? 'Unable to render QR' : 'Preparing QR…'}</p>
   return <img className="bill-qr" src={qr} alt="UPI payment QR" />
 }
-export function Receipt({ data, number, date, label, config, children, summary }) {
+export function Receipt({ data, number, date, label, config, children, summary, autoPrint }) {
   const ref = useRef(null)
   const { run, busy } = useAction()
   const user = useSelector((s) => s.auth.user)
@@ -42,10 +56,8 @@ export function Receipt({ data, number, date, label, config, children, summary }
   const format = resolveBillFormat(
     String(settings.billFormatNumber || '').trim()
   )
-  const thermal = format.layout === '3inch',
-    textile = ['clothes', 'textile'].includes(format.type)
+  const thermal = format.layout === '3inch'
   const width = Number(config?.hardware?.paperWidth) === 58 ? 58 : 80
-  const showTax = format.gstMode !== 'none'
   const name =
     businessDetails?.name || b.businessName || user?.businessName || b.name
   const original = !label && format.copyType === 'ORIGINAL'
@@ -57,159 +69,81 @@ export function Receipt({ data, number, date, label, config, children, summary }
   const logo =
     Number(settings.companyLogoOnBills) === 1 &&
     (b.logo || config?.profile?.logo || user?.logo)
-  const [logoFailed, failed] = useState(false)
   const [choosePrinter, setChoosePrinter] = useState(false)
+  const [printer, setPrinter] = useState(printerName)
+  const [system, setSystem] = useState(() => savedPrinter()?.kind === 'system')
+  const [auto, setAuto] = useState(autoPrintOn)
+  const autoStarted = useRef(false)
   async function print(direct) {
     await document.fonts.ready
     const target = direct ? ref.current : document.querySelector('.zen-paper')
+    for (let i = 0; qr && i < 30 && !target.querySelector('.bill-qr'); i++)
+      await new Promise((done) => setTimeout(done, 100))
     if (qr && !target.querySelector('.bill-qr'))
       throw Error('QR is not ready. Please retry.')
     await Promise.all(
-      [...target.querySelectorAll('img')].map((i) => i.decode())
+      [...target.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))
     )
-    if (direct) await printRaster(target, width)
+    if (direct) await printRaster(target.querySelector('.zen-receipt'), width)
     else window.print()
   }
   async function printDirect(kind) {
-    await pairPrinter(kind, Number(config?.hardware?.printerBaudRate) || 9600)
+    setPrinter(await pairPrinter(kind, Number(config?.hardware?.printerBaudRate) || 9600))
+    setSystem(false)
     setChoosePrinter(false)
     await print(true)
   }
-  const content = (
+  // Once per saved bill: print without a click when this computer has it switched on.
+  useEffect(() => {
+    restorePrinter().then(setPrinter)
+    if (!autoPrint || autoStarted.current || !autoPrintOn()) return
+    autoStarted.current = true
+    run(async () => {
+      try {
+        // Let the receipt dialog open so the bill has its printed size.
+        await new Promise((done) => setTimeout(done, 100))
+        // Like the app, a chosen printer gets every bill format.
+        const kind = savedPrinter()?.kind
+        const direct = kind ? kind !== 'system' : thermal
+        if (direct && !(await restorePrinter())) {
+          setChoosePrinter(true)
+          return toast.info('Select the printer once to print bills automatically.')
+        }
+        await print(direct)
+      } catch (e) {
+        toast.warning('Bill saved, but not printed. ' + e.message)
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const bill = toAppBill({
+    data,
+    format,
+    number,
+    date,
+    label: label || '',
+    business: { ...b, name, logo: logo || '' },
+    settings,
+  })
+  const paperMm = thermal ? width - 8 : format.layout === 'A5' ? 130 : 190
+  const paper = (zoom, printMode = true) => (
     <article
-      ref={ref}
       className="zen-receipt"
       data-thermal={thermal || undefined} data-layout={format.layout}
       data-variant={format.variant || format.type}
-      style={{
-        width: thermal
-          ? width - 8 + 'mm'
-          : format.layout === 'A5'
-          ? '130mm'
-          : '190mm',
-      }}
+      style={{ width: BILL_PX, maxWidth: printMode ? undefined : '100%', zoom }}
     >
-      <header>
-        {logo && !logoFailed && (
-          <img
-            className="bill-logo"
-            src={logo}
-            alt=""
-            onError={() => failed(true)}
-          />
-        )}
-        <strong>{name}</strong>
-        <div>
-          {b.address} {b.mobile}
-        </div>
-        {b.gstNo && <div>GSTIN {b.gstNo}</div>}
-        <div>
-          {settings.billCaption} {label || format.copyType}
-        </div>
-      </header>
-      <p>
-        Bill #{settings.billPrefix}
-        {number} · {date}
-      </p>
-      {c && (
-        <p>
-          {c.customerName} {c.mobile} {c.gst}
-        </p>
+      {format.component === 'A5Invoice' ? (
+        <A5Invoice type={format.type} bill={bill} printerWidth={printMode ? BILL_PX : BILL_PX - 16} printMode={printMode} />
+      ) : (
+        <AppReceipt bill={bill} printerWidth={printMode ? BILL_PX : null} printMode={printMode} />
       )}
-      {d.userName && (
-        <p>
-          Cashier {d.userName} {d.salesmanName}
-        </p>
-      )}
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            {textile && (
-              <>
-                <th>Size</th>
-                <th>Colour</th>
-              </>
-            )}
-            <th>Qty</th>
-            <th>Rate</th>
-            {!thermal && <th>Discount</th>}
-            {format.gstMode === 'itemBreakup' && <th>GST</th>}
-            <th>Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(data.items || []).map((i, index) => {
-            const rate = Number(i.priceOverride) || Number(i.salePrice || 0)
-            return (
-              <tr key={index}>
-                <td>
-                  {i.productFullName || i.productShortName} {i.packSize}{' '}
-                  {thermal && Number(i.discountAmount) > 0
-                    ? ' Disc ' + i.discountAmount
-                    : ''}
-                  {format.variant === 'retailGst' && i.gstPercentage
-                    ? ' GST ' + i.gstPercentage + '%'
-                    : ''}
-                </td>
-                {textile && (
-                  <>
-                    <td>{i.sizeName || i.size}</td>
-                    <td>{i.colourName || i.colour || i.color}</td>
-                  </>
-                )}
-                <td>{i.qty}</td>
-                <td>{rate.toFixed(2)}</td>
-                {!thermal && <td>{i.discountAmount || 0}</td>}
-                {format.gstMode === 'itemBreakup' && (
-                  <td>
-                    {i.gstPercentage}% {money(i.gstAmount)}
-                  </td>
-                )}
-                <td>
-                  {(rate * i.qty - Number(i.discountAmount || 0)).toFixed(2)}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      <div>
-        Subtotal {money(d.subTotal)} · Discount {money(d.discountAmount)}
-      </div>
-      {showTax && <div>GST {money(d.gstAmount)}</div>}
-      {format.gstMode === 'summary' &&
-        (data.taxBreakup || []).map((t, i) => (
-          <div key={i}>
-            GST {t.taxPercentage}% on {money(t.taxableAmount)} ·{' '}
-            {money(t.gstAmount)}
-          </div>
-        ))}
-      <div>
-        Charges {money(d.otherCharges)} · Round off {money(d.roundOff)}
-      </div>
-      <strong>Total {money(d.netAmount)}</strong>
-      {(data.payments || []).map((p, i) => (
-        <div key={i}>
-          {Number(p.tenderedChange) === 2 ? 'Change' : p.paymentMode}{' '}
-          {money(p.amount)}
-          {Number(p.cashChange) > 0 ? ' · Change ' + money(p.cashChange) : ''}
-        </div>
-      ))}
       {qr && (
         <footer>
           <Code value={qr} />
           UPI · {b.upiId || config?.profile?.upiId}
         </footer>
       )}
-      <footer>
-        {(Array.isArray(settings.descriptions)
-          ? settings.descriptions
-          : []
-        ).map((v, i) => (
-          <div key={i}>{typeof v === 'string' ? v : v?.description}</div>
-        ))}
-      </footer>
     </article>
   )
   return (
@@ -221,11 +155,15 @@ export function Receipt({ data, number, date, label, config, children, summary }
           (thermal ? '3mm' : '8mm') +
           '}}'}
       </style>
-      <div className="overflow-auto receipt-preview min-h-0 bg-(--module-selected) p-1.5 rounded-lg">{content}</div>
+      <div className="overflow-auto receipt-preview flex-1 min-h-[220px] bg-(--module-selected) p-2 rounded-lg">{paper(1, false)}</div>
       {createPortal(
-        <div className="zen-paper" aria-hidden="true">
-          {cloneElement(content, { ref: null })}
-        </div>,
+        <>
+          <div className="zen-paper" aria-hidden="true">
+            {paper((paperMm * CSS_PX_PER_MM) / BILL_PX)}
+          </div>
+          {/* Full size copy off screen: this is what a direct print captures. */}
+          <div className="zen-raster" aria-hidden="true" ref={ref}>{paper(1)}</div>
+        </>,
         document.body
       )}
       {showQr && !qr && (
@@ -234,7 +172,6 @@ export function Receipt({ data, number, date, label, config, children, summary }
           QR.
         </p>
       )}
-      {logoFailed && <p role="status">Company logo could not load.</p>}
       {summary}
       {label !== 'Cancellation preview' && (
         <div className="dialog-footer receipt-actions flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0 flex-wrap [&_button]:flex [&_button]:justify-center [&_button]:items-center [&_button]:gap-1.5 [&_button]:basis-[120px]">
@@ -255,24 +192,37 @@ export function Receipt({ data, number, date, label, config, children, summary }
               <button disabled={busy} onClick={() => run(() => printDirect('serial'))}>
                 Select serial printer
               </button>
-              <button disabled={busy} onClick={() => { setChoosePrinter(false); run(() => print(false)) }}>
+              <button disabled={busy} onClick={() => { selectSystemPrint(); setSystem(true); setPrinter(''); setChoosePrinter(false); run(() => print(false)) }}>
                 Use system print
               </button>
             </>
           ) : (
           <button className="primary" disabled={busy} onClick={() => {
-            if (thermal && !printerName()) setChoosePrinter(true)
-            else run(() => print(thermal))
+            if (thermal && !system && !printerName()) setChoosePrinter(true)
+            else run(() => print(!system && (thermal || !!printerName())))
           }}>
             <Printer size={16} />
             {busy ? 'Printing...' : !label ? 'Print Bill' : label === 'REFUND' ? 'Print refund' : 'Print receipt'}
           </button>
           )}
-          {thermal && printerName() && (
-            <button disabled={busy} onClick={() => run(() => print(true))}>
-              Print to {printerName()}
+          {thermal && !choosePrinter && (printer || system) && (
+            <button disabled={busy} onClick={() => setChoosePrinter(true)}>
+              Change printer
             </button>
           )}
+          <label className="flex basis-full items-center justify-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              style={{ width: 16, height: 16, minHeight: 0, padding: 0, flex: 'none' }}
+              checked={auto}
+              onChange={(e) => {
+                setAutoPrint(e.target.checked)
+                setAuto(e.target.checked)
+              }}
+            />
+            Print automatically after each bill
+            <span className="text-(--muted-color)">· {printer || (system ? 'System print' : thermal ? 'No printer selected' : 'System print')}</span>
+          </label>
         </div>
       )}
     </>

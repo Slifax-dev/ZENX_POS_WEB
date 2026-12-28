@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { quote, discountBody } from '../src/dashboard/tenders.js'
+import {
+  quote,
+  discountBody,
+  defaultAmounts,
+  selectMode,
+  typeAmount,
+  summarize,
+} from '../src/dashboard/tenders.js'
 import { parseScaleWeight } from '../src/dashboard/scale.js'
 import {
   refundPaymentSplit,
@@ -20,6 +27,24 @@ test('cash, split, change and duplicates', () => {
     quote(90.6, { id: 3, paymentMode: 'Cashfree' }, [], '').total,
     90.6
   )
+})
+test('payment summary defaults to cash and splits like the app', () => {
+  const modes = [card, cash]
+  let amounts = defaultAmounts(90.6, modes)
+  assert.deepEqual(amounts, { 1: '91' })
+  amounts = selectMode(amounts, 1, card, 90.6, modes)
+  assert.deepEqual(amounts, { 1: '0', 2: '90.60' })
+  amounts = typeAmount(amounts, card, '500', 90.6, modes)
+  assert.equal(amounts[2], '90.60')
+  amounts = typeAmount(amounts, card, '50', 90.6, modes)
+  amounts = selectMode(amounts, 2, cash, 90.6, modes)
+  assert.equal(amounts[1], '41')
+  let sum = summarize(amounts, 90.6, modes)
+  assert.equal(sum.total, 91)
+  assert.equal(sum.due, 0)
+  sum = summarize(typeAmount(amounts, cash, '100', 90.6, modes), 90.6, modes)
+  assert.equal(sum.change, 59)
+  assert.equal(sum.payments.find((p) => p.paymentModeId === 1).cashChange, 59)
 })
 test('discount limits and scale units', () => {
   assert.throws(() => discountBody('101%', 120))

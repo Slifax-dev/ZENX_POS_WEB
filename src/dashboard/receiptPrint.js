@@ -17,10 +17,38 @@ export function paymentCode(upi, name, number, total) {
   })
   return 'upi://pay?' + params.toString().replaceAll('+', '%20')
 }
+// Rules, dashed lines and filled bars of the bill formats.
+function drawBoxes(ctx, node, origin) {
+  for (const element of node.querySelectorAll('*')) {
+    const style = getComputedStyle(element)
+    if (style.visibility === 'hidden') continue
+    const r = element.getBoundingClientRect()
+    const x = r.left - origin.left, y = r.top - origin.top
+    const visible = (color) => color !== 'transparent' && !/^rgba\(.*, 0\)$/.test(color)
+    if (visible(style.backgroundColor)) {
+      ctx.fillStyle = style.backgroundColor
+      ctx.fillRect(x, y, r.width, r.height)
+    }
+    for (const side of ['Top', 'Bottom', 'Left', 'Right']) {
+      const size = parseFloat(style['border' + side + 'Width'])
+      if (!size || style['border' + side + 'Style'] === 'none' || !visible(style['border' + side + 'Color'])) continue
+      const flat = side === 'Top' || side === 'Bottom'
+      const thick = Math.max(1, size)
+      const length = flat ? r.width : r.height
+      const dash = style['border' + side + 'Style'] === 'solid' ? length : 4
+      ctx.fillStyle = 'black'
+      for (let at = 0; at < length; at += dash === length ? length : 7) {
+        const part = Math.min(dash, length - at)
+        if (flat) ctx.fillRect(x + at, side === 'Top' ? y : y + r.height - thick, part, thick)
+        else ctx.fillRect(side === 'Left' ? x : x + r.width - thick, y + at, thick, part)
+      }
+    }
+  }
+}
 // Render the receipt at printer resolution so names in local scripts and QR codes survive ESC/POS.
 export async function printRaster(node, width, send = sendPrinter) {
   await document.fonts.ready
-  for (const image of node.querySelectorAll('img')) await image.decode()
+  for (const image of node.querySelectorAll('img')) await image.decode().catch(() => {})
   const dots = width === 58 ? 384 : 576
   const scale = dots / node.getBoundingClientRect().width
   const origin = node.getBoundingClientRect()
@@ -33,10 +61,10 @@ export async function printRaster(node, width, send = sendPrinter) {
   ctx.fillStyle = 'white'
   ctx.fillRect(0, 0, dots, canvas.height)
   ctx.scale(scale, scale)
-  ctx.fillStyle = 'black'
   ctx.textBaseline = 'top'
+  drawBoxes(ctx, node, origin)
   for (const image of node.querySelectorAll('img')) {
-    await image.decode()
+    if (!image.naturalWidth) continue
     const r = image.getBoundingClientRect()
     ctx.drawImage(
       image,
@@ -51,6 +79,7 @@ export async function printRaster(node, width, send = sendPrinter) {
   while (walker.nextNode()) {
     const n = walker.currentNode
     const style = getComputedStyle(n.parentElement)
+    ctx.fillStyle = style.color
     ctx.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
     let start = 0,
       line = null
@@ -88,9 +117,13 @@ export async function printRaster(node, width, send = sendPrinter) {
     bytes.push(29, 118, 48, 0, dots / 8, 0, h, 0)
     for (let i = y * dots; i < (y + h) * dots; i += 8) {
       let b = 0
-      for (let k = 0; k < 8; k++) if (pixels[(i + k) * 4] < 160) b |= 128 >> k
+      for (let k = 0; k < 8; k++) {
+        const p = (i + k) * 4
+        if (pixels[p] * 0.3 + pixels[p + 1] * 0.59 + pixels[p + 2] * 0.11 < 160) b |= 128 >> k
+      }
       bytes.push(b)
     }
   }
-  await send(Uint8Array.from([...bytes, 10, 10, 10, 10]))
+  // Feed past the blade and cut (GS V), as the app does after each bill.
+  await send(Uint8Array.from([...bytes, 10, 10, 10, 29, 86, 66, 0]))
 }

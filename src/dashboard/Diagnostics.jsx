@@ -3,7 +3,8 @@ import { readScale } from './scale'
 import {
   pairPrinter,
   printerName,
-  disconnectPrinter,
+  forgetPrinter,
+  restorePrinter,
   sendPrinter,
   drawerPulse,
   printable,
@@ -22,6 +23,9 @@ export default function Diagnostics({ settings }) {
   const [task, setTask] = useState('')
   const controller = useRef(null)
   useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    restorePrinter().then(setName)
+  }, [])
   async function run(kind, fn) {
     setTask(kind)
     show('')
@@ -36,7 +40,7 @@ export default function Diagnostics({ settings }) {
   function connect(kind) {
     run('pair', async () => {
       setName(await pairPrinter(kind, baud))
-      return 'Printer selected for this tab. Run a test before billing.'
+      return 'Printer saved on this computer. Run a test before billing.'
     })
   }
   return (
@@ -44,7 +48,7 @@ export default function Diagnostics({ settings }) {
       <section className={card}>
       <h3 className={heading}>Printer and cash drawer test</h3>
       <p className={hint}>
-        Choose a compatible ESC/POS printer for this tab. System printing
+        Choose a compatible ESC/POS printer for this computer. System printing
         remains available. USB and serial access require HTTPS or localhost.
       </p>
       <fieldset disabled={!!task} className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -68,7 +72,7 @@ export default function Diagnostics({ settings }) {
             <button
               className={button}
               onClick={() => {
-                disconnectPrinter()
+                forgetPrinter()
                 setName('')
                 show('')
               }}

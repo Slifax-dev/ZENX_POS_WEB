@@ -465,12 +465,12 @@ async function testSale(el) {
     const cash = el.querySelector('.mode-buttons [aria-pressed=true]')
     if (!cash?.innerText.includes('Cash') || getComputedStyle(cash).backgroundImage === 'none')
       throw Error('Selected payment mode is not highlighted')
-    await click('Confirm Payment')
+    await click('Confirm Payment & Print Bill')
     for (let i = 0; i < 30 && !el.querySelector('.bill-qr'); i++)
       await pause(100)
     if (
       !el.querySelector('.bill-qr')?.naturalWidth ||
-      !el.querySelector('.bill-logo') ||
+      !el.querySelector('.zen-receipt img:not(.bill-qr)') ||
       el.querySelector('.zen-receipt')?.dataset.variant !== 'textile'
     )
       throw Error('Sale receipt did not apply preferences')

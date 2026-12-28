@@ -1043,6 +1043,10 @@ export default function SettingScreen() {
             <div className="flex min-h-0 flex-1 flex-col">
               <PanelHeader title="Hardware Settings" description="Set up your printer, barcode, weighing machine and cash drawer." />
               <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+                {/* Choosing the actual device comes first; the saved settings follow. */}
+                <div className="mb-3 max-w-[1200px]">
+                  <Diagnostics settings={hardwareData}/>
+                </div>
                 <div className="grid max-w-[1200px] grid-cols-1 gap-3 @[760px]:grid-cols-2">
                   <SettingsCard icon="printer-outline" title="Receipt Printer">
                     <Field label="Bluetooth Address / USB ID">
@@ -1115,9 +1119,6 @@ export default function SettingScreen() {
                       <p className="text-xs text-(--muted-color)">Turn on Cash Drawer to change these options.</p>
                     )}
                   </SettingsCard>
-                </div>
-                <div className="mt-3 max-w-[1200px]">
-                  <Diagnostics settings={hardwareData}/>
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-(--border-color) pt-2">
