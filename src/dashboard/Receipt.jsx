@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useSelector } from 'react-redux'
 import { resolveBillFormat } from '../modules/data/receiptSamples'
 import { paymentCode, printRaster } from './receiptPrint'
-import { printerName } from './printer'
+import { pairPrinter, printerName } from './printer'
 import { money, useAction } from './operations'
 import './receipt.css'
 function Code({ value }) {
@@ -57,6 +57,7 @@ export function Receipt({ data, number, date, label, config, children, summary }
     Number(settings.companyLogoOnBills) === 1 &&
     (b.logo || config?.profile?.logo || user?.logo)
   const [logoFailed, failed] = useState(false)
+  const [choosePrinter, setChoosePrinter] = useState(false)
   async function print(direct) {
     await document.fonts.ready
     const target = direct ? ref.current : document.querySelector('.zen-paper')
@@ -67,6 +68,11 @@ export function Receipt({ data, number, date, label, config, children, summary }
     )
     if (direct) await printRaster(target, width)
     else window.print()
+  }
+  async function printDirect(kind) {
+    await pairPrinter(kind, Number(config?.hardware?.printerBaudRate) || 9600)
+    setChoosePrinter(false)
+    await print(true)
   }
   const content = (
     <article
@@ -232,10 +238,27 @@ export function Receipt({ data, number, date, label, config, children, summary }
       {label !== 'Cancellation preview' && (
         <div className="dialog-footer receipt-actions flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0 flex-wrap [&_button]:flex [&_button]:justify-center [&_button]:items-center [&_button]:gap-1.5 [&_button]:basis-[120px]">
           {children}
-          <button className="primary" disabled={busy} onClick={() => run(() => print(false))}>
+          {choosePrinter ? (
+            <>
+              <button disabled={busy} onClick={() => run(() => printDirect('usb'))}>
+                Select USB printer
+              </button>
+              <button disabled={busy} onClick={() => run(() => printDirect('serial'))}>
+                Select serial printer
+              </button>
+              <button disabled={busy} onClick={() => { setChoosePrinter(false); run(() => print(false)) }}>
+                Use system print
+              </button>
+            </>
+          ) : (
+          <button className="primary" disabled={busy} onClick={() => {
+            if (thermal && !printerName()) setChoosePrinter(true)
+            else run(() => print(thermal))
+          }}>
             <Printer size={16} />
             {busy ? 'Printing...' : !label ? 'Print Bill' : label === 'REFUND' ? 'Print refund' : 'Print receipt'}
           </button>
+          )}
           {thermal && printerName() && (
             <button disabled={busy} onClick={() => run(() => print(true))}>
               Print to {printerName()}

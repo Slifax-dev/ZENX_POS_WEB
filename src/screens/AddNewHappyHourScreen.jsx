@@ -228,6 +228,7 @@ export default function AddNewHappyHourScreen({
     <section className="retail-panel promotion-editor space-y-6">
       <header className="promotion-editor__header">
         <div>
+          <p className="promotion-editor__eyebrow">PROMOTIONS</p>
           <h2 className="promotion-editor__title">
             {editData ? 'Edit Happy Hour' : 'Create Happy Hour'}
           </h2>
@@ -295,7 +296,7 @@ export default function AddNewHappyHourScreen({
         </div></section>
         {tab === 'happyHours' ? (
           <section className="promotion-card">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="promotion-section-header">
               <div className="promotion-card__heading"><h3>Products in this offer</h3><p>Add each product variant that receives the discount.</p></div>
               <button
                 type="button"
@@ -306,7 +307,7 @@ export default function AddNewHappyHourScreen({
               </button>
             </div>
             {productsRows.map((row, i) => (
-              <div className="mb-3 grid gap-3 md:grid-cols-[1fr_auto]" key={i}>
+              <div className="promotion-product-row" key={i}>
                 <label className="relative block space-y-1 text-sm">
                   <span>Product</span>
                   <input
@@ -355,7 +356,7 @@ export default function AddNewHappyHourScreen({
                   )}
                 </label>
                 <button
-                  className="retail-button self-end"
+                  className="retail-button promotion-row-action"
                   type="button"
                   onClick={() =>
                     remove(
@@ -374,7 +375,7 @@ export default function AddNewHappyHourScreen({
         ) : (
           <section className="promotion-card space-y-4">
             <div className="promotion-card__heading"><h3>Discount groups</h3><p>Set a discount for a category, brand or other group.</p></div>
-            <div className="grid items-end gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+            <div className="promotion-group-editor-row">
               <label className="block space-y-1 text-sm">
                 <span>Group Type</span>
                 <select
@@ -438,7 +439,7 @@ export default function AddNewHappyHourScreen({
             {groups.map((g, i) => (
               <div
                 key={`${g.groupType}-${g.groupId}`}
-                className="flex items-center justify-between rounded-lg bg-[var(--input-bg)] p-3 text-sm"
+                className="promotion-group-row"
               >
                 <span>
                   {GROUP_TYPES.find((x) => x[0] === g.groupType)?.[1]}:{' '}

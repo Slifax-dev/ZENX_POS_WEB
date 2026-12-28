@@ -154,6 +154,7 @@ export default function AddNewBillBusterScreen({
     <section className="retail-panel promotion-editor space-y-6">
       <header className="promotion-editor__header">
         <div>
+          <p className="promotion-editor__eyebrow">PROMOTIONS</p>
           <h2 className="promotion-editor__title">
             {editData ? 'Edit Bill Buster' : 'Create Bill Buster'}
           </h2>
@@ -193,13 +194,8 @@ export default function AddNewBillBusterScreen({
           <StatusField value={status} onChange={setStatus} />
         </div></section>
         <section className="promotion-card">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <div className="promotion-card__heading"><h3>Product rewards</h3><p>Choose free items or a product discount when there is no overall scheme discount.</p></div>
-              <p className="text-xs text-[color:var(--muted-color)]">
-                Leave empty when using a scheme discount percentage.
-              </p>
-            </div>
+          <div className="promotion-section-header">
+            <div className="promotion-card__heading"><h3>Product rewards</h3><p>Add free products or item discounts when no scheme discount is set.</p></div>
             {!Number(discount) && (
               <button
                 type="button"
@@ -214,7 +210,7 @@ export default function AddNewBillBusterScreen({
             rows.map((r, i) => (
               <div
                 key={i}
-                className="mb-3 grid gap-3 rounded-lg bg-[var(--input-bg)] p-3 md:grid-cols-[2fr_1fr_1fr_auto]"
+                className="promotion-reward-row"
               >
                 <label className="relative block space-y-1 text-sm">
                   <span>Product</span>
@@ -268,7 +264,7 @@ export default function AddNewBillBusterScreen({
                   onChange={(v) => update(i, 'discountPercentage', v)}
                 />
                 <button
-                  className="retail-button self-end"
+                  className="retail-button promotion-row-action"
                   type="button"
                   onClick={() => remove(i)}
                 >
