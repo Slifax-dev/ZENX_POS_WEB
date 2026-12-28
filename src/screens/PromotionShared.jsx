@@ -1,7 +1,7 @@
 /* eslint react-refresh/only-export-components: off */
 import { exportToCSV, exportToPDF } from '../modules/exports'
 import { toast } from 'sonner'
-import { useRef, useCallback, useEffect, useState } from 'react'
+import { Fragment, useRef, useCallback, useEffect, useState } from 'react'
 import { postMethod, getMethod } from '../api/axiosInstance'
 import api from '../api/apiServices'
 import './Promotions.css'
@@ -64,12 +64,89 @@ export function usePromotionList(
     },
     [endpoint, listKey]
   )
-  // Fetch the list when the endpoint or its filters change.
+  // Fetch the list when the endpoint or its filters change (typing is debounced).
+  const filterKey = JSON.stringify([search, status, extra])
+  const started = useRef(false)
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load(1)
-  }, [load])
+    const timer = setTimeout(
+      () => {
+        started.current = true
+        load(1)
+      },
+      started.current ? 350 : 0
+    )
+    return () => clearTimeout(timer)
+  }, [load, filterKey])
   return { rows, pagination, page, loading, load }
+}
+
+export const formatDate = (value) => {
+  const m = String(value || '').match(/^(\d{2})-(\d{2})-(\d{4})$/)
+  if (!m) return value || '—'
+  const month = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]
+  return month ? m[1] + ' ' + month + ' ' + m[3] : value
+}
+export const isActive = (row) => Number(row.status) === 1
+
+export function StatusBadge({ text }) {
+  return (
+    <span className={'promotion-badge promotion-badge--' + text.toLowerCase().replace(/[^a-z]/g, '')}>
+      {text}
+    </span>
+  )
+}
+export const serialColumn = (list) => ({
+  label: 'S.No',
+  render: (_, i) => (list.page - 1) * Number(list.pagination.perPage || 10) + i + 1,
+})
+export const dateColumn = (label, key = 'toDate') => ({
+  label,
+  render: (row) => formatDate(row[key]),
+})
+export const statusColumn = (text = (row) => (isActive(row) ? 'Active' : 'In-Active')) => ({
+  label: 'Status',
+  text,
+  render: (row) => <StatusBadge text={text(row)} />,
+})
+
+function Pagination({ pagination, page, load, count }) {
+  const last = Number(pagination?.lastPage || 1)
+  const total = Number(pagination?.total || 0)
+  const perPage = Number(pagination?.perPage || 10)
+  const first = (page - 1) * perPage + 1
+  if (!count && last <= 1) return null
+  const pages = [...new Set([1, page - 1, page, page + 1, last])].filter(
+    (n) => n >= 1 && n <= last
+  )
+  return (
+    <div className="promotion-pagination">
+      <span className="promotion-pagination__info">
+        {total ? `Showing ${first}–${first + count - 1} of ${total}` : `Page ${page} of ${last}`}
+      </span>
+      {last > 1 && (
+        <nav className="promotion-pagination__pages" aria-label="Pages">
+          <button className="retail-button" disabled={page <= 1} onClick={() => load(page - 1)}>
+            Previous
+          </button>
+          {pages.map((n, i) => (
+            <Fragment key={n}>
+              {i > 0 && n - pages[i - 1] > 1 && <span>…</span>}
+              <button
+                className={n === page ? 'retail-primary' : 'retail-button'}
+                aria-current={n === page ? 'page' : undefined}
+                onClick={() => load(n)}
+              >
+                {n}
+              </button>
+            </Fragment>
+          ))}
+          <button className="retail-button" disabled={page >= last} onClick={() => load(page + 1)}>
+            Next
+          </button>
+        </nav>
+      )}
+    </div>
+  )
 }
 
 export function PromotionPage({
@@ -86,6 +163,8 @@ export function PromotionPage({
   pagination,
   page,
   load,
+  rows = [],
+  tabs,
   extraFilters,
   hideSearch,
   actions,
@@ -93,66 +172,25 @@ export function PromotionPage({
   addLabel,
   searchPlaceholder,
 }) {
-  const [exportOpen, setExportOpen] = useState(false)
-  const last = Number(pagination?.lastPage || 1)
   return (
-    <section className="space-y-4">
-      <header className="relative z-30 flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <h2 className="text-xl font-bold">{title}</h2>
-          <p className="text-sm text-[color:var(--muted-color)]">
-            {description}
-          </p>
+    <section className="promotion-page">
+      <header className="promotion-page__header">
+        <div className="promotion-page__title">
+          <h2>{title}</h2>
+          <p>{description}</p>
         </div>
         {actions}
-        {onExport && (
-          <div
-            className="relative"
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget))
-                setExportOpen(false)
-            }}
-            onKeyDown={(e) => e.key === 'Escape' && setExportOpen(false)}
-          >
-            <button
-              className="retail-button"
-              aria-expanded={exportOpen}
-              onClick={() => setExportOpen((open) => !open)}
-            >
-              Export
-            </button>
-            {exportOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 grid min-w-28 gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--dropdown-bg)] p-2 shadow-lg">
-                <button
-                  className="retail-button"
-                  onClick={() => {
-                    setExportOpen(false)
-                    onExport('csv')
-                  }}
-                >
-                  CSV
-                </button>
-                <button
-                  className="retail-button"
-                  onClick={() => {
-                    setExportOpen(false)
-                    onExport('pdf')
-                  }}
-                >
-                  PDF
-                </button>
-              </div>
-            )}
-          </div>
-        )}
         <button className="retail-primary" onClick={onAdd}>
-          {addLabel ? '+ ' + addLabel : 'New ' + title.replace(/s$/, '')}
+          {'+ ' + (addLabel || 'New ' + title.replace(/s$/, ''))}
         </button>
       </header>
-      <div className="retail-panel flex flex-wrap gap-3">
+      {tabs}
+      <div className="retail-panel promotion-filters">
         {!hideSearch && (
           <input
-            className="retail-input min-w-56 flex-1"
+            className="retail-input promotion-filters__search"
+            aria-label="Search"
+            type="search"
             placeholder={searchPlaceholder || 'Search ' + title.toLowerCase()}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -161,17 +199,15 @@ export function PromotionPage({
         )}
         {extraFilters}
         <select
-          className="retail-input w-40"
+          className="retail-input"
+          aria-label="Status filter"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
-          <option value="">Both statuses</option>
+          <option value="">All statuses</option>
           <option value="1">Active</option>
           <option value="0">Inactive</option>
         </select>
-        <button className="retail-button" onClick={() => load(1)}>
-          Search
-        </button>
         <button
           className="retail-button"
           onClick={() => {
@@ -180,56 +216,26 @@ export function PromotionPage({
             onReset?.()
           }}
         >
-          Reset
+          Clear
         </button>
-      </div>
-      <div className="retail-panel overflow-x-auto">
-        {loading ? <p className="p-8 text-center">Loading…</p> : children}
-        {last > 1 && (
-          <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-            <button
-              className="retail-button"
-              disabled={page <= 1}
-              onClick={() => load(1)}
-            >
-              First
+        {onExport && (
+          <div className="promotion-filters__export">
+            <button className="retail-button" disabled={loading || !rows.length} onClick={() => onExport('csv')}>
+              Excel
             </button>
-            <button
-              className="retail-button"
-              disabled={page <= 1}
-              onClick={() => load(page - 1)}
-            >
-              Back
-            </button>
-            {Array.from({ length: last }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                className={n === page ? 'retail-primary' : 'retail-button'}
-                aria-current={n === page ? 'page' : undefined}
-                onClick={() => load(n)}
-              >
-                {n}
-              </button>
-            ))}
-            <span className="px-2 text-sm">
-              Page {page} of {last}
-            </span>
-            <button
-              className="retail-button"
-              disabled={page >= last}
-              onClick={() => load(page + 1)}
-            >
-              Next
-            </button>
-            <button
-              className="retail-button"
-              disabled={page >= last}
-              onClick={() => load(last)}
-            >
-              Last
+            <button className="retail-button" disabled={loading || !rows.length} onClick={() => onExport('pdf')}>
+              PDF
             </button>
           </div>
         )}
+      </div>
+      <div className="retail-panel promotion-list">
+        {loading ? (
+          <p className="promotion-list__loading">Loading…</p>
+        ) : (
+          <div className="promotion-list__scroll">{children}</div>
+        )}
+        <Pagination pagination={pagination} page={page} load={load} count={rows.length} />
       </div>
     </section>
   )
@@ -237,30 +243,25 @@ export function PromotionPage({
 
 export function PromotionTable({ columns, rows, onEdit }) {
   return (
-    <table className="w-full min-w-[680px] text-left text-sm">
+    <table className="promotion-table">
       <thead>
-        <tr className="border-b border-[var(--border-color)]">
+        <tr>
           {columns.map((c) => (
-            <th key={c.label} className="px-3 py-3 font-semibold">
-              {c.label}
-            </th>
+            <th key={c.label}>{c.label}</th>
           ))}
-          <th className="px-3 py-3">Actions</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row, i) => (
-          <tr
-            className="border-b border-[var(--border-color)]/60"
-            key={row.id || i}
-          >
+          <tr key={row.id || i}>
             {columns.map((c) => (
-              <td className="px-3 py-3" key={c.label}>
-                {c.render ? c.render(row, i) : row[c.key] ?? '—'}
+              <td key={c.label}>
+                {c.render ? c.render(row, i) : c.text ? c.text(row, i) : row[c.key] ?? '—'}
               </td>
             ))}
-            <td className="px-3 py-3">
-              <button className="retail-link" onClick={() => onEdit(row)}>
+            <td>
+              <button className="retail-button promotion-table__edit" onClick={() => onEdit(row)}>
                 Edit
               </button>
             </td>
@@ -268,10 +269,7 @@ export function PromotionTable({ columns, rows, onEdit }) {
         ))}
         {!rows.length && (
           <tr>
-            <td
-              className="p-8 text-center text-[color:var(--muted-color)]"
-              colSpan={columns.length + 1}
-            >
+            <td className="promotion-table__empty" colSpan={columns.length + 1}>
               No records found
             </td>
           </tr>
@@ -300,10 +298,10 @@ export function Modal({ title, close, children, wide = false }) {
         if (e.clientX < box.left || e.clientX > box.right ||
             e.clientY < box.top || e.clientY > box.bottom) close()
       }}
-      className={'rounded-2xl bg-[var(--panel-bg)] text-[var(--text-color)] px-5 pb-5 shadow-2xl ' +
+      className={'rounded-2xl bg-[var(--dropdown-bg)] text-[var(--text-color)] px-5 pb-5 shadow-2xl ' +
         (wide ? 'w-5xl' : 'w-3xl')}
     >
-      <div className="sticky top-0 z-10 mb-4 flex items-center justify-between gap-3 bg-[var(--panel-bg)] py-4">
+      <div className="sticky top-0 z-10 mb-4 flex items-center justify-between gap-3 bg-[var(--dropdown-bg)] py-4">
         <h3 className="text-lg font-bold">{title}</h3>
         <button type="button" className="retail-button shrink-0" onClick={close}>
           Close
@@ -352,24 +350,95 @@ export function StatusField({ value, onChange }) {
     </label>
   )
 }
-export function useProducts() {
-  const [products, setProducts] = useState([])
+export const clampPercent = (value) => (Number(value) > 100 ? '100' : value)
+
+// Type to search; pick a result from the list under the field.
+export function ProductSearch({ label, name, meta, onChoose, onClear }) {
+  const [query, setQuery] = useState('')
+  const [items, setItems] = useState(null)
   const latest = useRef(0)
-  const searchProducts = async (query) => {
+  useEffect(() => {
     const id = ++latest.current
-    setProducts([])
-    if (!query.trim()) return
-    try {
-      const res = await postMethod(api.zenxposSearchProducts, {
-        searchStr: query,
-      })
-      if (id === latest.current && res?.success) setProducts(res.data || [])
-    } catch (e) {
-      if (id === latest.current) toast.error(e.message)
-    }
-  }
-  return { products, searchProducts }
+    const text = query.trim()
+    if (text.length < 2) return
+    const timer = setTimeout(async () => {
+      try {
+        const res = await postMethod(api.zenxposSearchProducts, { searchStr: text })
+        if (!res?.success) throw Error(res?.message || 'Could not search products')
+        if (id === latest.current) setItems(res.data || [])
+      } catch (e) {
+        if (id === latest.current) {
+          setItems([])
+          toast.error(e.response?.data?.message || e.message)
+        }
+      }
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [query])
+  if (name)
+    return (
+      <div className="promotion-product">
+        <span className="promotion-product__label">{label}</span>
+        <div className="promotion-product__selected">
+          <div>
+            <strong>{name}</strong>
+            {meta && <small>{meta}</small>}
+          </div>
+          <button type="button" className="retail-button" onClick={onClear}>
+            Change
+          </button>
+        </div>
+      </div>
+    )
+  return (
+    <div className="promotion-product">
+      <label className="promotion-product__label">
+        {label}
+        <input
+          type="text"
+          className="retail-input"
+          placeholder="Type product name or code"
+          autoComplete="off"
+          value={query}
+          onChange={(e) => {
+            latest.current++
+            setItems(null)
+            setQuery(e.target.value)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault()
+            if (e.key === 'Escape') setQuery('')
+          }}
+        />
+      </label>
+      {query.trim().length >= 2 && (
+        <div className="promotion-product__results">
+          {!items && <p>Searching…</p>}
+          {items && !items.length && <p>No products found</p>}
+          {items?.map((p) => (
+            <button
+              type="button"
+              key={p.productId + '-' + p.variantId}
+              onClick={() => {
+                setQuery('')
+                setItems(null)
+                onChoose(p)
+              }}
+            >
+              <strong>{p.productFullName}</strong>
+              <span>
+                {[p.productCode, p.eanCode, p.packSize, p.salePrice != null && '₹' + p.salePrice]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
+
 export function useGroupOptions() {
   const [options, setOptions] = useState([])
   const latest = useRef(0)
@@ -390,18 +459,13 @@ export function useGroupOptions() {
   }
   return { options, load }
 }
-export function exportRows(filename, rows, format = 'csv', title) {
+export function exportRows(filename, rows, columns, format = 'csv', title) {
   if (!rows.length) return
-  const keys = [...new Set(rows.flatMap(Object.keys))]
-  const values = rows.map((row) =>
-    keys.map((k) =>
-        row[k] && typeof row[k] === 'object'
-          ? JSON.stringify(row[k])
-          : row[k] ?? ''
-    )
+  const keys = columns.map((c) => c.label)
+  const values = rows.map((row, i) =>
+    columns.map((c) => (c.text ? c.text(row, i) : c.render ? c.render(row, i) : row[c.key]) ?? '')
   )
-  const name = filename.replace(/\.csv$/i, '')
-  if (format === 'pdf') exportToPDF(values, keys, name, title || name)
-  else exportToCSV(values, keys, name)
+  if (format === 'pdf') exportToPDF(values, keys, filename, title || filename)
+  else exportToCSV(values, keys, filename)
 }
 export { api, postMethod, getMethod }

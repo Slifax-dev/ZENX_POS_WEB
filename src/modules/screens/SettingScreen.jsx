@@ -644,7 +644,8 @@ export default function SettingScreen() {
     try {
       setLoading(true);
       const response = await getMethod(ApiServices.zenxposIntegrations);
-      setIntegrations(response?.data ?? []);
+      // Payment Integrations lists payment gateways only (Invoice Vision lives in Purchase → GRN).
+      setIntegrations((response?.data ?? []).filter(item => !item.category || item.category === 'payment_gateway'));
     } catch (e) {
       Toast.show({ type: 'error', text1: 'Unable to load integrations', text2: e?.response?.data?.errors ?? e.message });
     } finally { setLoading(false); }

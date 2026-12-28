@@ -53,10 +53,10 @@ const panel = 'retail-panel min-w-0 space-y-3 p-5'
 const subtle = 'text-sm opacity-75'
 const button =
   'rounded-xl border border-[var(--border-color)] bg-[var(--input-bg)] px-4 py-2 text-sm font-medium hover:bg-[var(--card-hover)] disabled:opacity-50'
-const note =
-  'A new plan starts the day ZenxPOS confirms it and runs for 12 months. Days left on your current plan are not carried forward.'
+const noteFor = (paid) =>
+  `A new plan starts the day ${paid ? 'it is paid' : 'ZenxPOS confirms it'} and runs for 12 months. Days left on your current plan are not carried forward.`
 
-function Plans({ data, change }) {
+function Plans({ data, change, choose, payNow }) {
   const {
     planRequest: request,
     subscriptionPlan: current,
@@ -91,7 +91,9 @@ function Plans({ data, change }) {
             {current ? 'Plans' : 'Choose a plan'}
           </h2>
           <p className={subtle}>
-            {canRequestPlan
+            {payNow && canRequestPlan
+              ? 'Pay for a new plan here and it starts today, for 12 months.'
+              : canRequestPlan
               ? 'Choose a plan and ZenxPOS will confirm it with you.'
               : 'Ask your store’s primary admin to change the plan.'}
           </p>
@@ -135,7 +137,7 @@ function Plans({ data, change }) {
                     <b>Requested · ZenxPOS will confirm</b>
                   ) : (
                     canRequestPlan && (
-                      <button className="primary" onClick={() => change(plan)}>
+                      <button className="primary" onClick={() => choose(plan)}>
                         {actionLabel(plan, current)}
                       </button>
                     )
@@ -151,7 +153,7 @@ function Plans({ data, change }) {
                 </p>
               )
             )}
-          {current && canRequestPlan && <p className={subtle}>{note}</p>}
+          {current && canRequestPlan && <p className={subtle}>{noteFor(prices)}</p>}
         </section>
       )}
     </>
@@ -202,7 +204,7 @@ export default function Subscription({ renew }) {
     const message = plan
       ? actionLabel(plan, data.subscriptionPlan) +
         '? ZenxPOS will contact you to confirm payment. ' +
-        note
+        noteFor(false)
       : 'Cancel your request for ' + data.planRequest.planName + '?'
     if (!window.confirm(message)) return
     run(async () => {
@@ -215,6 +217,22 @@ export default function Subscription({ renew }) {
       refresh()
     })
   }
+  // With prices shown, a store on a plan pays for another plan here and it starts today; with
+  // prices hidden (or no plan yet) the choice goes to ZenxPOS as a request.
+  const current = data?.subscriptionPlan ?? null
+  const payNow = Boolean(current) && data?.planDisplay === 'show'
+  const buy = (plan) => renew({ ...plan, label: actionLabel(plan, current) })
+  const choose = (plan) => (payNow ? buy(plan) : change(plan))
+  const nextPlan =
+    payNow && data.canRequestPlan
+      ? (data.plans || [])
+          .filter(
+            (plan) =>
+              plan.id !== current.id &&
+              Number(plan.offerPrice) > Number(current.offerPrice)
+          )
+          .sort((a, b) => a.offerPrice - b.offerPrice)[0]
+      : null
   function download(invoice) {
     run(async () => {
       const { data: blob } = await client.get(
@@ -268,8 +286,13 @@ export default function Subscription({ renew }) {
         >
           <RefreshCw size={18} />
         </button>
+        {nextPlan && (
+          <button className={button} onClick={() => buy(nextPlan)}>
+            Upgrade to {nextPlan.name}
+          </button>
+        )}
         <div>
-          <button className="primary" onClick={renew}>
+          <button className="primary" onClick={() => renew(null)}>
             Renew plan
           </button>
         </div>
@@ -281,12 +304,26 @@ export default function Subscription({ renew }) {
             {data.subscriptionPlan?.name || plan?.label}
           </b>
           {data.subscriptionPlan && <p>{plan?.label} billing</p>}
-          {plan && (
-            <p>
-              {money(plan.amount)}{' '}
-              {plan.months && ' / ' + plan.months + ' months'} · incl.{' '}
-              {plan.gstPercent}% GST
-            </p>
+          {current && data.planDisplay !== 'show' ? (
+            <p>Contact ZenxPOS for plan pricing</p>
+          ) : data.planPrice ? (
+            <>
+              <p>
+                <b className="text-xl">{money(data.planPrice.monthly)}</b> / month
+              </p>
+              <p>
+                {money(data.planPrice.total)} for {data.planPrice.months} months
+                · incl. {data.planPrice.gstPercent}% GST
+              </p>
+            </>
+          ) : (
+            plan && (
+              <p>
+                {money(plan.amount)}{' '}
+                {plan.months && ' / ' + plan.months + ' months'} · incl.{' '}
+                {plan.gstPercent}% GST
+              </p>
+            )
           )}
           <span
             className="inline-block rounded-full px-3 py-1 text-xs font-bold"
@@ -344,7 +381,7 @@ export default function Subscription({ renew }) {
           ))}
         </section>
       </div>
-      <Plans data={data} change={change} />
+      <Plans data={data} change={change} choose={choose} payNow={payNow} />
       {(addOns?.whatsapp || addOns?.ai) && (
         <section className={panel}>
           <h2 className="font-bold">Charged separately</h2>

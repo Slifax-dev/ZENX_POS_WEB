@@ -39,7 +39,7 @@ const output = await build({
  }
  const tea={productId:4,variantId:101,productFullName:'Tea',salePrice:100,packSize:'500 g'}
  if(url==='api/searchProducts')return Promise.resolve({success:true,data:[tea]})
- if(['api/searchItemWiseDiscount','api/searchPurchaseWiseDiscount'].includes(url))return Promise.resolve({success:true,data:[{...tea,id:42,fromDate:'01-12-2026',toDate:'01-12-2026',status:1,purchaseQty:2,discountPercentage:10,discounts:[{id:5,purchaseQty:2,salePrice:80}]}]})
+ if(['api/searchItemWiseDiscount','api/searchPurchaseWiseDiscount'].includes(url))return Promise.resolve({success:true,data:[{...tea,id:42,fromDate:'01-12-2026',toDate:'02-12-2026',status:1,purchaseQty:2,discountPercentage:10,discounts:[{id:5,purchaseQty:2,salePrice:80}]}]})
  if(['api/updateItemWiseDiscount','api/updatePurchaseWiseDiscount'].includes(url)){window.lastOffer=body;return Promise.resolve({success:true})}
  if(url==='api/ai/run/offerIdeas'){window.ideaCalls=1;return Promise.resolve({success:true,data:{result:{headline:'Mock ideas',sections:[]}}})}
  if(!url)throw Error('Missing endpoint')

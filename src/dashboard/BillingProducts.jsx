@@ -58,7 +58,7 @@ export function VariantPicker({ variants, close, select }) {
 }
 
 export function ProductMatches({ rows, select }) {
-  if (!rows.length) return <p className="p-2">No products found</p>
+  if (!rows.length) return <p className="matches-note">No products found</p>
   return rows.map((item, index) => {
     const pack = formatPackSizeWithUnit(item.packSize, item.unitTypeName)
     const hsn = item.hsnCode ?? item.hsn_code ?? item.hsn

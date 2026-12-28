@@ -1,17 +1,246 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from '../../native';
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from '../../native';
 import {  useFocusEffect, useNavigation, useRoute  } from '../../browser'
 import {  useSafeAreaInsets  } from '../../browser'
 import ApiServices from '../../../api/apiServices'
+import { CashfreeCheckoutModal, Icon } from '../../browser'
+import { usePurchaseAccess } from '../../services/PurchaseAccess'
 import { costPriceOf, editLine, lineExtras, lineValue, money, PURCHASE, qty, STATUS, sumValues, todayText, toNumber, useIsAdmin, usePurchaseApi, useStore } from '../../purchase/api';
 import { discViewColumn, inputColumn, productColumn, qtyViewColumn, rateColumn, removeColumn } from '../../purchase/lineColumns';
 import { grnHtml, sharePdf } from '../../purchase/documents';
-import { backFromView, Badge, Btn, C, Card, CellInput, Choice, DateField, Detail, Field, Info, purchaseListStyles as listStyles, PurchaseProductEntry, PurchaseViewSection, purchaseViewStyles as viewStyles, ReasonModal, Screen, Select, styles, supplierGstinColumn, Table, toastError, toastOk, Toolbar, Totals, useSupplierOptions, usePurchaseBack, useCanOpen, usePurchaseEntryFocus } from '../../purchase/ui';
+import { backFromView, Badge, Btn, C, Card, CellInput, Choice, DateField, Detail, Empty, Field, FormHeader, Info, LinesSummary, purchaseListStyles as listStyles, PurchaseProductEntry, PurchaseViewSection, purchaseViewStyles as viewStyles, ReasonModal, Screen, Select, styles, supplierGstinColumn, Table, toastError, toastOk, Toolbar, Totals, useSupplierOptions, usePurchaseBack, useCanOpen, usePurchaseEntryFocus } from '../../purchase/ui';
 
 const STATUSES = [{ value: '', label: 'All' }, { value: 'draft', label: 'Draft' }, { value: 'pending', label: 'Pending invoice' }, { value: 'posted', label: 'Posted' }, { value: 'cancelled', label: 'Cancelled' }];
 const listStatus = value => value ? <View><Badge status={value} label={STATUS[value]?.label || String(value).replace(/_/g, ' ')} /></View> : '—';
 
-function GrnList({ initial, onOpen, onNew }) {
+// RiskEdge Invoice Vision: the owner photographs or uploads supplier bills there, and each exported
+// bill comes back here to review and save as a GRN. Shown only when super admin has switched it on.
+function useInvoiceVisionBills() {
+  const api = usePurchaseApi();
+  const [state, setState] = useState({ enabled: false, rows: [], loading: true, error: null });
+  const load = useCallback(async () => {
+    setState(current => ({ ...current, loading: true, error: null }));
+    try {
+      const data = await api.get(PURCHASE.imports);
+      setState({ enabled: !!data?.enabled, requested: !!data?.requested, rows: data?.rows || [], credits: data?.credits || null, loading: false, error: null });
+    } catch (error) { setState(current => ({ ...current, loading: false, error })); }
+  }, [api]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  return { ...state, reload: load };
+}
+
+function useOpenInvoiceVision() {
+  const api = usePurchaseApi();
+  const [opening, setOpening] = useState(false);
+  const open = async () => {
+    if (opening) return;
+    setOpening(true);
+    const tab = window.open('', '_blank');
+    try {
+      // A one-time sign-in link: it works once, for 60 seconds, so it is opened at once and not kept.
+      const response = await api.post(PURCHASE.invoiceVisionLaunch);
+      if (tab) { tab.opener = null; tab.location.replace(response.data.url); }
+      else window.location.assign(response.data.url);
+    } catch (error) { tab?.close(); toastError('Invoice Vision', error, 'Could not open Invoice Vision.'); }
+    finally { setOpening(false); }
+  };
+  return { open, opening };
+}
+
+// Invoice Vision credits (set by ZenxPOS super admin): free bills each month, then each bill is
+// paid from the store's Invoice Vision wallet. Only a store admin tops it up.
+const creditLine = credits => credits ? [
+  credits.quota ? `${credits.freeRemaining} of ${credits.quota} free bills left in ${credits.month}` : 'No free bills',
+  `wallet ${money(credits.wallet)}`,
+  `${money(credits.price)} per extra bill`,
+].join(' · ') : '';
+const WALLET_TYPES = { topup: 'Top-up', bill: 'Bill read', adjustment: 'Adjustment by ZenxPOS' };
+const TOPUP_AMOUNTS = [200, 500, 1000, 2000];
+
+function InvoiceVisionWallet({ visible, onClose, onChanged }) {
+  const api = usePurchaseApi();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [amount, setAmount] = useState('500');
+  const [starting, setStarting] = useState(false);
+  const [checkout, setCheckout] = useState(null);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try { setData(await api.get(PURCHASE.invoiceVisionWallet)); }
+    catch (error) { toastError('Invoice Vision wallet', error, 'Could not load the wallet.'); }
+    finally { setLoading(false); }
+  }, [api]);
+  useEffect(() => { if (visible) load(); }, [visible, load]);
+  const credits = data?.credits;
+  const startTopup = async () => {
+    const value = Number(amount), min = credits?.topup?.min ?? 100, max = credits?.topup?.max ?? 50000;
+    if (!Number.isInteger(value) || value < min || value > max) { toastError('Top up', null, `Enter a whole amount between ₹${min} and ₹${max}.`); return; }
+    setStarting(true);
+    try { setCheckout((await api.post(PURCHASE.invoiceVisionTopup, { amount: value }))?.data); }
+    catch (error) { toastError('Top up', error, 'Could not start the payment.'); }
+    finally { setStarting(false); }
+  };
+  const verify = useCallback(async orderId => (await api.post(PURCHASE.invoiceVisionVerify, { orderId }))?.data, [api]);
+  const onPaid = async result => {
+    setCheckout(null);
+    toastOk('Invoice Vision wallet', `Topped up. Balance ${money(result?.wallet)}${result?.billsPaid ? `; ${result.billsPaid} waiting ${result.billsPaid === 1 ? 'bill' : 'bills'} paid` : ''}.`);
+    await load();
+    onChanged?.();
+  };
+  return (
+    <>
+    <Modal visible={visible && !checkout} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View style={[styles.sheet, walletStyles.sheet]}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>Invoice Vision wallet</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose}><Icon name="close" size={22} color={C.muted} /></TouchableOpacity>
+          </View>
+          {loading && !data ? <ActivityIndicator color={C.primary} style={walletStyles.loading} /> : null}
+          {credits ? (
+            <ScrollView style={walletStyles.body} contentContainerStyle={walletStyles.bodyContent}>
+              <View style={walletStyles.metrics}>
+                <View style={walletStyles.metric}><Text style={styles.cell}>{`Free bills · ${credits.month}`}</Text><Text style={walletStyles.value}>{`${credits.freeRemaining} of ${credits.quota} left`}</Text></View>
+                <View style={walletStyles.metric}><Text style={styles.cell}>Wallet</Text><Text style={walletStyles.value}>{money(credits.wallet)}</Text></View>
+                <View style={walletStyles.metric}><Text style={styles.cell}>Each extra bill</Text><Text style={walletStyles.value}>{money(credits.price)}</Text></View>
+              </View>
+              <Text style={styles.cell}>Each supplier bill Invoice Vision sends here uses one free bill, then {money(credits.price)} from this wallet. Free bills renew on the 1st of every month.</Text>
+              {credits.due ? <Text style={[styles.cell, { color: C.danger }]}>{`${credits.due} ${credits.due === 1 ? 'bill is' : 'bills are'} waiting for payment (${money(credits.dueAmount)}). ${credits.due === 1 ? 'It opens' : 'They open'} as soon as the wallet covers ${credits.due === 1 ? 'it' : 'them'}.`}</Text> : null}
+              {credits.canTopUp && credits.onlinePayment ? (
+                <View style={walletStyles.topup}>
+                  <Text style={styles.cellStrong}>Top up</Text>
+                  <Choice options={TOPUP_AMOUNTS.map(value => ({ value: String(value), label: `₹${value}` }))} value={amount} onChange={setAmount} />
+                  <View style={walletStyles.topupRow}>
+                    <Field label="Amount (₹)" value={amount} onChangeText={text => setAmount(text.replace(/\D/g, ''))} keyboardType="number-pad" style={walletStyles.amount} />
+                    <Btn label="Pay online" icon="credit-card-outline" busy={starting} onPress={startTopup} />
+                  </View>
+                </View>
+              ) : (
+                <Text style={styles.cell}>{credits.canTopUp ? 'Online payment is not available right now. Contact ZenxPOS support to add money to this wallet.' : 'Only your store admin can top up this wallet.'}</Text>
+              )}
+              <Text style={styles.cellStrong}>Wallet history</Text>
+              {(data?.transactions || []).length ? data.transactions.map(row => (
+                <View key={row.id} style={walletStyles.row}>
+                  <View style={walletStyles.rowText}>
+                    <Text style={styles.cell}>{WALLET_TYPES[row.type] || row.type}{row.note && row.type !== 'topup' ? ` · ${row.note}` : ''}</Text>
+                    <Text style={[styles.cell, { color: C.muted }]}>{new Date(row.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+                  </View>
+                  <Text style={[styles.cellStrong, row.amount < 0 ? walletStyles.debit : walletStyles.credit]}>{row.amount < 0 ? money(row.amount) : `+${money(row.amount)}`}</Text>
+                </View>
+              )) : <Text style={styles.cell}>No wallet activity yet.</Text>}
+            </ScrollView>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
+    <CashfreeCheckoutModal checkout={checkout} title="Top up Invoice Vision wallet" verify={verify} onPaid={onPaid} onClose={() => { setCheckout(null); load(); }} />
+    </>
+  );
+}
+
+function InvoiceVisionBar({ bills, onBills }) {
+  const api = usePurchaseApi();
+  const isAdmin = useIsAdmin();
+  const { can } = usePurchaseAccess();
+  const { open, opening } = useOpenInvoiceVision();
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const count = bills.rows.length;
+  const credits = bills.credits;
+  // Switched on by super admin but RiskEdge is still being set up: free bills and the wallet show,
+  // so the store can top up before its first bill.
+  const settingUp = !bills.enabled && !!credits?.enabled;
+  // Not switched on: the store's primary admin can ask ZenxPOS support to add it.
+  if (!bills.enabled && !count && !settingUp) {
+    if (!isAdmin || bills.loading || bills.error) return null;
+    const ask = async () => {
+      setAsking(true);
+      try { await api.post(PURCHASE.invoiceVisionRequest, { notes: 'Requested from Purchase > GRN.' }); setAsked(true); toastOk('Invoice Vision', 'Request sent. ZenxPOS support will switch it on for your store.'); }
+      catch (error) { toastError('Invoice Vision', error, 'Could not send the request.'); }
+      finally { setAsking(false); }
+    };
+    const waiting = asked || bills.requested;
+    return (
+      <View style={visionStyles.bar}>
+        <View style={visionStyles.barText}>
+          <Text style={styles.cellStrong}>Invoice Vision (add-on)</Text>
+          <Text style={styles.cell} numberOfLines={2}>{waiting ? 'Requested. ZenxPOS support will switch it on for your store.' : 'Read supplier bills from photos or PDFs and save them as GRNs without typing.'}</Text>
+        </View>
+        {waiting ? null : <Btn label="Ask to switch on" kind="secondary" icon="email-fast-outline" busy={asking} onPress={ask} />}
+      </View>
+    );
+  }
+  return (
+    <View style={visionStyles.bar}>
+      <View style={visionStyles.barText}>
+        <Text style={styles.cellStrong}>Invoice Vision</Text>
+        <Text style={styles.cell} numberOfLines={2}>{count ? `${count} supplier ${count === 1 ? 'bill' : 'bills'} read from photos or PDFs, ready to review.` : settingUp ? 'Switched on for your store. ZenxPOS support is finishing the set-up; Open Invoice Vision appears here when it is ready.' : 'Upload supplier bills as photos or PDFs; they come back here ready to save as GRNs.'}</Text>
+        {credits?.enabled ? <Text style={[styles.cell, !credits.canOpen && { color: C.danger }]} numberOfLines={2}>{credits.canOpen ? creditLine(credits) : `No free bills or wallet money left (${creditLine(credits)}). Top up the wallet to read more bills.`}</Text> : null}
+      </View>
+      {count ? <Btn label={`Review bills (${count})`} kind="secondary" icon="file-document-multiple-outline" onPress={onBills} /> : null}
+      {credits?.enabled ? <Btn label="Wallet" kind="secondary" icon="wallet-outline" onPress={() => setWalletOpen(true)} /> : null}
+      {bills.enabled && can('GrnScreen', 'add') ? <Btn label="Open Invoice Vision" icon="text-recognition" busy={opening} onPress={open} /> : null}
+      <InvoiceVisionWallet visible={walletOpen} onClose={() => setWalletOpen(false)} onChanged={bills.reload} />
+    </View>
+  );
+}
+
+const flagText = row => (row.flags || []).map(flag => flag.text).join(' ');
+function BillList({ onOpen, onBack }) {
+  const api = usePurchaseApi();
+  const bills = useInvoiceVisionBills();
+  const { open, opening } = useOpenInvoiceVision();
+  const [openingId, setOpeningId] = useState(null);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const pick = async row => {
+    if (openingId) return;
+    setOpeningId(row.id);
+    try { onOpen(await api.get(PURCHASE.import(row.id))); }
+    catch (error) {
+      toastError('Invoice Vision', error, 'Could not open the bill.');
+      // Waiting for payment: show the wallet so a store admin can top up.
+      if (error?.response?.status === 402) { setWalletOpen(true); bills.reload(); }
+    }
+    finally { setOpeningId(null); }
+  };
+  return (
+    <View style={listStyles.screen}>
+      <View style={visionStyles.bar}>
+        <View style={visionStyles.barText}>
+          <Text style={styles.cellStrong}>Bills from Invoice Vision</Text>
+          <Text style={styles.cell}>Tap a bill to check the supplier and products, then save it as a GRN. Stock changes only when the GRN is posted.</Text>
+        </View>
+        <Btn label="Back" kind="secondary" icon="arrow-left" onPress={onBack} />
+        {bills.credits ? <Btn label="Wallet" kind="secondary" icon="wallet-outline" onPress={() => setWalletOpen(true)} /> : null}
+        {bills.enabled ? <Btn label="Open Invoice Vision" icon="text-recognition" busy={opening} onPress={open} /> : null}
+      </View>
+      {bills.credits ? <Text style={[styles.cell, visionStyles.credits, !bills.credits.canOpen && { color: C.danger }]}>{creditLine(bills.credits)}</Text> : null}
+      <InvoiceVisionWallet visible={walletOpen} onClose={() => setWalletOpen(false)} onChanged={bills.reload} />
+      {bills.error ? <Text style={[styles.cell, visionStyles.error]}>{bills.error?.response?.data?.errors || 'Could not load the bills.'}</Text> : null}
+      <View style={listStyles.table}>
+        <Table rows={bills.rows} numbered="Sl No" loading={bills.loading && !bills.rows.length} onRowPress={pick}
+          empty={bills.error ? 'Could not load the bills.' : 'No bills to review. Bills you export from Invoice Vision appear here.'}
+          columns={[
+            { key: 'draft', title: 'Draft', width: 120, keep: true, render: row => openingId === row.id ? <ActivityIndicator color={C.primary} /> : <Text style={styles.cellStrong}>{row.draftNumber}</Text> },
+            { key: 'supplier', title: 'Supplier', minWidth: 130, flex: 2, keep: true, render: row => (
+              <View>
+                <Text numberOfLines={2} style={styles.cell}>{row.supplierName}</Text>
+                {!row.supplierId ? <Text style={[styles.cell, { color: C.danger }]}>Not in your suppliers</Text> : null}
+              </View>
+            ) },
+            { key: 'bill', title: 'Supplier invoice', minWidth: 110, priority: 2, render: row => [row.supplierInvoiceNo, row.supplierInvoiceDate].filter(Boolean).join(' · ') },
+            { key: 'lines', title: 'Lines', width: 56, align: 'right', priority: 4, render: row => qty(row.lineCount) },
+            { key: 'amount', title: 'Bill total', width: 104, align: 'right', priority: 1, render: row => <Text style={styles.cellStrong}>{money(row.grandTotal)}</Text> },
+            { key: 'check', title: 'To check', minWidth: 160, flex: 2, priority: 3, render: row => row.charge === 'due' ? <Text style={[styles.cell, { color: C.danger }]} numberOfLines={3}>{`Payment due ${money(row.chargeAmount)}. Top up the wallet to open it.`}</Text> : row.flags?.length ? <Text style={[styles.cell, { color: C.danger }]} numberOfLines={3}>{flagText(row)}</Text> : <Text style={styles.cell}>Ready</Text> },
+          ]} />
+      </View>
+    </View>
+  );
+}
+
+function GrnList({ initial, onOpen, onNew, onBills }) {
+  const bills = useInvoiceVisionBills();
   const api = usePurchaseApi();
   const { suppliers, options: supplierOptions } = useSupplierOptions();
   const [rows, setRows] = useState([]);
@@ -45,6 +274,7 @@ function GrnList({ initial, onOpen, onNew }) {
         statuses={STATUSES} status={status} onStatus={setStatus}
         extra={<Select value={supplierId} options={supplierOptions} placeholder="All suppliers" allowClear onChange={setSupplierId} style={listStyles.supplierFilter} />}
         onNew={onNew} newLabel="New GRN" />
+      <InvoiceVisionBar bills={bills} onBills={onBills} />
       <View style={listStyles.table}>
         <Table virtualized numbered="Sl No" rows={rows} loading={loading && !rows.length} onRowPress={row => onOpen(row.id)} empty="No goods receipts."
           onEndReached={() => { if (!loading && rows.length < meta.total) load(meta.page + 1); }}
@@ -82,6 +312,21 @@ const fromProduct = product => withExtras({
   salePrice: product.salePrice ?? product.sale_price ?? null,
 });
 
+// A line read from an Invoice Vision bill. Its figures are the bill's; the product details are ours.
+const fromBillLine = (line, index) => withExtras({
+  key: `bill-${index}`, poLineId: null, variantId: line.variantId, productName: line.product.productName, productCode: line.product.productCode, packSize: line.product.packSize,
+  hsn: line.product.hsn, eanCode: line.product.eanCode, variantCode: line.product.variantCode, baseUnit: line.product.baseUnit,
+  poQty: null, previouslyReceived: null, pending: null, poRate: null, taxPercent: line.product.taxPercent,
+  receivedQty: String(line.receivedQty), rejectedQty: '0', rejectionReason: '', freeQty: String(line.freeQty || 0), rate: String(line.rate ?? 0), mrp: String(line.mrp ?? line.product.mrp ?? 0),
+  salePrice: line.product.salePrice == null ? '' : String(line.product.salePrice), discountPercent: String(line.discountPercent || 0),
+  batchNo: line.batchNo || '', expiryDate: line.expiryDate || '', purchaseUnit: null, caseQty: 1,
+});
+// The bill's figures for a product the owner picked for an unmatched line.
+const withBillFigures = (staged, billLine) => withExtras({
+  ...staged, receivedQty: String(billLine.receivedQty), freeQty: String(billLine.freeQty || 0), rate: String(billLine.rate ?? staged.rate),
+  ...(billLine.mrp ? { mrp: String(billLine.mrp) } : {}), discountPercent: String(billLine.discountPercent || 0), batchNo: billLine.batchNo || '', expiryDate: billLine.expiryDate || '',
+});
+
 function linePriceError(line) {
   const prices = [
     ['Basic Cost', line.rate],
@@ -105,21 +350,26 @@ function linePriceError(line) {
   return null;
 }
 
-function GrnEditor({ grn, initialPoId, onDone, onCancel }) {
+function GrnEditor({ grn, bill, initialPoId, onDone, onCancel }) {
   const api = usePurchaseApi();
   const isAdmin = useIsAdmin();
   const { suppliers, options: supplierOptions } = useSupplierOptions();
   const { height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
-  const [source, setSource] = useState(grn ? (grn.poId ? 'po' : 'direct') : 'po');
+  const [source, setSource] = useState(grn ? (grn.poId ? 'po' : 'direct') : bill ? 'direct' : 'po');
+  const draft = bill?.grnDraft;
   const [openPos, setOpenPos] = useState([]);
   const [head, setHead] = useState(() => ({
-    poId: grn?.poId ? String(grn.poId) : initialPoId || null, supplierId: grn?.supplier ? String(grn.supplier.id) : null, date: grn?.date || todayText(),
+    poId: grn?.poId ? String(grn.poId) : initialPoId || null, supplierId: grn?.supplier ? String(grn.supplier.id) : draft?.supplierId ? String(draft.supplierId) : null, date: grn?.date || todayText(),
     updateProductMasterPrices: grn?.updateProductMasterPrices ?? (grn == null),
-    invoiceAvailable: grn?.invoiceAvailable ?? false, supplierInvoiceNo: grn?.supplierInvoiceNo || '', supplierInvoiceDate: grn?.supplierInvoiceDate || '',
-    vehicleNo: grn?.vehicleNo || '', remarks: grn?.remarks || '', creditNoteExpected: grn?.creditNoteExpected ?? false, excessReason: grn?.excessReason || '',
+    invoiceAvailable: grn?.invoiceAvailable ?? !!draft, supplierInvoiceNo: grn?.supplierInvoiceNo || draft?.supplierInvoiceNo || '', supplierInvoiceDate: grn?.supplierInvoiceDate || draft?.supplierInvoiceDate || '',
+    vehicleNo: grn?.vehicleNo || (draft?.vehicleNo || '').toUpperCase().slice(0, 30), remarks: grn?.remarks || draft?.remarks || '', creditNoteExpected: grn?.creditNoteExpected ?? false, excessReason: grn?.excessReason || '',
   }));
-  const [lines, setLines] = useState(() => (grn?.lines || []).map(line => withExtras({
+  // Bill lines that matched no product: the owner picks the product for each (tap the line, then search).
+  const [billLines, setBillLines] = useState(() => (draft?.lines || []).map((line, index) => ({ ...line, index })).filter(line => !line.variantId || !line.product));
+  const [billLineIndex, setBillLineIndex] = useState(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [lines, setLines] = useState(() => draft ? draft.lines.flatMap((line, index) => (line.variantId && line.product ? [fromBillLine(line, index)] : [])) : (grn?.lines || []).map(line => withExtras({
     key: String(line.id), poLineId: line.poLineId ? String(line.poLineId) : null, variantId: line.variantId, productName: line.productName, productCode: line.productCode, packSize: line.packSize, ...codes(line), purchaseUnit: line.purchaseUnit, caseQty: line.caseQty,
     poQty: line.poQty, previouslyReceived: null, pending: null, poRate: line.poRate, taxPercent: line.taxPercent, receivedQty: String(line.receivedQty), rejectedQty: String(line.rejectedQty),
     rejectionReason: line.rejectionReason || '', freeQty: String(line.freeQty), rate: String(line.rate), mrp: String(line.mrp), discountPercent: String(line.discountPercent), batchNo: line.batchNo || '', expiryDate: line.expiryDate || '',
@@ -157,8 +407,9 @@ function GrnEditor({ grn, initialPoId, onDone, onCancel }) {
     changeEditableRow(null);
     setHead(current => ({ ...current, poId: null, supplierId: null }));
   };
+  const activeBillLine = billLines.find(line => line.index === billLineIndex) || null;
   const pickProduct = async product => {
-    const line = fromProduct(product);
+    const line = activeBillLine ? { ...withBillFigures(fromProduct(product), activeBillLine), key: `bill-${activeBillLine.index}` } : fromProduct(product);
     setStagedLine(line);
     if (String(line.salePrice ?? '').trim() !== '' || product.productId == null) return;
     try {
@@ -186,7 +437,9 @@ function GrnEditor({ grn, initialPoId, onDone, onCancel }) {
     }
     const priceError = linePriceError(stagedLine);
     if (priceError) { toastError('GRN', null, `${stagedLine.productName}: ${priceError}`); return; }
-    setLines(current => current.some(line => String(line.variantId) === String(stagedLine.variantId)) ? current : [...current, stagedLine]);
+    if (lines.some(line => String(line.variantId) === String(stagedLine.variantId))) { toastError('GRN', null, `${stagedLine.productName} is already on this GRN. Change its quantity there.`); return; }
+    setLines(current => [...current, stagedLine]);
+    if (activeBillLine && stagedLine.key === `bill-${activeBillLine.index}`) { setBillLines(current => current.filter(line => line.index !== activeBillLine.index)); setBillLineIndex(null); }
     setStagedLine(null);
   }
 
@@ -259,79 +512,128 @@ function GrnEditor({ grn, initialPoId, onDone, onCancel }) {
             purchaseUnit: line.purchaseUnit || null, caseQty: toNumber(line.caseQty) > 0 ? toNumber(line.caseQty) : 1,
           })),
         };
-        const response = await api.post(grn ? PURCHASE.grn(grn.id) : PURCHASE.grns, body);
-        toastOk('GRN', `${response.data.number} ${post ? 'posted — stock updated' : 'saved as draft'}.`);
+        const response = await api.post(grn ? PURCHASE.grn(grn.id) : bill ? PURCHASE.importAction(bill.id, 'grn') : PURCHASE.grns, body);
+        toastOk('GRN', `${response.data.number} ${post ? 'posted — stock updated' : 'saved as draft'}${bill ? ` from ${bill.draftNumber}` : ''}.`);
         onDone(response.data.id);
       } catch (error) { toastError('GRN', error, 'Could not save the GRN.'); }
       finally { setBusy(''); }
     };
+    const skipped = billLines.length;
+    if (skipped && !(await new Promise(resolve => Alert.alert('Lines not added', `${skipped} ${skipped === 1 ? 'line' : 'lines'} from the bill ${skipped === 1 ? 'has' : 'have'} no product yet and will be left out of this GRN.`, [{ text: 'Go back', style: 'cancel', onPress: () => resolve(false) }, { text: 'Leave out', style: 'destructive', onPress: () => resolve(true) }], { cancelable: true, onDismiss: () => resolve(false) })))) return;
     if (!post) { run(); return; }
     const units = lines.reduce((sum, line) => sum + toNumber(line.receivedQty) - toNumber(line.rejectedQty) + toNumber(line.freeQty), 0);
     Alert.alert('Post GRN', `Add ${qty(units)} ${units === 1 ? 'unit' : 'units'} to stock? A posted GRN cannot be edited.`, [{ text: 'Go back', style: 'cancel' }, { text: 'Post', onPress: run }]);
   };
 
+  // The bill is not needed (e.g. sent twice, or not a purchase): delete it from the review list.
+  const discardBill = () => Alert.alert('Delete this bill?', `${bill.draftNumber} will be removed from the bills to review. Invoice Vision can send it again later.`, [{ text: 'Go back', style: 'cancel' }, {
+    text: 'Delete', style: 'destructive', onPress: async () => {
+      setDiscarding(true);
+      try { await api.post(PURCHASE.importAction(bill.id, 'discard')); toastOk('Invoice Vision', `${bill.draftNumber} deleted.`); onCancel(); }
+      catch (error) { toastError('Invoice Vision', error, 'Could not delete the bill.'); }
+      finally { setDiscarding(false); }
+    },
+  }]);
+
+  const editing = editingCell || editingEntry;
+  const units = lines.reduce((sum, line) => sum + toNumber(line.receivedQty), 0);
+  const headerSummary = [
+    { label: 'GRN Date:', value: head.date },
+    source === 'po' ? { label: 'PO:', value: poInfo?.number } : null,
+    head.invoiceAvailable ? { label: 'Invoice:', value: head.supplierInvoiceNo.trim() } : null,
+  ].filter(item => item?.value);
+  const emptyText = source === 'po'
+    ? (head.poId ? 'Nothing is pending on this purchase order.' : 'Select a purchase order to load its pending products.')
+    : head.supplierId ? 'No products yet. Search above or scan a barcode to add the products received.' : 'Select a supplier, then search above to add the products received.';
+
   return (
     <KeyboardAvoidingView style={grnEditorStyles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       onTouchEnd={() => changeEditableRow(null)}>
       <View style={grnEditorStyles.content}>
-        {excess && !editingCell && !editingEntry ? (
+        {excess && !editing ? (
           <View>
             <Text style={styles.warn}>Some products are received above the pending PO quantity.{isAdmin ? ' Give a reason to allow it.' : ' Only an admin can post this.'}</Text>
             {isAdmin ? <Field label="Reason for excess receipt" value={head.excessReason} onChangeText={value => set('excessReason', value)} maxLength={255} style={grnEditorStyles.excessReason} /> : null}
           </View>
         ) : null}
-        <Card style={[viewStyles.card, (editingCell || editingEntry) && grnEditorStyles.hidden]}>
-          <PurchaseViewSection title={detailsOpen ? (grn ? `Edit ${grn.number}` : 'Receipt Details') : supplier?.name || 'Receipt Details'}
-            icon="clipboard-text-outline" expanded={detailsOpen} onToggle={() => setDetailsOpen(open => !open)}>
-            <ScrollView style={{ maxHeight: Math.max(88, height * 0.32) }} contentContainerStyle={grnEditorStyles.detailsContent}
-              nestedScrollEnabled keyboardShouldPersistTaps="handled">
-              {!grn ? <Choice options={[{ value: 'po', label: 'Against a Purchase Order' }, { value: 'direct', label: 'Without Purchase Order' }]} value={source} onChange={changeSource} /> : null}
-              <View style={grnEditorStyles.fields}>
-                {source === 'po' ? (
-                  <Select label="Purchase Order" required value={head.poId} options={openPos} onChange={value => loadPo(value, true)} disabled={!!grn}
-                    placeholder={loadingPo ? 'Loading purchase order…' : 'Select an approved PO'} style={grnEditorStyles.source} />
-                ) : (
-                  <Select label="Supplier" required value={head.supplierId} options={supplierOptions} selectedDetail={supplier?.gstin}
-                    placeholder="Select supplier" onChange={value => { setStagedLine(null); set('supplierId', value); }}
-                    disabled={!!grn} style={grnEditorStyles.source} triggerStyle={grnEditorStyles.supplierTrigger} />
-                )}
-                {source === 'po' ? <Field label="Supplier" value={supplier?.name || ''} placeholder="Select a purchase order first"
-                  editable={false} accessibilityState={{ disabled: true }} style={grnEditorStyles.source} /> : null}
-                <DateField label="GRN Date" required value={head.date} onChange={value => set('date', value)} style={grnEditorStyles.field} />
-                <Field label="Vehicle Number" value={head.vehicleNo} onChangeText={value => set('vehicleNo', value.toUpperCase())}
-                  maxLength={30} autoCapitalize="characters" style={grnEditorStyles.vehicle} />
-                <Field label="Remarks" value={head.remarks} onChangeText={value => set('remarks', value)} multiline maxLength={2000}
-                  style={grnEditorStyles.remarks} inputStyle={grnEditorStyles.remarksInput} />
+        <FormHeader title={detailsOpen ? (grn ? `Edit ${grn.number}` : 'Receipt Details') : supplier?.name || 'Receipt Details'}
+          summary={supplier?.name ? headerSummary : []} status={grn?.status}
+          expanded={detailsOpen} onToggle={() => setDetailsOpen(open => !open)} style={editing && grnEditorStyles.hidden}>
+          <ScrollView style={{ maxHeight: Math.max(88, height * 0.32) }} contentContainerStyle={grnEditorStyles.detailsContent}
+            nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            {!grn && !bill ? <Choice options={[{ value: 'po', label: 'Against a Purchase Order' }, { value: 'direct', label: 'Without Purchase Order' }]} value={source} onChange={changeSource} /> : null}
+            <View style={grnEditorStyles.fields}>
+              {source === 'po' ? (
+                <Select label="Purchase Order" required value={head.poId} options={openPos} onChange={value => loadPo(value, true)} disabled={!!grn}
+                  placeholder={loadingPo ? 'Loading purchase order…' : 'Select an approved PO'} style={grnEditorStyles.source} />
+              ) : (
+                <Select label="Supplier" required value={head.supplierId} options={supplierOptions} selectedDetail={supplier?.gstin}
+                  placeholder="Select supplier" onChange={value => { setStagedLine(null); set('supplierId', value); }}
+                  disabled={!!grn} style={grnEditorStyles.source} triggerStyle={grnEditorStyles.supplierTrigger} />
+              )}
+              {source === 'po' ? <Field label="Supplier" value={supplier?.name || ''} placeholder="Select a purchase order first"
+                editable={false} accessibilityState={{ disabled: true }} style={grnEditorStyles.source} /> : null}
+              <DateField label="GRN Date" required value={head.date} onChange={value => set('date', value)} style={grnEditorStyles.field} />
+              <Field label="Vehicle Number" value={head.vehicleNo} onChangeText={value => set('vehicleNo', value.toUpperCase())}
+                maxLength={30} autoCapitalize="characters" style={grnEditorStyles.vehicle} />
+              <Field label="Remarks" value={head.remarks} onChangeText={value => set('remarks', value)} multiline maxLength={2000}
+                style={grnEditorStyles.remarks} inputStyle={grnEditorStyles.remarksInput} />
+            </View>
+            <View style={grnEditorStyles.options}>
+              <View style={[styles.inline, grnEditorStyles.option]}>
+                <Switch
+                  accessibilityLabel="Update Prices in Product Master"
+                  value={head.updateProductMasterPrices}
+                  onValueChange={value => set('updateProductMasterPrices', value)}
+                />
+                <Text style={styles.cell}>Update Prices in Product Master</Text>
               </View>
-              <View style={grnEditorStyles.options}>
-                <View style={[styles.inline, grnEditorStyles.option]}>
-                  <Switch
-                    accessibilityLabel="Update Prices in Product Master"
-                    value={head.updateProductMasterPrices}
-                    onValueChange={value => set('updateProductMasterPrices', value)}
-                  />
-                  <Text style={styles.cell}>Update Prices in Product Master</Text>
-                </View>
-                <View style={[styles.inline, grnEditorStyles.option]}><Switch accessibilityLabel="Credit note expected" value={head.creditNoteExpected} onValueChange={value => set('creditNoteExpected', value)} /><Text style={styles.cell}>Credit note expected</Text></View>
-                <View style={[styles.inline, grnEditorStyles.option]}><Switch accessibilityLabel="Supplier invoice received" value={head.invoiceAvailable} onValueChange={value => set('invoiceAvailable', value)} /><Text style={styles.cell}>Supplier invoice received</Text></View>
-                <View style={[grnEditorStyles.invoiceFields, !head.invoiceAvailable && grnEditorStyles.inactiveInvoiceFields]}
-                  pointerEvents={head.invoiceAvailable ? 'auto' : 'none'} accessibilityElementsHidden={!head.invoiceAvailable}
-                  importantForAccessibility={head.invoiceAvailable ? 'auto' : 'no-hide-descendants'}>
-                  <Field label="Supplier Invoice No" required value={head.supplierInvoiceNo} onChangeText={value => set('supplierInvoiceNo', value)}
-                    editable={head.invoiceAvailable} maxLength={50} style={grnEditorStyles.invoiceField} />
-                  <DateField label="Supplier Invoice Date" required value={head.supplierInvoiceDate} onChange={value => set('supplierInvoiceDate', value)}
-                    disabled={!head.invoiceAvailable} style={grnEditorStyles.invoiceField} />
-                </View>
+              <View style={[styles.inline, grnEditorStyles.option]}><Switch accessibilityLabel="Credit note expected" value={head.creditNoteExpected} onValueChange={value => set('creditNoteExpected', value)} /><Text style={styles.cell}>Credit note expected</Text></View>
+              <View style={[styles.inline, grnEditorStyles.option]}><Switch accessibilityLabel="Supplier invoice received" value={head.invoiceAvailable} onValueChange={value => set('invoiceAvailable', value)} /><Text style={styles.cell}>Supplier invoice received</Text></View>
+              <View style={[grnEditorStyles.invoiceFields, !head.invoiceAvailable && grnEditorStyles.inactiveInvoiceFields]}
+                pointerEvents={head.invoiceAvailable ? 'auto' : 'none'} accessibilityElementsHidden={!head.invoiceAvailable}
+                importantForAccessibility={head.invoiceAvailable ? 'auto' : 'no-hide-descendants'}>
+                <Field label="Supplier Invoice No" required value={head.supplierInvoiceNo} onChangeText={value => set('supplierInvoiceNo', value)}
+                  editable={head.invoiceAvailable} maxLength={50} style={grnEditorStyles.invoiceField} />
+                <DateField label="Supplier Invoice Date" required value={head.supplierInvoiceDate} onChange={value => set('supplierInvoiceDate', value)}
+                  disabled={!head.invoiceAvailable} style={grnEditorStyles.invoiceField} />
               </View>
-            </ScrollView>
-          </PurchaseViewSection>
-        </Card>
+            </View>
+          </ScrollView>
+        </FormHeader>
+        {bill && !editing ? (
+          <Card style={visionStyles.billCard}>
+            <Text style={styles.cellStrong}>{`From Invoice Vision · ${bill.draftNumber} · bill ${bill.supplierInvoiceNo} · ${money(bill.grandTotal)}`}</Text>
+            {!draft.supplierId ? <Text style={[styles.cell, { color: C.danger }]}>{`Supplier on the bill: ${bill.supplierName}${bill.supplierGstin ? ` (GSTIN ${bill.supplierGstin})` : ''}. Select it above, or add it in Supplier Masters first.`}</Text> : null}
+            {bill.flags.filter(flag => !['new_supplier', 'unmatched_lines'].includes(flag.code)).map(flag => <Text key={flag.code} style={[styles.cell, { color: C.danger }]}>{flag.text}</Text>)}
+            {billLines.length ? (
+              <View style={visionStyles.billLines}>
+                <Text style={styles.cell}>{`${billLines.length} ${billLines.length === 1 ? 'line has' : 'lines have'} no product yet. Tap a line, then search the product for it:`}</Text>
+                {billLines.map(line => (
+                  <Pressable key={line.index} onPress={() => { setStagedLine(null); setBillLineIndex(current => current === line.index ? null : line.index); }}
+                    style={[visionStyles.billLine, billLineIndex === line.index && visionStyles.billLineActive]} accessibilityRole="button" accessibilityState={{ selected: billLineIndex === line.index }}>
+                    <Text style={styles.cell} numberOfLines={2}>{`${line.description} · ${qty(line.receivedQty)}${line.freeQty ? ` + ${qty(line.freeQty)} free` : ''} × ${money(line.rate)} · GST ${qty(line.gstPercent)}%${line.hsn ? ` · HSN ${line.hsn}` : ''}`}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </Card>
+        ) : null}
         <Card style={grnEditorStyles.products}>
+          {source === 'direct' ? (
+            <View style={[grnEditorStyles.productEntry, editingCell && grnEditorStyles.hidden]}>
+              <PurchaseProductEntry supplierId={head.supplierId} disabledHint="Select a supplier first" onInputFocusChange={setEditingEntry} useNumericKeypad
+                keypadTopInset={top + 88} fitQuantityFields={!!stagedLine?.purchaseUnit}
+                lines={lines} stagedLine={stagedLine} fields={lineFields}
+                onPick={pickProduct} onClear={() => setStagedLine(null)} onAdd={addStagedLine}
+                onChange={(key, value) => setStagedLine(current => current ? editLine(current, key, value, 'receivedQty') : current)} />
+            </View>
+          ) : null}
           <Table rows={lines} keyOf={line => line.key} numbered scrollRows scrollColumns scrollToNewRow loading={loadingPo}
             onCellEditingChange={setEditingCell} editableRowKey={editableRowKey}
             onRowPress={line => changeEditableRow(line.key === editableRowKey ? null : line.key)}
             onTouchEnd={event => event.stopPropagation()}
-            empty={source === 'po' && !head.poId ? 'Select a purchase order to load its pending products.' : 'Add the products received.'}
+            empty={<Empty icon={source === 'po' ? 'clipboard-list-outline' : 'package-variant-plus'} text={emptyText} />}
             columns={[
               { ...productColumn({ showVariantDetails: true }), width: 220 },
               {
@@ -383,38 +685,56 @@ function GrnEditor({ grn, initialPoId, onDone, onCancel }) {
                 {line.pending != null ? <Detail label="Pending">{qty(line.pending)}</Detail> : null}
               </>
             ) : null} />
+          {lines.length && !editing ? (
+            <LinesSummary count={lines.length} units={units}
+              rows={[['Taxable Amount', totals.taxable], ['GST', totals.tax], ['Total GRN Amount', round(totals.taxable + totals.tax), true]]} />
+          ) : null}
         </Card>
       </View>
-      {source === 'direct' ? (
-        <View style={[grnEditorStyles.productEntry, editingCell && grnEditorStyles.hidden]}>
-          <PurchaseProductEntry supplierId={head.supplierId} disabledHint="Select a supplier first" onInputFocusChange={setEditingEntry} useNumericKeypad
-            keypadTopInset={top + 88} fitQuantityFields={!!stagedLine?.purchaseUnit}
-            lines={lines} stagedLine={stagedLine} fields={lineFields}
-            onPick={pickProduct} onClear={() => setStagedLine(null)} onAdd={addStagedLine}
-            onChange={(key, value) => setStagedLine(current => current ? editLine(current, key, value, 'receivedQty') : current)} />
-        </View>
-      ) : null}
-      <ScrollView horizontal style={[grnEditorStyles.footerScroll, (editingCell || editingEntry) && grnEditorStyles.hidden]} contentContainerStyle={[styles.actions, viewStyles.actions, grnEditorStyles.footer]}
-        keyboardShouldPersistTaps="handled">
-        {lines.length && !editingCell ? (
-          <Totals compact style={grnEditorStyles.footerTotals} rows={[['Taxable Amount', totals.taxable], ['GST', totals.tax], ['Total GRN Amount', round(totals.taxable + totals.tax), true]]} />
-        ) : null}
+      <View style={[styles.actions, viewStyles.actions, editing && grnEditorStyles.hidden]}>
         <Btn label="Cancel" kind="secondary" onPress={onCancel} />
+        {bill ? <Btn label="Delete bill" kind="danger" icon="delete-outline" busy={discarding} disabled={!!busy} onPress={discardBill} /> : null}
         <Btn label="Save draft" kind="secondary" icon="content-save-outline" busy={busy === 'save'} disabled={!!busy || loadingPo} onPress={() => save(false)} />
         <Btn label="Save & post to stock" icon="package-down" busy={busy === 'post'} disabled={!!busy || loadingPo} onPress={() => save(true)} />
-      </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
 const round = value => Math.round(value * 100) / 100;
+const visionStyles = StyleSheet.create({
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginHorizontal: 14, marginBottom: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: 'var(--border-color)', backgroundColor: 'var(--module-field)' },
+  barText: { flexGrow: 1, flexShrink: 1, flexBasis: 260, gap: 2 },
+  error: { color: C.danger, paddingHorizontal: 14 },
+  credits: { paddingHorizontal: 16, marginBottom: 6 },
+  billCard: { gap: 4, paddingVertical: 8, borderColor: 'var(--border-color)', backgroundColor: 'var(--module-field)' },
+  billLines: { gap: 4, marginTop: 2 },
+  billLine: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: 'var(--module-danger)', backgroundColor: 'var(--dropdown-bg)' },
+  billLineActive: { borderColor: C.primary, borderWidth: 2, backgroundColor: 'var(--module-selected)' },
+});
+const walletStyles = StyleSheet.create({
+  sheet: { width: 560, maxHeight: '90%' },
+  body: { marginTop: 8 },
+  bodyContent: { gap: 12 },
+  loading: { marginVertical: 24 },
+  amount: { flex: 1, minWidth: 140 },
+  rowText: { flex: 1 },
+  debit: { color: C.danger },
+  credit: { color: 'var(--module-success)' },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metric: { flexGrow: 1, flexBasis: 150, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: 'var(--border-color)', backgroundColor: 'var(--module-field)', gap: 2 },
+  value: { fontSize: 18, fontWeight: '700', color: 'var(--text-color)' },
+  topup: { gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: 'var(--border-color)' },
+  topupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: 'var(--border-color)' },
+});
 const grnEditorStyles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { display: 'none' },
   content: { flex: 1, minHeight: 0, paddingHorizontal: 14, paddingBottom: 4, gap: 10 },
   excessReason: { marginTop: 8, marginBottom: 0 },
-  productEntry: { flexShrink: 0, paddingHorizontal: 14, paddingTop: 6 },
-  products: { flex: 1, minHeight: 0, paddingTop: 0, paddingHorizontal: 0, paddingBottom: 6, borderColor: 'var(--border-color)', overflow: 'hidden' },
-  detailsContent: { paddingTop: 8 },
+  productEntry: { paddingHorizontal: 12, paddingTop: 10, backgroundColor: 'var(--module-field)', borderBottomWidth: 1, borderBottomColor: 'var(--border-color)', zIndex: 2 },
+  products: { flex: 1, minHeight: 0, padding: 0, paddingBottom: 6, borderColor: 'var(--border-color)', overflow: 'hidden' },
+  detailsContent: { paddingTop: 2 },
   fields: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, paddingVertical: 6 },
   field: { flexBasis: 132, flexGrow: 1, maxWidth: '100%', marginBottom: 0 },
   source: { flexBasis: 230, flexGrow: 2, maxWidth: '100%', marginBottom: 0 },
@@ -427,9 +747,6 @@ const grnEditorStyles = StyleSheet.create({
   invoiceFields: { flexDirection: 'row', flexBasis: 300, flexGrow: 1, maxWidth: '100%', gap: 8 },
   inactiveInvoiceFields: { opacity: 0 },
   invoiceField: { flex: 1, minWidth: 0, marginBottom: 0 },
-  footerScroll: { flexGrow: 0 },
-  footer: { flexGrow: 1, flexWrap: 'nowrap', alignItems: 'center' },
-  footerTotals: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, minWidth: 0, marginTop: 0, marginRight: 'auto', paddingRight: 8 },
 });
 
 function GrnView({ id, onEdit, onBack }) {
@@ -566,11 +883,16 @@ export default function GrnScreen() {
     else { setView({ mode: 'list' }); setListKey(key => key + 1); }
   }, [params.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const toList = useCallback(() => { setView({ mode: 'list' }); setListKey(key => key + 1); }, []);
-  usePurchaseBack(useCallback(() => backFromView(view.mode, toList), [view.mode, toList]));
+  const toBills = useCallback(() => setView({ mode: 'bills' }), []);
+  usePurchaseBack(useCallback(() => {
+    if (view.mode === 'bills') { toList(); return true; }
+    return backFromView(view.mode, view.bill ? toBills : toList);
+  }, [view.mode, view.bill, toList, toBills]));
   return (
-    <Screen title={view.mode === 'list' ? 'Goods Receipt Note (GRN)' : 'Goods Receipt Note'} subtitle={view.mode === 'list' ? 'Goods received from suppliers; posting adds them to stock' : undefined}>
-      {view.mode === 'list' ? <GrnList key={listKey} initial={{ status: params.status, pendingInvoice: params.pendingInvoice }} onOpen={id => setView({ mode: 'view', id })} onNew={() => setView({ mode: 'edit', grn: null })} /> : null}
-      {view.mode === 'edit' ? <GrnEditor key={view.grn?.id || `new-${view.poId || ''}`} grn={view.grn} initialPoId={view.poId} onCancel={() => (view.grn ? setView({ mode: 'view', id: view.grn.id }) : toList())} onDone={id => setView({ mode: 'view', id })} /> : null}
+    <Screen title={view.mode === 'list' ? 'Goods Receipt Note (GRN)' : view.mode === 'bills' ? 'Bills from Invoice Vision' : 'Goods Receipt Note'} subtitle={view.mode === 'list' ? 'Goods received from suppliers; posting adds them to stock' : undefined}>
+      {view.mode === 'list' ? <GrnList key={listKey} initial={{ status: params.status, pendingInvoice: params.pendingInvoice }} onOpen={id => setView({ mode: 'view', id })} onNew={() => setView({ mode: 'edit', grn: null })} onBills={toBills} /> : null}
+      {view.mode === 'bills' ? <BillList onBack={toList} onOpen={bill => setView({ mode: 'edit', grn: null, bill })} /> : null}
+      {view.mode === 'edit' ? <GrnEditor key={view.grn?.id || (view.bill ? `bill-${view.bill.id}` : `new-${view.poId || ''}`)} grn={view.grn} bill={view.bill} initialPoId={view.poId} onCancel={() => (view.grn ? setView({ mode: 'view', id: view.grn.id }) : view.bill ? toBills() : toList())} onDone={id => setView({ mode: 'view', id })} /> : null}
       {view.mode === 'view' ? <GrnView key={String(view.id)} id={view.id} onBack={toList} onEdit={grn => setView({ mode: 'edit', grn })} /> : null}
     </Screen>
   );

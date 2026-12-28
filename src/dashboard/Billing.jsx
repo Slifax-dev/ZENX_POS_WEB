@@ -50,8 +50,16 @@ import { getMethod } from '../api/axiosInstance'
 import { WeightDialog } from './WeightDialog'
 import { Table, Status } from './Tables'
 
+// Who last passed the day close check, and for which business date. Reopening
+// billing then stays usable while the same check runs again in the background.
+let dayCheckPassed = {}
+
 export function Billing({ pages }) {
   const navigate = useNavigate()
+  const user = useSelector((s) => s.auth?.user)
+  const businessDate = today()
+  const passedBefore =
+    dayCheckPassed.user === user && dayCheckPassed.date === businessDate
   const current = useData(api.zenxposGetDayCloseReport, {
     date: displayDate(today()),
   })
@@ -63,10 +71,20 @@ export function Billing({ pages }) {
     (q) => q.loading || q.error
   )
   const closePage = pages.find((p) => p.name === 'DayCloseScreen')
-  let gate = incomplete ? <Status query={incomplete} /> : null
+  const rechecking =
+    passedBefore && [current, yesterday, pending].every((q) => !q.error)
+  // No loading text: billing just stays locked until the check answers.
+  const checking = !!incomplete && !rechecking
+  let gate = checking && incomplete.error ? <Status query={incomplete} /> : null
   const todayClosed = closed(current.data?.dayClosed)
   const dates = pending.data?.pendingDates ?? []
-  if (!incomplete && (todayClosed || !closed(yesterday.data?.dayClosed) || dates.length)) {
+  const dayOpen =
+    !todayClosed && closed(yesterday.data?.dayClosed) && !dates.length
+  useEffect(() => {
+    if (incomplete) return
+    dayCheckPassed = dayOpen ? { user, date: businessDate } : {}
+  }, [incomplete, dayOpen, user, businessDate])
+  if (!incomplete && !dayOpen) {
     const initialDate = todayClosed
       ? displayDate(today())
       : dates[0] || format(subDays(businessToday(), 1), 'dd-MM-yyyy')
@@ -105,7 +123,7 @@ export function Billing({ pages }) {
   }
   return (
     <>
-      <Sale blocked={!!gate} canCreate={pages.some((p) => p.name === 'CustomerScreen')} />
+      <Sale blocked={checking || !!gate} canCreate={pages.some((p) => p.name === 'CustomerScreen')} />
       {gate}
     </>
   )
@@ -749,9 +767,10 @@ function Sale({ canCreate, blocked }) {
   return (
     <>
       {question && <ConfirmSale question={question} close={() => ask(null)} />}
-      {[cart, settings, staff, modes].map((q, i) => (
-        <Status key={i} query={q} />
-      ))}
+      {/* These load silently; only a failure is shown. */}
+      {[cart, settings, staff, modes].map((q, i) =>
+        q.error ? <Status key={i} query={q} /> : null
+      )}
       {uncertain && (
         <p role="alert">
           Sale confirmation unavailable. Check the recent orders before
@@ -1092,7 +1111,7 @@ function Sale({ canCreate, blocked }) {
                 />
                 {query.length >= 3 && (
                   <div className="matches">
-                    <Status query={products} />
+                    {products.loading ? <p className="matches-note" role="status">Searching…</p> : <Status query={products} />}
                     {Array.isArray(products.data) && (
                       <ProductMatches
                         rows={products.data}

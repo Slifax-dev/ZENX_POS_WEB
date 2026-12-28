@@ -36,12 +36,27 @@ export function cell(v) {
     text = "'" + text
   return '"' + text.replaceAll('"', '""') + '"'
 }
-export function exportToCSV(rows, headers, name) {
+// Filter details of a report: [{ label, value }]; empty values are left out.
+const metaRows = (meta) =>
+  (Array.isArray(meta) ? meta : []).filter(
+    (row) => row?.label && String(row.value ?? '').trim() !== ''
+  )
+// Same heading as the mobile app: store, report title and filter details above the table.
+export function exportToCSV(rows, headers, name, company, title, meta) {
+  const details = metaRows(meta)
+  const heading =
+    company || title || details.length
+      ? [
+          ...[company, title].filter(Boolean).map((text) => [text]),
+          ...details.map((row) => [row.label, row.value]),
+          [],
+        ]
+      : []
   download(
     new Blob(
       [
         '\ufeff',
-        matrix(rows, headers)
+        [...heading, ...matrix(rows, headers)]
           .map((r) => r.map(cell).join(','))
           .join('\r\n'),
       ],
@@ -74,7 +89,11 @@ export function exportToPDF(rows, headers, name, title, subtitle, meta = []) {
       '</h2>' +
       escape(subtitle) +
       '<p>' +
-      escape(meta.join(' · ')) +
+      escape(
+        metaRows(meta)
+          .map((row) => row.label + ': ' + row.value)
+          .join(' · ')
+      ) +
       '</p><table>' +
       body +
       '</table>'

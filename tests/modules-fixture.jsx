@@ -562,13 +562,15 @@ async function testPromotions(el) {
         'value'
       ).set.call(input, 'Tea')
       input.dispatchEvent(new Event('input', { bubbles: true }))
-      await pause(80)
-      button('Find product').click()
-      await pause(100)
+      await pause(450)
       button('Tea').click()
       await pause(100)
-      if (el.querySelector('[aria-label="Existing offers"]')?.value !== '42')
-        throw Error('No match loaded')
+      // Purchase wise, like the app, does not load a saved offer.
+      if (name.startsWith('Purchase')) {
+        if (el.innerText.includes('Saved offer')) throw Error('Unexpected offer load')
+        continue
+      }
+      if (!el.innerText.includes('Saved offer')) throw Error('No match loaded')
       window.lastOffer = null
       button('Update discount').click()
       await pause(140)

@@ -59,8 +59,6 @@
 @container (max-width: 850px) {
   [data-chart-row] { flex-direction: column !important; }
   [data-chart-row] > div { flex: none !important; }
-  [data-purchase-reports] { flex-direction: column !important; padding-inline: 12px; }
-  [data-purchase-reports][data-purchase-reports] > :first-child { width: 100%; max-height: 160px; margin-bottom: 0; }
 }
 @media (max-width: 540px) {
   .report-toolbar button { padding-inline: 8px; font-size: 12px; }

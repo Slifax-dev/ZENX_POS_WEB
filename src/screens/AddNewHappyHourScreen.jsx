@@ -1,5 +1,5 @@
-import { duplicateProduct } from './discountDraft'
 import { apiTime, inputTime } from './promotionTime'
+import { businessDateTimeText } from '../utils/serverClock'
 import { useEffect, useState } from 'react'
 import {
   Field,
@@ -8,7 +8,8 @@ import {
   api,
   postMethod,
   useGroupOptions,
-  useProducts,
+  ProductSearch,
+  clampPercent,
 } from './PromotionShared'
 
 const blankProduct = () => ({
@@ -25,6 +26,7 @@ const dateIn = (v) => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : v || ''
 }
 const dateOut = (v) => (v ? v.split('-').reverse().join('-') : '')
+const businessDate = () => dateIn(businessDateTimeText().slice(0, 10))
 const blankGroup = () => ({
   id: '',
   groupType: '',
@@ -52,9 +54,6 @@ export default function AddNewHappyHourScreen({
   const [draft, setDraft] = useState(blankGroup())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [query, setQuery] = useState('')
-  const [activeRow, setActiveRow] = useState(0)
-  const { products, searchProducts } = useProducts()
   const groupOptions = useGroupOptions()
   // Reset the editor whenever a different Happy Hour is selected.
   useEffect(() => {
@@ -88,6 +87,9 @@ export default function AddNewHappyHourScreen({
     setError('')
   }, [editData, initialType])
   const chooseProduct = (i, p) => {
+    if (p.productId && productsRows.some((r, n) => n !== i && r.productId === p.productId))
+      return setError(p.productFullName + ' is already in the exempted list.')
+    setError('')
     setProductsRows((rows) =>
       rows.map((r, n) =>
         n === i
@@ -103,18 +105,20 @@ export default function AddNewHappyHourScreen({
           : r
       )
     )
-    setQuery('')
-    setActiveRow(-1)
   }
   const setGroupType = async (type) => {
     setDraft({ ...blankGroup(), groupType: type })
-    await groupOptions.load(type)
+    try {
+      await groupOptions.load(type)
+    } catch (e) {
+      setError(e.response?.data?.message || e.message)
+    }
   }
   const addGroup = () => {
     if (
       !draft.groupType ||
       !draft.groupId ||
-      !(Number(draft.discountPercentage) > 0)
+      draft.discountPercentage === ''
     )
       return setError('Select a group type and name, then enter its discount.')
     if (
@@ -129,8 +133,6 @@ export default function AddNewHappyHourScreen({
   }
   const remove = async (rows, setter, i, endpoint) => {
     const item = rows[i]
-    setQuery('')
-    setActiveRow(-1)
     if (item.id) {
       if (!window.confirm('Remove this saved entry immediately?')) return
       try {
@@ -145,24 +147,19 @@ export default function AddNewHappyHourScreen({
   }
   const save = async (e) => {
     e.preventDefault()
-    if (tab === 'happyHours' && duplicateProduct(productsRows))
-      return setError('Choose each product variant only once.')
     setError('')
     if (
       !name.trim() ||
       !from ||
       !to ||
-      to < from ||
+      to <= from ||
       !fromTime ||
       !toTime ||
       toTime <= fromTime
     )
-      return setError('Enter a name and valid date and time ranges.')
-    if (
-      tab === 'happyHours' &&
-      (!(Number(discount) > 0) || !productsRows.some((x) => x.productId))
-    )
-      return setError('Enter a discount and add at least one product.')
+      return setError('Enter a name. To Date must be after From Date and To Time after From Time.')
+    if (tab === 'happyHours' && discount === '')
+      return setError('Enter a discount.')
     if (tab === 'groupWise' && !groups.length)
       return setError('Add at least one group and discount.')
     setBusy(true)
@@ -259,45 +256,34 @@ export default function AddNewHappyHourScreen({
         </div>
       )}
       <form onSubmit={save} className="promotion-editor__form">
-        <section className="promotion-card"><div className="promotion-card__heading"><h3>Offer details</h3><p>Name, discount window and availability</p></div><div className="promotion-fields">
-          <Field label="Happy Hour Name *" value={name} onChange={setName} />
-          {tab === 'happyHours' && (
-            <Field
-              label="Discount % *"
-              type="number"
-              min="0"
-              max="100"
-              value={discount}
-              onChange={(v) =>
-                setDiscount(String(Math.min(100, Number(v || 0))))
-              }
-            />
-          )}
-          <Field
-            label="From Time *"
-            type="time"
-            value={fromTime}
-            onChange={setFromTime}
-          />
-          <Field
-            label="To Time *"
-            type="time"
-            value={toTime}
-            onChange={setToTime}
-          />
-          <Field
-            label="From Date *"
-            type="date"
-            value={from}
-            onChange={setFrom}
-          />
-          <Field label="To Date *" type="date" value={to} onChange={setTo} />
-          <StatusField value={status} onChange={setStatus} />
-        </div></section>
+        <section className="promotion-card">
+          <div className="promotion-card__heading"><h3>1. Offer</h3><p>Name, discount and availability.</p></div>
+          <div className="promotion-fields">
+            <Field label="Happy Hour Name *" value={name} onChange={setName} />
+            {tab === 'happyHours' && (
+              <Field
+                label="Discount % *"
+                inputMode="numeric"
+                value={discount}
+                onChange={(v) => setDiscount(clampPercent(v.replace(/\D/g, '')))}
+              />
+            )}
+            <StatusField value={status} onChange={setStatus} />
+          </div>
+        </section>
+        <section className="promotion-card">
+          <div className="promotion-card__heading"><h3>2. Schedule</h3><p>Dates and the daily hours when the discount applies.</p></div>
+          <div className="promotion-fields promotion-fields--two">
+            <Field label="From Date *" type="date" min={editData ? undefined : businessDate()} value={from} onChange={setFrom} />
+            <Field label="To Date *" type="date" min={from} value={to} onChange={setTo} />
+            <Field label="From Time *" type="time" value={fromTime} onChange={setFromTime} />
+            <Field label="To Time *" type="time" value={toTime} onChange={setToTime} />
+          </div>
+        </section>
         {tab === 'happyHours' ? (
           <section className="promotion-card">
             <div className="promotion-section-header">
-              <div className="promotion-card__heading"><h3>Products in this offer</h3><p>Add each product variant that receives the discount.</p></div>
+              <div className="promotion-card__heading"><h3>3. Exempted items (optional)</h3><p>The discount does not apply to these products.</p></div>
               <button
                 type="button"
                 className="retail-button"
@@ -307,54 +293,16 @@ export default function AddNewHappyHourScreen({
               </button>
             </div>
             {productsRows.map((row, i) => (
-              <div className="promotion-product-row" key={i}>
-                <label className="relative block space-y-1 text-sm">
-                  <span>Product</span>
-                  <input
-                    className="retail-input w-full"
-                    value={
-                      i === activeRow && query ? query : row.productFullName
-                    }
-                    placeholder="Search product"
-                    onFocus={() => {
-                      if (activeRow !== i) setQuery('')
-                      setActiveRow(i)
-                    }}
-                    onChange={(e) => {
-                      setActiveRow(i)
-                      setProductsRows((rows) =>
-                        rows.map((r, n) =>
-                          n === i
-                            ? {
-                                ...r,
-                                productId: null,
-                                variantId: null,
-                                productFullName: '',
-                                packSize: '',
-                              }
-                            : r
-                        )
-                      )
-                      setQuery(e.target.value)
-                      if (e.target.value.length > 1)
-                        searchProducts(e.target.value)
-                    }}
-                  />
-                  {i === activeRow && query && (
-                    <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-[var(--panel-bg)] shadow">
-                      {products.map((p) => (
-                        <button
-                          type="button"
-                          key={`${p.productId}-${p.variantId}`}
-                          className="block w-full p-2 text-left text-xs hover:bg-[var(--table-hover)]"
-                          onClick={() => chooseProduct(i, p)}
-                        >
-                          {p.productFullName} · {p.packSize}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </label>
+              <div className="promotion-product-row" key={row.id || row.productId + '-' + i}>
+                <ProductSearch
+                  label={'Exempted product ' + (i + 1)}
+                  name={row.productFullName}
+                  meta={[row.productCode, row.packSize].filter(Boolean).join(' · ')}
+                  onChoose={(p) => chooseProduct(i, p)}
+                  onClear={() =>
+                    chooseProduct(i, { productId: null, variantId: null, productFullName: '', productCode: '', packSize: '', mrp: '' })
+                  }
+                />
                 <button
                   className="retail-button promotion-row-action"
                   type="button"
@@ -374,7 +322,7 @@ export default function AddNewHappyHourScreen({
           </section>
         ) : (
           <section className="promotion-card space-y-4">
-            <div className="promotion-card__heading"><h3>Discount groups</h3><p>Set a discount for a category, brand or other group.</p></div>
+            <div className="promotion-card__heading"><h3>3. Discount groups</h3><p>Set a discount for a category, brand or other group.</p></div>
             <div className="promotion-group-editor-row">
               <label className="block space-y-1 text-sm">
                 <span>Group Type</span>
@@ -422,10 +370,7 @@ export default function AddNewHappyHourScreen({
                 max="100"
                 value={draft.discountPercentage}
                 onChange={(v) =>
-                  setDraft((g) => ({
-                    ...g,
-                    discountPercentage: String(Math.min(100, Number(v || 0))),
-                  }))
+                  setDraft((g) => ({ ...g, discountPercentage: clampPercent(v) }))
                 }
               />
               <button

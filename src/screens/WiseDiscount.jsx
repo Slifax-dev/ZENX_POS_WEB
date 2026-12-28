@@ -2,7 +2,6 @@ import {
   discountDraft,
   selectedProduct,
   existingDiscounts,
-  offerText,
 } from './discountDraft'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -18,6 +17,11 @@ import {
   usePromotionList,
   useGroupOptions,
   exportRows,
+  ProductSearch,
+  clampPercent,
+  serialColumn,
+  dateColumn,
+  statusColumn,
 } from './PromotionShared'
 
 const types = {
@@ -25,13 +29,22 @@ const types = {
   ItemWiseDiscountScreen: ['Item', 'Product Wise Discounts'],
   GroupWiseDiscountScreen: ['Group', 'Group Wise Discounts'],
 }
-function GroupSelect({ value, change }) {
+function GroupSelect({ value, change, labelled }) {
   const { options, load } = useGroupOptions()
+  const wrap = (label, control) =>
+    labelled ? (
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">{label}</span>
+        {control}
+      </label>
+    ) : (
+      control
+    )
   return (
     <>
-      <select
+      {wrap('Group type', <select
         aria-label="Group type"
-        className="retail-input"
+        className={'retail-input' + (labelled ? ' w-full' : '')}
         value={value.groupType || ''}
         onChange={(e) => {
           change({ groupType: e.target.value, groupId: '', groupName: '' })
@@ -46,10 +59,10 @@ function GroupSelect({ value, change }) {
             {label}
           </option>
         ))}
-      </select>
-      <select
+      </select>)}
+      {wrap('Group name', <select
         aria-label="Group name"
-        className="retail-input"
+        className={'retail-input' + (labelled ? ' w-full' : '')}
         onFocus={() => {
           if (value.groupType && !options.length)
             load(value.groupType).catch((e) => toast.error(e.message))
@@ -68,126 +81,69 @@ function GroupSelect({ value, change }) {
             {o.name}
           </option>
         ))}
-      </select>
+      </select>)}
     </>
   )
 }
-function Product({ label, name, choose, detail }) {
-  const [query, setQuery] = useState('')
-  const [items, setItems] = useState([])
-  if (name)
-    return (
-      <div>
-        {label} · {name}
-        <small className="block text-[var(--muted-color)]">
-          {[
-            detail?.productCode,
-            detail?.packSize,
-            detail?.mrp != null ? 'MRP ₹' + detail.mrp : '',
-            detail?.salePrice != null ? 'Price ₹' + detail.salePrice : '',
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </small>{' '}
-        <button
-          className="retail-link"
-          type="button"
-          onClick={() => choose({})}
-        >
-          Clear
-        </button>
-      </div>
-    )
+const productMeta = (p) =>
+  [p?.productCode, p?.packSize, p?.mrp != null && 'MRP ₹' + p.mrp, p?.salePrice != null && 'Price ₹' + p.salePrice]
+    .filter(Boolean)
+    .join(' · ')
+function Section({ title, hint, action, children, className = '' }) {
   return (
-    <div>
-      <Field
-        label={label}
-        value={query}
-        onChange={(v) => {
-          setQuery(v)
-          setItems([])
-        }}
-      />
-      <button
-        type="button"
-        className="retail-button"
-        disabled={!query.trim()}
-        onClick={async () => {
-          try {
-            const rows = await result(
-              postMethod(api.zenxposSearchProducts, { searchStr: query.trim() })
-            )
-            setItems(rows)
-            if (!rows.length) toast.info('No products found')
-          } catch (e) {
-            toast.error(e.message)
-          }
-        }}
-      >
-        Find product
-      </button>
-      <div className="max-h-44 overflow-auto">
-        {items.map((p) => (
-          <button
-            className="block p-2 text-left"
-            type="button"
-            key={[p.productId, p.variantId].join('-')}
-            onClick={() => {
-              choose(p)
-              setQuery('')
-              setItems([])
-            }}
-          >
-            {p.productFullName} · {p.packSize} · {p.salePrice}
-          </button>
-        ))}
+    <section className={'promotion-card ' + className}>
+      <div className="promotion-section-header">
+        <div className="promotion-card__heading">
+          <h3>{title}</h3>
+          <p>{hint}</p>
+        </div>
+        {action}
       </div>
-    </div>
+      {children}
+    </section>
   )
 }
 const flip = (date) => date?.split('-').reverse().join('-') || ''
 function Editor({ kind, title, initial, close, saved }) {
   const [d, set] = useState(() => discountDraft(initial))
-  const [matches, setMatches] = useState([])
-  const [selected, setSelected] = useState(null)
   const [checking, setChecking] = useState(false)
+  // Same as the app: a product wise offer loads that product's saved offer;
+  // purchase wise only fills in the product.
   async function chooseProduct(p) {
     const product = selectedProduct(p)
-    setMatches([])
-    setSelected(null)
-    if (initial.id) {
-      update(product)
-      return
-    }
-    if (!p.productId) {
-      set(discountDraft())
-      return
-    }
+    if (kind === 'Purchase') return update(product)
+    if (!p.productId) return update({ ...product, id: initial.id })
+    update({
+      ...product,
+      id: initial.id,
+      purchaseQty: '',
+      freeProductId: undefined,
+      freeVariantId: undefined,
+      freeProductFullName: undefined,
+      freePackSize: undefined,
+      freeProductCode: undefined,
+      freeSalePrice: undefined,
+      freeMrp: undefined,
+      freeQty: '',
+      discountPercentage: '',
+      discountValue: '',
+    })
     setChecking(true)
     try {
-      const url =
-        kind === 'Item'
-          ? api.zenxposSearchItemWiseDiscount
-          : api.zenxposSearchPurchaseWiseDiscount
-      const rows = await existingDiscounts(postMethod, url, product)
-      setMatches(rows)
-      setSelected(product)
-      if (rows.length === 1) set(discountDraft({ ...product, ...rows[0] }))
-      else if (d.id) set(discountDraft(product))
-      else update(product)
+      const [saved] = await existingDiscounts(postMethod, api.zenxposSearchItemWiseDiscount, product)
+      if (saved) {
+        const found = discountDraft(saved)
+        set((old) => ({ ...old, ...found, ...product, id: initial.id || found.id, status: old.status }))
+      }
     } catch (e) {
-      toast.error(
-        e.response?.data?.message ||
-          e.message ||
-          'Could not check existing offers'
-      )
+      toast.error(e.response?.data?.message || e.message || 'Could not check existing offers')
     } finally {
       setChecking(false)
     }
   }
   const [busy, setBusy] = useState(false)
   const update = (patch) => set((old) => ({ ...old, ...patch }))
-  const field = (key, label, max) => (
+  const field = (key, label, max, props) => (
     <Field
       type="number"
       min="0"
@@ -196,13 +152,17 @@ function Editor({ kind, title, initial, close, saved }) {
       label={label}
       value={d[key]}
       onChange={(v) => update({ [key]: v })}
+      {...props}
     />
   )
   async function save(e) {
     e.preventDefault()
     if (busy || checking) return
+    // Same rule as the app: only group discounts may start and end on one day.
     if (!d.fromDate || !d.toDate || d.toDate < d.fromDate)
       return toast.error('Choose a valid date range')
+    if (kind !== 'Group' && d.toDate === d.fromDate)
+      return toast.error('To date must be after From date')
     const body = {
       fromDate: flip(d.fromDate),
       toDate: flip(d.toDate),
@@ -210,8 +170,9 @@ function Editor({ kind, title, initial, close, saved }) {
       ...(d.id ? { id: d.id } : {}),
     }
     if (kind === 'Group') {
-      if (!d.groupType || !d.groupId || !(d.discount > 0))
-        return toast.error('Select a group and enter a positive discount')
+      // The app accepts any entered discount from 0 to 100.
+      if (!d.groupType || !d.groupId || String(d.discount ?? '').trim() === '' || !(d.discount >= 0 && d.discount <= 100))
+        return toast.error('Select a group and enter a discount from 0 to 100')
       Object.assign(body, {
         groupType: +d.groupType,
         groupId: +d.groupId,
@@ -221,36 +182,19 @@ function Editor({ kind, title, initial, close, saved }) {
       if (!d.productId) return toast.error('Select a product')
       Object.assign(body, { productId: d.productId, variantId: d.variantId })
       if (kind === 'Purchase') {
-        if (
-          Number(d.salePrice) > 0 &&
-          d.discounts.some((x) => Number(x.salePrice) > Number(d.salePrice))
-        )
-          return toast.error('Offer price cannot exceed the product sale price')
-        if (
-          !d.discounts.length ||
-          d.discounts.some((x) => !(x.purchaseQty > 0 && x.salePrice > 0)) ||
-          new Set(d.discounts.map((x) => +x.purchaseQty)).size !==
-            d.discounts.length
-        )
-          return toast.error(
-            'Enter unique positive quantities and positive sale prices'
-          )
+        const empty = (v) => String(v ?? '').trim() === ''
+        if (!d.discounts.length || d.discounts.some((x) => empty(x.purchaseQty) || empty(x.salePrice)))
+          return toast.error('All scheme rows must be filled')
         body.discounts = d.discounts.map((x) => ({
           ...(d.id ? { id: x.id || null } : {}),
           purchaseQty: +x.purchaseQty,
           salePrice: +x.salePrice,
         }))
       } else {
-        if (
-          !(d.purchaseQty > 0) ||
-          !(d.freeQty > 0 || d.discountPercentage > 0 || d.discountValue > 0) ||
-          (d.discountPercentage > 0 && d.discountValue > 0) ||
-          Boolean(Number(d.freeProductId)) !== d.freeQty > 0 ||
-          (d.freeQty > 0 && !d.freeVariantId)
-        )
-          return toast.error(
-            'Enter purchase quantity and a free item with quantity, a percentage or a fixed discount. Choose only one monetary discount.'
-          )
+        if (String(d.purchaseQty ?? '').trim() === '')
+          return toast.error('Purchase quantity is required')
+        if (!(d.freeQty > 0 || d.discountPercentage > 0 || d.discountValue > 0))
+          return toast.error('Please provide either Free Qty, Discount %, or Discount Value')
         Object.assign(body, {
           purchaseQty: +d.purchaseQty,
           freeProductId: Number(d.freeProductId) || null,
@@ -291,16 +235,6 @@ function Editor({ kind, title, initial, close, saved }) {
         setBusy(false)
       }
     }
-    setMatches((list) =>
-      list.map((x) =>
-        x.id === d.id
-          ? {
-              ...x,
-              discounts: x.discounts.filter((t) => t.id !== row.id || !row.id),
-            }
-          : x
-      )
-    )
     update({ discounts: d.discounts.filter((x) => x !== row) })
   }
   return (
@@ -314,84 +248,75 @@ function Editor({ kind, title, initial, close, saved }) {
         <button type="button" className="retail-button" onClick={close}>Back to offers</button>
       </header>
       {checking && <p className="promotion-info" role="status">Checking existing offers...</p>}
-      {matches.length > 0 && (
-        <section className="promotion-card promotion-match-card">
-          <div className="promotion-card__heading">
-            <h3>Existing offers found</h3>
-            <p>{d.id ? 'This offer is loaded. Saving will update it.' : 'Choose an offer to edit it, or keep the new offer option.'}</p>
-          </div>
-          <select className="retail-input" aria-label="Existing offers" value={d.id || ''}
-            onChange={(e) => {
-              const match = matches.find((x) => String(x.id) === e.target.value)
-              set(discountDraft({ ...selected, ...match }))
-            }}>
-            <option value="">New offer for this product</option>
-            {matches.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.fromDate} - {row.toDate} | {kind === 'Item' ? offerText(row) : row.discounts?.map((x) => x.purchaseQty + ' @ Rs ' + x.salePrice).join(', ')}
-              </option>
-            ))}
-          </select>
-        </section>
+      {!initial.id && d.id && (
+        <p className="promotion-info" role="status">Saved offer for this product is loaded. Saving will update it.</p>
       )}
       <fieldset disabled={busy || checking} className="promotion-editor__fieldset">
-        <section className="promotion-card">
-          <div className="promotion-card__heading">
-            <h3>{kind === 'Purchase' ? 'Offer details' : kind === 'Item' ? 'Product offer details' : 'Group offer details'}</h3>
-            <p>{kind === 'Purchase' ? 'Choose the product and set the period when its price tiers apply.' : kind === 'Item' ? 'Choose the qualifying product and configure the reward.' : 'Choose a product group and set its discount period.'}</p>
-          </div>
-          <div className={'promotion-fields promotion-fields--' + kind.toLowerCase()}>
-            {kind === 'Group' ? (
-              <>
-                <GroupSelect value={d} change={update} />
-                {field('discount', 'Discount %', 100)}
-              </>
-            ) : (
-              <div className="promotion-field--wide">
-                <Product label="Product" name={d.productFullName} detail={d} choose={chooseProduct} />
-              </div>
-            )}
-            {kind === 'Item' && (
-              <>
-                {field('purchaseQty', 'Purchase quantity')}
-                <div>
-                  <Product label="Free product" name={d.freeProductFullName}
-                    detail={{ packSize:d.freePackSize, productCode:d.freeProductCode, mrp:d.freeMrp, salePrice:d.freeSalePrice }}
-                    choose={(p) => update({ freeProductId:p.productId, freeVariantId:p.variantId, freeProductFullName:p.productFullName, freePackSize:p.packSize, freeProductCode:p.productCode, freeSalePrice:p.salePrice, freeMrp:p.mrp, freeQty:'' })} />
-                </div>
-                {field('freeQty', 'Free quantity')}
-                {field('discountPercentage', 'Discount %', 100)}
-                {field('discountValue', 'Discount amount')}
-              </>
-            )}
-            <Field label="From date" type="date" value={d.fromDate} onChange={(fromDate) => update({ fromDate })} />
-            <Field label="To date" type="date" value={d.toDate} onChange={(toDate) => update({ toDate })} />
-            <StatusField value={d.status} onChange={(status) => update({ status })} />
-          </div>
-        </section>
-        {kind === 'Purchase' && (
-          <section className="promotion-card promotion-pricing-card">
-            <div className="promotion-card__heading promotion-pricing-card__header">
-              <div><h3>Price tiers</h3><p>Add each purchase quantity and its sale price.</p></div>
-              <button type="button" className="retail-button" onClick={() => update({ discounts: [...d.discounts, {}] })}>+ Add price tier</button>
+        {kind === 'Group' ? (
+          <Section title="1. Group" hint="Choose which products get the discount.">
+            <div className="promotion-fields">
+              <GroupSelect value={d} change={update} labelled />
+              {field('discount', 'Discount %', 100, { onChange: (v) => update({ discount: clampPercent(v) }) })}
             </div>
+          </Section>
+        ) : (
+          <Section title="1. Product" hint={kind === 'Item' ? 'The product the customer has to buy.' : 'The product these price tiers apply to.'}>
+            <ProductSearch label="Product" name={d.productFullName} meta={productMeta(d)}
+              onChoose={chooseProduct} onClear={() => chooseProduct({})} />
+          </Section>
+        )}
+        {kind === 'Item' && (
+          <Section title="2. Reward" hint="Choose one: free item, discount % or discount amount.">
+            <div className="promotion-fields">
+              {field('purchaseQty', 'Purchase quantity')}
+              {field('discountPercentage', 'Discount %', 100, {
+                disabled: (Number(d.discountValue) > 0 || Number(d.freeQty) > 0) && !(Number(d.discountPercentage) > 0),
+                onChange: (v) => update({ discountPercentage: clampPercent(v) }),
+              })}
+              {field('discountValue', 'Discount amount (₹)', undefined, {
+                disabled: (Number(d.discountPercentage) > 0 || Number(d.freeQty) > 0) && !(Number(d.discountValue) > 0),
+              })}
+            </div>
+            <div className="promotion-free">
+              <ProductSearch label="Free product (optional)" name={d.freeProductFullName}
+                meta={productMeta({ packSize:d.freePackSize, productCode:d.freeProductCode, mrp:d.freeMrp, salePrice:d.freeSalePrice })}
+                onChoose={(p) => update({ freeProductId:p.productId, freeVariantId:p.variantId, freeProductFullName:p.productFullName, freePackSize:p.packSize, freeProductCode:p.productCode, freeSalePrice:p.salePrice, freeMrp:p.mrp, freeQty:'' })}
+                onClear={() => update({ freeProductId:undefined, freeVariantId:undefined, freeProductFullName:undefined, freePackSize:undefined, freeProductCode:undefined, freeSalePrice:undefined, freeMrp:undefined, freeQty:'' })} />
+              {field('freeQty', 'Free quantity', undefined, {
+                disabled: (Number(d.discountPercentage) > 0 || Number(d.discountValue) > 0) && !(Number(d.freeQty) > 0),
+              })}
+            </div>
+          </Section>
+        )}
+        {kind === 'Purchase' && (
+          <Section title="2. Price tiers" hint="Add each purchase quantity and its sale price." className="promotion-pricing-card"
+            action={<button type="button" className="retail-button" onClick={() => update({ discounts: [...d.discounts, {}] })}>+ Add price tier</button>}>
             {d.discounts.length ? (
               <div className="promotion-price-list">
                 {d.discounts.map((row, i) => (
                   <div key={i} className="promotion-price-row">
-                    <Field label="Purchase quantity" type="number" min="1" step="any" value={row.purchaseQty}
+                    <Field label="Purchase quantity" type="number" min="0" step="any" value={row.purchaseQty}
                       onChange={(v) => update({ discounts:d.discounts.map((x) => x === row ? { ...x, purchaseQty:v } : x) })} />
                     <Field label="Sale price" type="number" min="0" step="any" value={row.salePrice}
                       onChange={(v) => update({ discounts:d.discounts.map((x) => x === row ? { ...x, salePrice:v } : x) })} />
-                    <button type="button" className="retail-button promotion-price-row__remove" onClick={() => remove(row)}>Remove</button>
+                    {d.discounts.length > 1 && (
+                      <button type="button" className="retail-button promotion-price-row__remove" onClick={() => remove(row)}>Remove</button>
+                    )}
                   </div>
                 ))}
               </div>
             ) : (
               <div className="promotion-empty-tier"><strong>No price tiers added</strong><span>Add a tier to define the offer price.</span></div>
             )}
-          </section>
+          </Section>
         )}
+        <Section title={(kind === 'Group' ? '2' : '3') + '. Validity'} hint="When this offer runs.">
+          <div className="promotion-fields">
+            <Field label="From date" type="date" value={d.fromDate} onChange={(fromDate) => update({ fromDate })} />
+            <Field label="To date" type="date" min={d.fromDate} value={d.toDate} onChange={(toDate) => update({ toDate })} />
+            <StatusField value={d.status} onChange={(status) => update({ status })} />
+          </div>
+        </Section>
         <footer className="promotion-editor__actions">
           <button type="button" className="retail-button" onClick={close}>Cancel</button>
           <button className="retail-primary">{d.id ? 'Update discount' : 'Save discount'}</button>
@@ -432,19 +357,49 @@ export default function WiseDiscount({ name }) {
         }}
       />
     )
+  const tiers = (r) =>
+    r.discounts?.length
+      ? r.discounts[0].purchaseQty + ' / ₹' + r.discounts[0].salePrice +
+        (r.discounts.length > 1 ? ' (+' + (r.discounts.length - 1) + ' more)' : '')
+      : '-'
+  const product = (label) => ({
+    label,
+    text: (r) => r.productFullName || '—',
+    render: (r) => <strong className="promotion-table__name">{r.productFullName || '—'}</strong>,
+  })
+  const columns = [
+    serialColumn(list),
+    ...(kind === 'Group'
+      ? [
+          { label: 'Group Type', key: 'groupTypeName' },
+          { label: 'Group Name', key: 'groupName' },
+          { label: 'Discount %', key: 'discount' },
+        ]
+      : [
+          product(kind === 'Purchase' ? 'Item Name' : 'Product Name'),
+          { label: 'Pack Size', key: 'packSize' },
+          { label: 'MRP', key: 'mrp' },
+          kind === 'Purchase'
+            ? { label: 'Qty/Price', render: tiers }
+            : { label: 'Discount %', key: 'discountPercentage' },
+        ]),
+    dateColumn('Expires on'),
+    statusColumn(),
+  ]
   return (
     <PromotionPage
       {...list}
       title={title}
-      addLabel={
+      description={
         kind === 'Purchase'
-          ? 'New Scheme'
-          : 'Add New'
+          ? 'Special sale prices when customers buy more'
+          : kind === 'Item'
+          ? 'Free items and discounts on a product'
+          : 'One discount for a whole category, brand or group'
       }
+      addLabel={kind === 'Purchase' ? 'New Scheme' : 'Add New'}
       searchPlaceholder={
-        kind === 'Purchase'
-          ? 'Search by Purchase Name'
-          : 'Search by Product Name'
+        kind === 'Purchase' ? 'Search by Purchase Name' : 'Search by Product Name'
       }
       hideSearch={kind === 'Group'}
       search={search}
@@ -462,11 +417,12 @@ export default function WiseDiscount({ name }) {
       onReset={() => setGroup({})}
       onAdd={() => setEdit({})}
       onExport={(format) =>
-        exportRows(kind + '-discounts.csv', list.rows, format, title)
+        exportRows(kind + '-discounts', list.rows, columns, format, title)
       }
     >
       <PromotionTable
         rows={list.rows}
+        columns={columns}
         onEdit={async (row) => {
           try {
             setEdit(
@@ -480,64 +436,6 @@ export default function WiseDiscount({ name }) {
             toast.error(e.message)
           }
         }}
-        columns={
-          kind === 'Group'
-            ? [
-                {
-                  label: 'S.No',
-                  render: (_, i) =>
-                    (list.page - 1) *
-                      Number(list.pagination.perPage || 10) +
-                    i +
-                    1,
-                },
-                { label: 'Group Type', key: 'groupTypeName' },
-                { label: 'Group Name', key: 'groupName' },
-                { label: 'Discount %', key: 'discount' },
-                { label: 'Expires on', key: 'toDate' },
-                {
-                  label: 'Status',
-                  render: (r) =>
-                    Number(r.status) === 1 ? 'Active' : 'In-Active',
-                },
-              ]
-            : [
-                {
-                  label: 'S.No',
-                  render: (_, i) =>
-                    (list.page - 1) *
-                      Number(list.pagination.perPage || 10) +
-                    i +
-                    1,
-                },
-                ...(kind === 'Purchase'
-                  ? [
-                      { label: 'Item Name', key: 'productFullName' },
-                      { label: 'Pack Size', key: 'packSize' },
-                      { label: 'MRP', key: 'mrp' },
-                      {
-                        label: 'Qty/Price',
-                        render: (r) =>
-                          r.discounts?.length
-                            ? r.discounts[0].purchaseQty +
-                              '/' +
-                              r.discounts[0].salePrice
-                            : '-',
-                      },
-                    ]
-                  : [
-                      { label: 'Product Name', key: 'productFullName' },
-                      { label: 'Pack Size', key: 'packSize' },
-                      { label: 'MRP', key: 'mrp' },
-                      { label: 'Discount %', key: 'discountPercentage' },
-                    ]),
-                { label: 'Expires on', key: 'toDate' },
-                {
-                  label: 'Status',
-                  render: (r) => (Number(r.status) ? 'Active' : 'In-Active'),
-                },
-              ]
-        }
       />
     </PromotionPage>
   )

@@ -11,6 +11,37 @@ import {
   formatLicenseExpiryDate,
   getLicenseDaysRemaining,
 } from './licenseExpiry'
+import { printHtml } from '../modules/exports'
+
+const rupees = (value) =>
+  `₹${Number(value || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+const escapeHtml = (value) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (c) => '&#' + c.charCodeAt(0) + ';'
+  )
+function printInvoice(invoice) {
+  const date = (value) => formatLicenseExpiryDate(value) || '—'
+  const rows = [
+    ['Invoice', invoice.invoiceNumber],
+    ['Business', invoice.businessName],
+    ['Paid', rupees(invoice.amount)],
+    ['Gateway', invoice.gateway],
+    ['Reference', invoice.reference],
+    ['Payment date', date(invoice.paidAt)],
+    invoice.planName && ['Plan', invoice.planName],
+    invoice.startsOn && ['Starts', date(invoice.startsOn)],
+    ['Valid until', date(invoice.renewedUntil)],
+  ].filter(Boolean)
+  printHtml(
+    '<html><body style="font-family:Arial;padding:32px;color:#172B4D"><h1>ZenxPOS Subscription Invoice</h1><hr/>' +
+      rows.map(([k, v]) => `<p><b>${k}:</b> ${escapeHtml(v)}</p>`).join('') +
+      '<hr/><p>Payment verified by ZenxPOS.</p></body></html>'
+  )
+}
 
 function Brief({ result, pages, close }) {
   return (
@@ -67,6 +98,63 @@ function Brief({ result, pages, close }) {
   )
 }
 
+// Plan, validity and price breakdown (the upgrade quote, or a renewal's plan).
+function RenewalSummary({ data, upgradePlan }) {
+  const price = upgradePlan ? data : data.plan ?? null
+  return (
+    <>
+      <p>
+        Plan ·{' '}
+        <b>
+          {upgradePlan
+            ? (data.currentPlanName ? data.currentPlanName + ' → ' : '') + upgradePlan.name
+            : data.plan
+            ? data.plan.planName + ' · ' + data.durationLabel
+            : data.durationLabel}
+        </b>
+      </p>
+      {upgradePlan ? (
+        <p>
+          Validity · {data.startsOn} (today) to {data.endsOn}
+        </p>
+      ) : (
+        <>
+          <p>Current expiry · {formatLicenseExpiryDate(data.currentExpiry)}</p>
+          {price && <p className="opacity-75">Renewal adds {price.months} months after the current expiry.</p>}
+        </>
+      )}
+      {price && (
+        <div className="border-t border-[var(--border-color)] pt-2">
+          <p className="flex justify-between gap-3">
+            {rupees(price.monthly)} / month × {price.months} months
+            <span>{rupees(price.subtotal)}</span>
+          </p>
+          <p className="flex justify-between gap-3">
+            GST {price.gstPercent}%<span>{rupees(price.gst)}</span>
+          </p>
+        </div>
+      )}
+      <p>
+        Amount payable <b className="block text-2xl">{rupees(data.amount)}</b>
+      </p>
+      {upgradePlan && data.currentPlanName && (
+        <p className="opacity-75">
+          {upgradePlan.name} starts today and replaces {data.currentPlanName}. Days left on{' '}
+          {data.currentPlanName}
+          {data.currentExpiry ? ` (valid till ${data.currentExpiry})` : ''} are not carried forward.
+        </p>
+      )}
+      {!data.cashfreeConfigured && (
+        <p role="alert">
+          {upgradePlan
+            ? 'Online payment is not set up yet. Send a request and ZenxPOS will confirm the plan and payment with you.'
+            : 'ZenxPOS Cashfree renewal is not configured on the server. Ask the technical team to set the platform Cashfree App ID and Secret Key.'}
+        </p>
+      )}
+    </>
+  )
+}
+
 async function loadCheckout() {
   if (!window.Cashfree)
     await new Promise((resolve, reject) => {
@@ -91,6 +179,8 @@ export default function AccountDialog({
   setPlan,
   user,
   pages,
+  upgradePlan = null,
+  onPlans,
 }) {
   const dispatch = useDispatch()
   const [view, setView] = useState(title)
@@ -100,6 +190,11 @@ export default function AccountDialog({
   const [details, setDetails] = useState({})
   const [order, setOrder] = useState(null)
   const [result, setResult] = useState(null)
+  const [invoice, setInvoice] = useState(null)
+  const upgrading = view === 'Renew subscription' && Boolean(upgradePlan)
+  const switching = upgrading && /^Switch/.test(upgradePlan.label || '')
+  const upgradeId = upgradePlan?.id ?? null
+  const isAdmin = Number(user.isAdmin) === 1
   const data = details[view]
   const expiry =
     user.licenseExpiryDate ||
@@ -110,18 +205,28 @@ export default function AccountDialog({
   useEffect(() => {
     if (!sources[view]) return
     let live = true
-    getMethod(sources[view])
+    getMethod(
+      view === 'Renew subscription' && upgradeId !== null
+        ? api.zenxposUpgradeQuote(upgradeId)
+        : sources[view]
+    )
       .then((r) => {
         if (!r.data) throw Error()
         if (live) setDetails((prev) => ({ ...prev, [view]: r.data }))
       })
-      .catch(() => {
-        if (live) setError('Unable to load details. Please try again.')
+      .catch((e) => {
+        if (live)
+          setError(
+            String(
+              e.response?.data?.errors ||
+                'Unable to load details. Please try again.'
+            )
+          )
       })
     return () => {
       live = false
     }
-  }, [view])
+  }, [view, upgradeId])
 
   async function submit(event) {
     event.preventDefault()
@@ -176,10 +281,18 @@ export default function AccountDialog({
         setPlan((await getMethod(api.zenxposCurrentPlan)).data)
         close()
       } else if (view === 'Renew subscription') {
-        if (order) {
-          const r = await send(api.zenxposVerifyCashfreeRenewal, {
-            orderId: order.orderId,
-          })
+        if (upgrading && data && !data.cashfreeConfigured) {
+          const r = await send(api.zenxposPlanRequest, { planId: upgradeId })
+          toast.success(r.message || 'Plan requested.')
+          onRenewed()
+          close()
+        } else if (order) {
+          const r = await send(
+            upgrading
+              ? api.zenxposVerifyCashfreeUpgrade
+              : api.zenxposVerifyCashfreeRenewal,
+            { orderId: order.orderId }
+          )
           if (!r.data?.paid)
             throw Error(
               'Payment has not been confirmed. Complete checkout and verify again.'
@@ -198,12 +311,30 @@ export default function AccountDialog({
                 fresh.data.user.contract?.endDate,
             })
           )
+          // A new plan can unlock modules (Purchase): reload what the store's plan allows.
+          if (upgrading)
+            getMethod(api.zenxposCurrentPlan)
+              .then((p) => p.data && setPlan(p.data))
+              .catch(() => {})
+          setOrder(null)
+          setInvoice(r.data.invoice || null)
           onRenewed()
-          toast.success('Payment verified.')
-          close()
+          toast.success(
+            upgrading
+              ? upgradePlan.name + ' plan active. It starts today.'
+              : 'Subscription renewed.'
+          )
+          if (!r.data.invoice) close()
         } else {
           await loadCheckout()
-          const checkout = (await send(api.zenxposCreateCashfreeRenewal)).data
+          const checkout = (
+            await send(
+              upgrading
+                ? api.zenxposCreateCashfreeUpgrade
+                : api.zenxposCreateCashfreeRenewal,
+              upgrading ? { planId: upgradeId } : {}
+            )
+          ).data
           if (!checkout?.orderId || !checkout.paymentSessionId)
             throw Error('Checkout unavailable.')
           setOrder(checkout)
@@ -258,7 +389,21 @@ export default function AccountDialog({
     >
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">{view}</h2>
+          <h2 className="text-xl font-bold">
+            {view === 'Purchase off'
+              ? 'Upgrade your plan to use Purchase'
+              : view !== 'Renew subscription'
+              ? view
+              : invoice
+              ? upgrading
+                ? switching
+                  ? 'Plan changed'
+                  : 'Plan upgraded'
+                : 'Renewal completed'
+              : upgrading
+              ? upgradePlan.label
+              : view}
+          </h2>
           {view === 'Help & Support' && (
             <p className="text-sm opacity-75">We're here to help you</p>
           )}
@@ -313,20 +458,58 @@ export default function AccountDialog({
               </button>
             </>
           )}
-          {view === 'Renew subscription' && data && (
+          {view === 'Renew subscription' && data && !invoice && (
+            <RenewalSummary data={data} upgradePlan={upgrading ? upgradePlan : null} />
+          )}
+          {view === 'Renew subscription' && data && !invoice && (
+            <button
+              className="primary"
+              disabled={!data.cashfreeConfigured && !upgrading}
+            >
+              {order
+                ? 'Verify Payment'
+                : data.cashfreeConfigured
+                ? upgrading
+                  ? `Pay ${rupees(data.amount)} and ${switching ? 'switch' : 'upgrade'}`
+                  : 'Pay with Cashfree'
+                : upgrading
+                ? 'Send request to ZenxPOS'
+                : 'Cashfree unavailable'}
+            </button>
+          )}
+          {view === 'Renew subscription' && invoice && (
+            <>
+              <b className="block">{invoice.invoiceNumber}</b>
+              <p className="text-2xl font-bold">{rupees(invoice.amount)}</p>
+              <p>
+                {invoice.planName && upgrading
+                  ? `Payment verified · ${invoice.planName} plan active`
+                  : 'Payment verified · Service resumed'}
+              </p>
+              <p>
+                {invoice.startsOn
+                  ? `Valid ${formatLicenseExpiryDate(invoice.startsOn)} to ${formatLicenseExpiryDate(invoice.renewedUntil)}`
+                  : `Renewed until ${formatLicenseExpiryDate(invoice.renewedUntil)}`}
+              </p>
+              <button type="button" className="primary" onClick={() => printInvoice(invoice)}>
+                Print / Save invoice
+              </button>
+            </>
+          )}
+          {view === 'Purchase off' && (
             <>
               <p>
-                {data.durationLabel} · ₹{Number(data.amount).toFixed(2)}
+                {isAdmin
+                  ? 'Purchase is not switched on for your store. Upgrade your plan, or contact ZenxPOS support if your plan already includes it.'
+                  : "Purchase is not available for your role. Ask your store's primary admin to upgrade the plan or allow Purchase in Access Levels → Purchase."}
               </p>
-              <p>
-                Current expiry · {formatLicenseExpiryDate(data.currentExpiry)}
-              </p>
-              <button disabled={!data.cashfreeConfigured} className="primary">
-                {order
-                  ? 'Verify Payment'
-                  : data.cashfreeConfigured
-                  ? 'Pay with Cashfree'
-                  : 'Cashfree unavailable'}
+              {isAdmin && plan.display !== 'hidden' && onPlans && (
+                <button type="button" className="primary" onClick={onPlans}>
+                  Upgrade your plan
+                </button>
+              )}
+              <button type="button" className="w-full" onClick={close}>
+                Close
               </button>
             </>
           )}

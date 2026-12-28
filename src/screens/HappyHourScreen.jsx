@@ -9,6 +9,10 @@ import {
   api,
   exportRows,
   postMethod,
+  serialColumn,
+  dateColumn,
+  statusColumn,
+  formatDate,
   usePromotionList,
 } from './PromotionShared'
 
@@ -49,7 +53,8 @@ export default function HappyHourScreen() {
         : api.zenxposGetGroupWiseHappyHourById
     try {
       const r = await postMethod(endpoint, { id: row.id })
-      if (r?.success) setForm({ data: r.data, type: tab })
+      if (!r?.success) throw Error(r?.message || 'Could not open this offer')
+      setForm({ data: r.data, type: tab })
     } catch (e) {
       toast.error(e.response?.data?.message || e.message)
     }
@@ -67,80 +72,62 @@ export default function HappyHourScreen() {
         }}
       />
     )
+  const columns = [
+    serialColumn(list),
+    { label: 'HH Name', key: 'happyHourName' },
+    ...(tab === 'happyHours'
+      ? [{ label: 'Discount %', key: 'discountPercentage' }]
+      : []),
+    {
+      label: 'From & To Date',
+      render: (r) => formatDate(r.fromDate) + ' – ' + formatDate(r.toDate),
+    },
+    dateColumn('Expires On'),
+    statusColumn(statusText),
+  ]
+  const switchTab = (next) => {
+    setTab(next)
+    setSearch('')
+    setStatus('')
+  }
   return (
-    <section className="space-y-4">
-      <PromotionPage
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <OfferIdeas />
+    <PromotionPage
+      {...list}
+      actions={<OfferIdeas />}
+      tabs={
+        <div className="promotion-segments">
+          {[
+            ['happyHours', 'Happy Hours'],
+            ['groupWise', 'Group-wise Happy Hours'],
+          ].map(([id, label]) => (
             <button
-              className={tab === 'happyHours' ? 'retail-primary' : 'retail-button'}
-              onClick={() => {
-                setTab('happyHours')
-                setSearch('')
-                setStatus('')
-              }}
+              key={id}
+              aria-pressed={tab === id}
+              onClick={() => switchTab(id)}
             >
-              Happy Hours
+              {label}
             </button>
-            <button
-              className={tab === 'groupWise' ? 'retail-primary' : 'retail-button'}
-              onClick={() => {
-                setTab('groupWise')
-                setSearch('')
-                setStatus('')
-              }}
-            >
-              Group-wise Happy Hours
-            </button>
-          </div>
-        }
-        title="Happy Hour"
-        addLabel="Create New"
-        description="Create or manage Happy Hour offers"
-        searchPlaceholder={
-          tab === 'happyHours'
-            ? 'Search by Happy Hour Name'
-            : 'Search by Group Wise Happy Hour Name'
-        }
-        search={search}
-        setSearch={setSearch}
-        status={status}
-        setStatus={setStatus}
-        loading={list.loading}
-        pagination={list.pagination}
-        page={list.page}
-        load={list.load}
-        onAdd={() => setForm({ data: null, type: tab })}
-        onExport={(format) =>
-          exportRows('happy-hours.csv', list.rows, format, 'Happy Hours')
-        }
-      >
-        <PromotionTable
-          rows={list.rows}
-          onEdit={edit}
-          columns={[
-            {
-              label: 'S.No',
-              render: (_, i) =>
-                (list.page - 1) * Number(list.pagination.perPage || 10) + i + 1,
-            },
-            { label: 'HH Name', key: 'happyHourName' },
-            ...(tab === 'happyHours'
-              ? [{ label: 'Discount %', key: 'discountPercentage' }]
-              : []),
-            {
-              label: 'From & To Date',
-              render: (r) => `${r.fromDate || '—'} – ${r.toDate || '—'}`,
-            },
-            { label: 'Expires On', key: 'toDate' },
-            {
-              label: 'Status',
-              render: statusText,
-            },
-          ]}
-        />
-      </PromotionPage>
-    </section>
+          ))}
+        </div>
+      }
+      title="Happy Hour"
+      addLabel="Create New"
+      description="Discounts that run only during selected hours"
+      searchPlaceholder={
+        tab === 'happyHours'
+          ? 'Search by Happy Hour Name'
+          : 'Search by Group Wise Happy Hour Name'
+      }
+      search={search}
+      setSearch={setSearch}
+      status={status}
+      setStatus={setStatus}
+      onAdd={() => setForm({ data: null, type: tab })}
+      onExport={(format) =>
+        exportRows('happy-hours', list.rows, columns, format, 'Happy Hours')
+      }
+    >
+      <PromotionTable rows={list.rows} onEdit={edit} columns={columns} />
+    </PromotionPage>
   )
 }

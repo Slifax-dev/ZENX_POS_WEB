@@ -1,36 +1,20 @@
 import { businessToday } from '../../utils/serverClock';
 import { useEffect, useState, useRef, useMemo } from 'react';
-import {
-    StyleSheet,
-    Text,
-    View,
-    TouchableOpacity,
-    Platform,
-    FlatList,
-    Modal,
-    Alert,
-    ActivityIndicator,
-} from '../native';
-import {  SafeAreaView  } from '../browser'
-import { DateTimePicker } from '../browser'
-import {  Dropdown  } from '../browser'
+import { StyleSheet, Text, View, Alert } from '../native';
 import { useSelector } from 'react-redux';
-import { CustomHeader } from '../browser'
 import Pagination from '../components/Pagination';
-import { Fonts } from '../browser'
-import {  rS, rV  } from '../browser'
-import { CalenderIcon as CalenderIcon } from '../icons'
-import { NewDownloadIcon as NewDownloadIcon } from '../icons'
-import colors from '../constants/colors';
-import {  responsiveFontSize  } from '../browser'
-import ApiServices from '../../api/apiServices'
-import {HelperModule} from '../browser'
+import { Fonts, HelperModule, exportToCSV, exportToPDF } from '../browser';
+import ApiServices from '../../api/apiServices';
+import { CUSTOM_PERIOD, periodOf, periodOptions, periods } from '../utils/periods';
+import { Btn, C, DateField, Select, styles as ui, Table } from '../purchase/ui';
 
-import { 
-    exportToCSV,
-    exportToPDF,
- } from '../browser'
-
+const COLUMNS = [
+    { key: 'sno', title: 'S.No', flex: 0.4, minWidth: 48, keep: true },
+    { key: 'date', title: 'Audit Date', flex: 1.2, minWidth: 130, keep: true },
+    { key: 'type', title: 'Audit Type', flex: 1, minWidth: 100, priority: 1 },
+    { key: 'user', title: 'User', flex: 1, minWidth: 100, priority: 2 },
+    { key: 'particulars', title: 'Particulars', flex: 3, minWidth: 200, keep: true },
+].map(column => ({ ...column, render: row => <Text style={[ui.cell, styles.cell]}>{row[column.key]}</Text> }));
 
 // ==================================================
 // TIME OPTIONS
@@ -95,21 +79,10 @@ const AuditLogScreen = () => {
 
     const [userId, setUserId] = useState(ALL_USERS_VALUE);
 
-    // ==================================================
-    // DATE PICKER STATES
-    // ==================================================
 
-    const [showFromDatePicker, setShowFromDatePicker] =
-        useState(false);
 
-    const [showToDatePicker, setShowToDatePicker] =
-        useState(false);
 
-    const [tempFromDate, setTempFromDate] =
-        useState(businessToday());
 
-    const [tempToDate, setTempToDate] =
-        useState(businessToday());
 
     // ==================================================
     // AUDIT DATA
@@ -149,8 +122,6 @@ const AuditLogScreen = () => {
     const [exportProgress, setExportProgress] =
         useState('');
 
-    const [showExportOptions, setShowExportOptions] =
-        useState(false);
 
     // ==================================================
     // REFS
@@ -350,10 +321,12 @@ const AuditLogScreen = () => {
 
                 setUserPage(pageNumber);
 
-                setUserLastPage(
-                    pagination.lastPage ||
-                    pageNumber
-                );
+                const lastUserPage = pagination.lastPage || pageNumber;
+                setUserLastPage(lastUserPage);
+                userLastPageRef.current = lastUserPage;
+
+                // The dropdown searches what is loaded, so load every page of users.
+                if (pageNumber < lastUserPage) getUsers(pageNumber + 1, true);
             }
         } catch (error) {
             console.log(
@@ -497,58 +470,6 @@ const AuditLogScreen = () => {
     };
 
     // ==================================================
-    // DATE CHANGE
-    // ==================================================
-
-    const handleFromDateChange = (
-        event,
-        selectedDate
-    ) => {
-        if (Platform.OS !== 'ios') {
-            setShowFromDatePicker(false);
-
-            if (selectedDate) {
-                const newFromDate =
-                    formatDate(selectedDate);
-
-                setFromDate(newFromDate);
-
-                const currentToDate =
-                    convertStringToDate(toDate);
-
-                if (
-                    currentToDate < selectedDate
-                ) {
-                    setToDate(newFromDate);
-
-                    setTempToDate(
-                        selectedDate
-                    );
-                }
-            }
-        } else if (selectedDate) {
-            setTempFromDate(selectedDate);
-        }
-    };
-
-    const handleToDateChange = (
-        event,
-        selectedDate
-    ) => {
-        if (Platform.OS !== 'ios') {
-            setShowToDatePicker(false);
-
-            if (selectedDate) {
-                setToDate(
-                    formatDate(selectedDate)
-                );
-            }
-        } else if (selectedDate) {
-            setTempToDate(selectedDate);
-        }
-    };
-
-    // ==================================================
     // VALIDATION
     // ==================================================
 
@@ -671,10 +592,6 @@ const AuditLogScreen = () => {
         setFromDate(todayClear);
 
         setToDate(todayClear);
-
-        setTempFromDate(now);
-
-        setTempToDate(now);
 
         setFromTime(DEFAULT_FROM_TIME);
 
@@ -965,78 +882,6 @@ const AuditLogScreen = () => {
         }
     };
 
-    const handleExportCSV = () => {
-        runExport('csv');
-    };
-
-    const handleExportPDF = () => {
-        runExport('pdf');
-    };
-
-    // ==================================================
-    // OPEN EXPORT MENU
-    // ==================================================
-
-    const openExportOptions = () => {
-        if (exporting) {
-            return;
-        }
-
-        setShowExportOptions(true);
-    };
-
-    // ==================================================
-    // TABLE ROW
-    // ==================================================
-
-    const renderItem = ({ item }) => (
-        <View style={styles.tableRow}>
-            <Text
-                style={[
-                    styles.rowText,
-                    styles.colSno,
-                ]}
-            >
-                {item.sno}
-            </Text>
-
-            <Text
-                style={[
-                    styles.rowText,
-                    styles.colDate,
-                ]}
-            >
-                {item.date}
-            </Text>
-
-            <Text
-                style={[
-                    styles.rowText,
-                    styles.colType,
-                ]}
-            >
-                {item.type}
-            </Text>
-
-            <Text
-                style={[
-                    styles.rowText,
-                    styles.colUser,
-                ]}
-            >
-                {item.user}
-            </Text>
-
-            <Text
-                style={[
-                    styles.rowText,
-                    styles.colParticulars,
-                ]}
-            >
-                {item.particulars}
-            </Text>
-        </View>
-    );
 
     // ==================================================
     // INITIAL LOAD
@@ -1051,1174 +896,79 @@ const AuditLogScreen = () => {
     }, []);
 
     // ==================================================
+    // PERIOD
+    // ==================================================
+
+    // True once the user asks to pick the dates themselves.
+    const [customDates, setCustomDates] = useState(false);
+    const period = customDates ? CUSTOM_PERIOD : periodOf(fromDate, toDate);
+
+    const choosePeriod = value => {
+        const range = periods().find(item => item.label === value);
+        setCustomDates(!range);
+        if (range) {
+            setFromDate(range.fromDate);
+            setToDate(range.toDate);
+        }
+    };
+
+    const changeFromDate = value => {
+        setFromDate(value);
+        if (convertStringToDate(toDate) < convertStringToDate(value)) setToDate(value);
+    };
+
+    const clearAll = () => {
+        setCustomDates(false);
+        handleClear();
+    };
+
+    // ==================================================
     // RENDER
     // ==================================================
 
     return (
-        <SafeAreaView style={styles.container}>
-            <CustomHeader title="AUDIT LOG REPORT" />
-            <View style={styles.contentCard}>
+        <View style={styles.page}>
+            <View>
+                <Text style={styles.title}>Audit Log Report</Text>
+                <Text style={ui.hint}>Who did what, and when. Choose the filters and press Search.</Text>
+            </View>
 
-                {/* ==================================================
-                    FILTER ROW
-                ================================================== */}
-
-                <View style={styles.filtersRow}>
-
-                    {/* FROM DATE */}
-                    <View style={styles.filterBox}>
-                        <Text
-                            allowFontScaling={false}
-                            style={styles.label}
-                        >
-                            From Date{' '}
-                            <Text style={styles.star}>
-                                *
-                            </Text>
-                        </Text>
-
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            style={styles.input}
-                            onPress={() => {
-                                if (exporting) {
-                                    return;
-                                }
-
-                                setTempFromDate(
-                                    convertStringToDate(
-                                        fromDate
-                                    )
-                                );
-
-                                setShowFromDatePicker(
-                                    true
-                                );
-                            }}
-                        >
-                            <Text
-                                style={styles.inputText}
-                                numberOfLines={1}
-                            >
-                                {fromDate ||
-                                    'From Date'}
-                            </Text>
-
-                            <CalenderIcon />
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* TO DATE */}
-                    <View style={styles.filterBox}>
-                        <Text
-                            allowFontScaling={false}
-                            style={styles.label}
-                        >
-                            To Date{' '}
-                            <Text style={styles.star}>
-                                *
-                            </Text>
-                        </Text>
-
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            style={styles.input}
-                            onPress={() => {
-                                if (exporting) {
-                                    return;
-                                }
-
-                                setTempToDate(
-                                    convertStringToDate(
-                                        toDate
-                                    )
-                                );
-
-                                setShowToDatePicker(
-                                    true
-                                );
-                            }}
-                        >
-                            <Text
-                                style={styles.inputText}
-                                numberOfLines={1}
-                            >
-                                {toDate ||
-                                    'To Date'}
-                            </Text>
-
-                            <CalenderIcon />
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* FROM TIME */}
-                    <View style={styles.filterBox}>
-                        <Text
-                            allowFontScaling={false}
-                            style={styles.label}
-                        >
-                            From Time{' '}
-                            <Text style={styles.star}>
-                                *
-                            </Text>
-                        </Text>
-
-                        <Dropdown
-                            style={styles.dropdown}
-                            data={TIME_OPTIONS_12H}
-                            labelField="label"
-                            valueField="value"
-                            placeholder="Select Time"
-                            value={fromTime}
-                            onChange={item => {
-                                if (exporting) {
-                                    return;
-                                }
-
-                                setFromTime(
-                                    item.value
-                                );
-                            }}
-                            placeholderStyle={
-                                styles.placeholderStyle
-                            }
-                            selectedTextStyle={
-                                styles.selectedTextStyle
-                            }
-                            itemTextStyle={
-                                styles.itemTextStyle
-                            }
-                            iconColor='var(--text-color)'
-                            maxHeight={250}
-                        />
-                    </View>
-
-                    {/* TO TIME */}
-                    <View style={styles.filterBox}>
-                        <Text
-                            allowFontScaling={false}
-                            style={styles.label}
-                        >
-                            To Time{' '}
-                            <Text style={styles.star}>
-                                *
-                            </Text>
-                        </Text>
-
-                        <Dropdown
-                            style={styles.dropdown}
-                            data={TIME_OPTIONS_12H}
-                            labelField="label"
-                            valueField="value"
-                            placeholder="Select Time"
-                            value={toTime}
-                            onChange={item => {
-                                if (exporting) {
-                                    return;
-                                }
-
-                                setToTime(
-                                    item.value
-                                );
-                            }}
-                            placeholderStyle={
-                                styles.placeholderStyle
-                            }
-                            selectedTextStyle={
-                                styles.selectedTextStyle
-                            }
-                            itemTextStyle={
-                                styles.itemTextStyle
-                            }
-                            iconColor='var(--text-color)'
-                            maxHeight={250}
-                        />
-                    </View>
-
-                    {/* USER ID */}
-                    <View style={styles.filterBox}>
-                        <Text
-                            allowFontScaling={false}
-                            style={styles.label}
-                        >
-                            User ID
-                        </Text>
-
-                        <Dropdown
-                            style={styles.dropdown}
-                            data={userOptions}
-                            labelField="label"
-                            valueField="value"
-                            placeholder={
-                                loadingUsers
-                                    ? 'Loading users...'
-                                    : 'Search user by name or ID'
-                            }
-                            value={
-                                userId ===
-                                    ALL_USERS_VALUE
-                                    ? null
-                                    : userId
-                            }
-                            onChange={item => {
-                                if (exporting) {
-                                    return;
-                                }
-
-                                setUserId(
-                                    item.value
-                                );
-                            }}
-                            placeholderStyle={
-                                styles.placeholderStyle
-                            }
-                            selectedTextStyle={
-                                styles.selectedTextStyle
-                            }
-                            itemTextStyle={
-                                styles.itemTextStyle
-                            }
-                            iconColor='var(--text-color)'
-                            maxHeight={250}
-                            disable={
-                                loadingUsers ||
-                                exporting
-                            }
-                            search
-                            searchPlaceholder="Search by name or ID..."
-                            searchField="label"
-                            inputSearchStyle={
-                                styles.inputSearchStyle
-                            }
-                            renderRightIcon={() =>
-                                null
-                            }
-                            renderItem={item => {
-                                const isSelected =
-                                    item.value ===
-                                    userId;
-
-                                return (
-                                    <View
-                                        style={
-                                            styles.dropdownItemRow
-                                        }
-                                    >
-                                        <View
-                                            style={[
-                                                styles.checkbox,
-                                                isSelected &&
-                                                styles.checkboxSelected,
-                                            ]}
-                                        >
-                                            {isSelected && (
-                                                <Text
-                                                    style={
-                                                        styles.checkboxTick
-                                                    }
-                                                >
-                                                    ✓
-                                                </Text>
-                                            )}
-                                        </View>
-
-                                        <Text
-                                            style={[
-                                                styles.dropdownItemText,
-                                                item.value ===
-                                                ALL_USERS_VALUE &&
-                                                styles.selectAllText,
-                                            ]}
-                                            numberOfLines={1}
-                                        >
-                                            {item.label}
-                                        </Text>
-                                    </View>
-                                );
-                            }}
-                        />
-                    </View>
-
-                    {/* ==================================================
-                        SEARCH / CLEAR / EXPORT
-                    ================================================== */}
-
-                    <View style={styles.actionButtons}>
-
-                        {/* SEARCH */}
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            style={[
-                                styles.searchBtn,
-                                exporting &&
-                                styles.disabledButton,
-                            ]}
-                            onPress={handleSearch}
-                            disabled={exporting}
-                        >
-                            <Text
-                                style={styles.searchText}
-                            >
-                                Search
-                            </Text>
-                        </TouchableOpacity>
-
-                        {/* CLEAR ICON */}
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            accessibilityLabel="Clear filters"
-                            style={[
-                                styles.clearIconBtn,
-                                exporting &&
-                                styles.disabledButton,
-                            ]}
-                            onPress={handleClear}
-                            disabled={exporting}
-                        >
-                            <Text
-                                style={styles.clearIcon}
-                            >
-                                ↻
-                            </Text>
-                        </TouchableOpacity>
-
-                        {/* EXPORT ICON */}
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            accessibilityLabel="Export audit log"
-                            style={[
-                                styles.exportIconBtn,
-                                exporting &&
-                                styles.disabledButton,
-                            ]}
-                            onPress={
-                                openExportOptions
-                            }
-                            disabled={exporting}
-                        >
-                            <NewDownloadIcon color="#FFFFFF" />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                {/* ==================================================
-                    EXPORT STATUS
-                ================================================== */}
-
-                {exporting && (
-                    <View style={styles.exportRow}>
-                        <View
-                            style={
-                                styles.exportProgressWrap
-                            }
-                        >
-                            <ActivityIndicator
-                                size="small"
-                                color='var(--module-link)'
-                            />
-
-                            <Text
-                                style={
-                                    styles.exportProgressText
-                                }
-                            >
-                                {exportProgress ||
-                                    'Exporting...'}
-                            </Text>
-                        </View>
-                    </View>
-                )}
-
-                {/* ==================================================
-                    EXPORT MENU
-                ================================================== */}
-
-                <Modal
-                    visible={showExportOptions}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() =>
-                        setShowExportOptions(
-                            false
-                        )
-                    }
-                >
-                    <TouchableOpacity
-                        activeOpacity={1}
-                        style={
-                            styles.exportMenuOverlay
-                        }
-                        onPress={() =>
-                            setShowExportOptions(
-                                false
-                            )
-                        }
-                    >
-                        <TouchableOpacity
-                            activeOpacity={1}
-                            style={styles.exportMenu}
-                            onPress={() => { }}
-                        >
-                            <Text
-                                style={
-                                    styles.exportMenuTitle
-                                }
-                            >
-                                Export as
-                            </Text>
-
-                            {/* PDF */}
-                            <TouchableOpacity
-                                activeOpacity={0.8}
-                                style={
-                                    styles.exportMenuItem
-                                }
-                                onPress={() => {
-                                    setShowExportOptions(
-                                        false
-                                    );
-
-                                    handleExportPDF();
-                                }}
-                            >
-                                <Text
-                                    style={
-                                        styles.exportMenuItemText
-                                    }
-                                >
-                                    PDF
-                                </Text>
-                            </TouchableOpacity>
-
-                            {/* CSV */}
-                            <TouchableOpacity
-                                activeOpacity={0.8}
-                                style={
-                                    styles.exportMenuItem
-                                }
-                                onPress={() => {
-                                    setShowExportOptions(
-                                        false
-                                    );
-
-                                    handleExportCSV();
-                                }}
-                            >
-                                <Text
-                                    style={
-                                        styles.exportMenuItemText
-                                    }
-                                >
-                                    CSV
-                                </Text>
-                            </TouchableOpacity>
-                        </TouchableOpacity>
-                    </TouchableOpacity>
-                </Modal>
-
-                {/* ==================================================
-                    ANDROID DATE PICKERS
-                ================================================== */}
-
-                {Platform.OS !== 'ios' &&
-                    showFromDatePicker && (
-                        <DateTimePicker
-                            value={convertStringToDate(
-                                fromDate
-                            )}
-                            mode="date"
-                            display="default"
-                            onChange={
-                                handleFromDateChange
-                            }
-                        />
-                    )}
-
-                {Platform.OS !== 'ios' &&
-                    showToDatePicker && (
-                        <DateTimePicker
-                            value={convertStringToDate(
-                                toDate
-                            )}
-                            mode="date"
-                            display="default"
-                            minimumDate={
-                                fromDate
-                                    ? convertStringToDate(
-                                        fromDate
-                                    )
-                                    : undefined
-                            }
-                            onChange={
-                                handleToDateChange
-                            }
-                        />
-                    )}
-                <Modal
-                    visible={
-                        Platform.OS === 'ios' &&
-                        showFromDatePicker
-                    }
-                    transparent
-                    animationType="slide"
-                >
-                    <View
-                        style={
-                            styles.pickerOverlay
-                        }
-                    >
-                        <View
-                            style={
-                                styles.pickerSheet
-                            }
-                        >
-                            <View
-                                style={
-                                    styles.pickerHeader
-                                }
-                            >
-                                <TouchableOpacity
-                                    onPress={() =>
-                                        setShowFromDatePicker(
-                                            false
-                                        )
-                                    }
-                                >
-                                    <Text
-                                        style={{
-                                            color: colors.black,
-                                            fontFamily:
-                                                Fonts.FigtreeMedium,
-                                        }}
-                                    >
-                                        Cancel
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    onPress={() => {
-                                        const newFromDate =
-                                            formatDate(
-                                                tempFromDate
-                                            );
-
-                                        setFromDate(
-                                            newFromDate
-                                        );
-
-                                        const currentToDate =
-                                            convertStringToDate(
-                                                toDate
-                                            );
-
-                                        if (
-                                            currentToDate <
-                                            tempFromDate
-                                        ) {
-                                            setToDate(
-                                                newFromDate
-                                            );
-
-                                            setTempToDate(
-                                                tempFromDate
-                                            );
-                                        }
-
-                                        setShowFromDatePicker(
-                                            false
-                                        );
-                                    }}
-                                >
-                                    <Text
-                                        style={{
-                                            color: 'var(--module-link)',
-                                            fontFamily:
-                                                Fonts.FigtreeSemiBold,
-                                        }}
-                                    >
-                                        Done
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            <DateTimePicker
-                                value={
-                                    tempFromDate
-                                }
-                                mode="date"
-                                display="spinner"
-                                onChange={
-                                    handleFromDateChange
-                                }
-                            />
-                        </View>
-                    </View>
-                </Modal>
-                <Modal
-                    visible={
-                        Platform.OS === 'ios' &&
-                        showToDatePicker
-                    }
-                    transparent
-                    animationType="slide"
-                >
-                    <View
-                        style={
-                            styles.pickerOverlay
-                        }
-                    >
-                        <View
-                            style={
-                                styles.pickerSheet
-                            }
-                        >
-                            <View
-                                style={
-                                    styles.pickerHeader
-                                }
-                            >
-                                <TouchableOpacity
-                                    onPress={() =>
-                                        setShowToDatePicker(
-                                            false
-                                        )
-                                    }
-                                >
-                                    <Text
-                                        style={{
-                                            color: colors.black,
-                                            fontFamily:
-                                                Fonts.FigtreeMedium,
-                                        }}
-                                    >
-                                        Cancel
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    onPress={() => {
-                                        setToDate(
-                                            formatDate(
-                                                tempToDate
-                                            )
-                                        );
-
-                                        setShowToDatePicker(
-                                            false
-                                        );
-                                    }}
-                                >
-                                    <Text
-                                        style={{
-                                            color: 'var(--module-link)',
-                                            fontFamily:
-                                                Fonts.FigtreeSemiBold,
-                                        }}
-                                    >
-                                        Done
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            <DateTimePicker
-                                value={
-                                    tempToDate
-                                }
-                                mode="date"
-                                display="spinner"
-                                minimumDate={
-                                    fromDate
-                                        ? convertStringToDate(
-                                            fromDate
-                                        )
-                                        : undefined
-                                }
-                                onChange={
-                                    handleToDateChange
-                                }
-                            />
-                        </View>
-                    </View>
-                </Modal>
-
-                {/* ==================================================
-                    TABLE
-                ================================================== */}
-
-                <View
-                    style={
-                        styles.tableContainer
-                    }
-                >
-                    {/* TABLE HEADER */}
-                    <View
-                        style={
-                            styles.tableHeader
-                        }
-                    >
-                        <Text
-                            style={[
-                                styles.headerText,
-                                styles.colSno,
-                            ]}
-                        >
-                            S.No
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.headerText,
-                                styles.colDate,
-                            ]}
-                        >
-                            Audit Date
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.headerText,
-                                styles.colType,
-                            ]}
-                        >
-                            Audit Type
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.headerText,
-                                styles.colUser,
-                            ]}
-                        >
-                            User ID
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.headerText,
-                                styles.colParticulars,
-                            ]}
-                        >
-                            Particulars
-                        </Text>
-                    </View>
-
-                    {/* TABLE DATA */}
-                    <FlatList
-                        data={auditData}
-                        keyExtractor={(
-                            item,
-                            index
-                        ) =>
-                            String(
-                                item.id ||
-                                `${item.sno}-${index}`
-                            )
-                        }
-                        renderItem={
-                            renderItem
-                        }
-                        showsVerticalScrollIndicator={
-                            false
-                        }
-                        contentContainerStyle={
-                            auditData.length === 0 ? styles.emptyContainer
-                                : undefined
-                        }
-                        ListEmptyComponent={() => (
-                            <Text
-                                style={
-                                    styles.emptyText
-                                }
-                            >
-                                {loadingAudit
-                                    ? 'Loading Audit Logs...'
-                                    : 'No Audit Log Found'}
-                            </Text>
-                        )}
-                    // ❌ onEndReached removed — using Pagination instead
-                    />
-                </View>
-
-                {/* ==================================================
-                    ✅ PAGINATION
-                ================================================== */}
-
-                <View style={styles.paginationSection}>
-                    <Pagination
-                        currentPage={auditPage}
-                        lastPage={auditLastPage}
-                        onPageChange={handlePageChange}
-                    />
+            <View style={styles.bar}>
+                <Select label="Period" value={period} disabled={exporting} options={periodOptions()} onChange={choosePeriod} style={styles.filter} />
+                {period === CUSTOM_PERIOD ? <DateField inline label="From date" value={fromDate} disabled={exporting} onChange={changeFromDate} style={styles.filter} /> : null}
+                {period === CUSTOM_PERIOD ? <DateField inline label="To date" value={toDate} disabled={exporting} onChange={setToDate} style={styles.filter} /> : null}
+                <Select label="From time" value={fromTime} disabled={exporting} options={TIME_OPTIONS_12H} onChange={setFromTime} style={styles.time} />
+                <Select label="To time" value={toTime} disabled={exporting} options={TIME_OPTIONS_12H} onChange={setToTime} style={styles.time} />
+                <Select label="User" value={userId} disabled={exporting} loading={loadingUsers} options={userOptions.map(option => (option.value === ALL_USERS_VALUE ? { ...option, label: 'All users' } : option))} onChange={setUserId} style={styles.filter} />
+                <Btn label="Search" icon="magnify" busy={loadingAudit} disabled={exporting} onPress={handleSearch} />
+                <Btn label="Clear" kind="secondary" disabled={exporting} onPress={clearAll} />
+                <View style={styles.exports}>
+                    <Btn label="Excel" icon="microsoft-excel" kind="secondary" disabled={exporting || !auditData.length} onPress={() => runExport('csv')} />
+                    <Btn label="PDF" icon="file-pdf-box" kind="secondary" disabled={exporting || !auditData.length} onPress={() => runExport('pdf')} />
                 </View>
             </View>
-        </SafeAreaView>
+
+            {exportProgress ? <Text style={ui.hint}>{exportProgress}</Text> : null}
+
+            <View style={{ flex: 1, minHeight: 0 }}>
+                <Table scrollRows fixedSummary rows={auditData} columns={COLUMNS} loading={loadingAudit}
+                    keyOf={(row, index) => String(row.id || index)}
+                    empty="No audit log found. Try another period or user, then press Search." />
+            </View>
+
+            <Pagination currentPage={auditPage} lastPage={auditLastPage} onPageChange={handlePageChange} />
+        </View>
     );
 };
 
 export default AuditLogScreen;
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: 'var(--module-field)',
-    },
-
-    contentCard: {
-        flex: 1,
-        marginHorizontal: rS(12),
-        marginTop: rV(10),
-        marginBottom: rV(10),
-        backgroundColor: 'var(--dropdown-bg)',
-        borderRadius: 8,
-        paddingHorizontal: rS(14),
-        paddingTop: rV(14),
-        paddingBottom: rV(14),
-        borderTopColor: 'var(--border-color)',
-        borderTopWidth: 1,
-    },
-    filtersRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        gap: rS(6),
-    },
-
-    filterBox: {
-        flex: 1,
-        minWidth: 0,
-    },
-
-    label: {
-        fontSize: responsiveFontSize(0.9),
-        marginBottom: rV(5),
-        color: 'var(--text-color)',
-        fontWeight: '400',
-        fontFamily: Fonts.FigtreeRegular,
-    },
-
-    star: {
-        color: 'var(--module-danger)',
-    },
-
-    input: {
-        height: rV(27),
-        borderColor: 'var(--border-color)',
-        borderWidth: 1,
-        borderRadius: 6,
-        paddingHorizontal: rS(6),
-        backgroundColor: 'var(--module-field)',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-
-    inputText: {
-        fontSize: 12,
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeRegular,
-        flexShrink: 1,
-    },
-
-    dropdown: {
-        height: rV(27),
-        borderColor: 'var(--border-color)',
-        borderWidth: 1,
-        borderRadius: 6,
-        paddingHorizontal: rS(6),
-        backgroundColor: 'var(--dropdown-bg)',
-    },
-
-    placeholderStyle: {
-        fontSize: 12,
-        color: 'var(--muted-color)',
-        fontFamily: Fonts.FigtreeRegular,
-    },
-
-    selectedTextStyle: {
-        fontSize: 12,
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeRegular,
-    },
-
-    itemTextStyle: {
-        fontSize: 14,
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeRegular,
-    },
-
-    inputSearchStyle: {
-        height: 40,
-        fontSize: 13,
-        fontFamily: Fonts.FigtreeRegular,
-        color: 'var(--text-color)',
-        borderRadius: 6,
-    },
-    dropdownItemRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: rV(8),
-        paddingHorizontal: rS(10),
-    },
-
-    dropdownItemText: {
-        flex: 1,
-        fontSize: 14,
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeRegular,
-    },
-
-    selectAllText: {
-        fontFamily: Fonts.FigtreeSemiBold,
-        color: 'var(--module-link)',
-    },
-
-    checkbox: {
-        width: 18,
-        height: 18,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: 'var(--border-color)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: rS(10),
-        backgroundColor: 'var(--dropdown-bg)',
-    },
-
-    checkboxSelected: {
-        backgroundColor: 'var(--blue)',
-        borderColor: 'var(--blue)',
-    },
-
-    checkboxTick: {
-        color: '#FFFFFF',
-        fontSize: 12,
-        lineHeight: 14,
-        fontFamily: Fonts.FigtreeSemiBold,
-    },
-    actionButtons: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: rS(5),
-    },
-
-    searchBtn: {
-        backgroundColor: 'var(--blue)',
-        height: rV(27),
-        paddingHorizontal: rS(12),
-        borderRadius: 6,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
-    searchText: {
-        color: '#FFFFFF',
-        fontFamily: Fonts.FigtreeMedium,
-        fontWeight: '600',
-        fontSize: 12,
-    },
-
-    clearIconBtn: {
-        width: rS(30),
-        height: rV(27),
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: 'var(--blue)',
-        backgroundColor: 'var(--dropdown-bg)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
-    clearIcon: {
-        fontSize: 18,
-        color: 'var(--module-link)',
-        fontFamily: Fonts.FigtreeSemiBold,
-        lineHeight: 20,
-    },
-
-    exportIconBtn: {
-        width: rS(30),
-        height: rV(27),
-        borderRadius: 6,
-        backgroundColor: 'var(--blue)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
-    disabledButton: {
-        opacity: 0.6,
-    },
-    exportRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        marginTop: rV(8),
-    },
-
-    exportProgressWrap: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginRight: 'auto',
-        gap: rS(6),
-    },
-    exportProgressText: {
-        fontSize: 11,
-        color: 'var(--module-link)',
-        fontFamily: Fonts.FigtreeRegular,
-    },
-    exportMenuOverlay: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 16,
-        backgroundColor: 'rgba(0, 0, 0, 0.25)',
-    },
-
-    exportMenu: {
-        width: 300,
-        maxWidth: '100%',
-        maxHeight: '100%',
-        overflow: 'auto',
-        backgroundColor: 'var(--dropdown-bg)',
-        borderRadius: 8,
-        padding: rS(4),
-        elevation: 6,
-        shadowColor: '#000000',
-        shadowOpacity: 0.15,
-        shadowRadius: 8,
-        shadowOffset: {
-            width: 0,
-            height: 3,
-        },
-    },
-
-    exportMenuTitle: {
-        color: 'var(--module-link)',
-        fontFamily: Fonts.FigtreeSemiBold,
-        fontSize: 16,
-        padding: 12,
-    },
-
-    exportMenuItem: {
-        borderTopWidth: 1,
-        borderTopColor: 'var(--border-color)',
-        paddingHorizontal: 12,
-        paddingVertical: 12,
-    },
-
-    exportMenuItemText: {
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeMedium,
-        fontSize: 14,
-    },
-
-    // ==================================================
-    // DATE PICKER
-    // ==================================================
-
-    pickerOverlay: {
-        flex: 1,
-        justifyContent: 'flex-end',
-        backgroundColor: 'rgba(0,0,0,0.4)',
-    },
-
-    pickerSheet: {
-        backgroundColor: 'var(--dropdown-bg)',
-        paddingBottom: 30,
-    },
-
-    pickerHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        padding: 15,
-        borderBottomWidth: 1,
-        borderBottomColor: 'var(--border-color)',
-    },
-
-    // ==================================================
-    // TABLE
-    // ==================================================
-
-    tableContainer: {
-        marginTop: rV(14),
-        backgroundColor: 'var(--dropdown-bg)',
-        borderRadius: 8,
-        overflow: 'hidden',
-        flex: 1,
-    },
-
-    tableHeader: {
-        flexDirection: 'row',
-        backgroundColor: 'var(--module-field)',
-        paddingVertical: rV(8),
-        paddingHorizontal: rS(10),
-        alignItems: 'center',
-    },
-
-    headerText: {
-        fontSize: 14,
-        color: 'var(--module-link)',
-        fontFamily: Fonts.FigtreeMedium,
-        textAlign: 'center',
-    },
-
-    tableRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: rV(10),
-        paddingHorizontal: rS(10),
-    },
-
-    rowText: {
-        fontSize: 14,
-        color: 'var(--text-color)',
-        fontFamily: Fonts.FigtreeMedium,
-        fontWeight: '500',
-        textAlign: 'center',
-    },
-
-    colSno: {
-        width: '10%',
-    },
-
-    colDate: {
-        width: '18%',
-    },
-
-    colType: {
-        width: '18%',
-    },
-
-    colUser: {
-        width: '15%',
-    },
-
-    colParticulars: {
-        flex: 1,
-    },
-
-    // ==================================================
-    // PAGINATION
-    // ==================================================
-
-    paginationSection: {
-        paddingTop: rV(2),
-        paddingBottom: rV(3),
-        alignItems: 'center',
-    },
-
-    // ==================================================
-    // EMPTY
-    // ==================================================
-
-    emptyContainer: {
-        flexGrow: 1,
-        justifyContent: 'center',
-    },
-
-    emptyText: {
-        textAlign: 'center',
-        marginTop: rV(30),
-        color: 'var(--muted-color)',
-        fontSize: 14,
-        fontFamily: Fonts.FigtreeRegular,
-    },
+    cell: { paddingVertical: 7, lineHeight: 20 },
+    page: { flex: 1, minHeight: 0, padding: 18, gap: 10 },
+    title: { fontFamily: Fonts.FigtreeBold, fontSize: 18, color: C.text },
+    bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 },
+    filter: { flexBasis: 170, marginBottom: 0 },
+    time: { flexBasis: 120, marginBottom: 0 },
+    exports: { flexDirection: 'row', gap: 10, marginLeft: 'auto' },
 });

@@ -6,6 +6,7 @@ import { resolveBillFormat } from '../modules/data/receiptSamples'
 import { paymentCode, printRaster } from './receiptPrint'
 import { pairPrinter, printerName } from './printer'
 import { money, useAction } from './operations'
+import WhatsAppBillButton from './WhatsAppBillButton'
 import './receipt.css'
 function Code({ value }) {
   const [qr, set] = useState('')
@@ -238,6 +239,14 @@ export function Receipt({ data, number, date, label, config, children, summary }
       {label !== 'Cancellation preview' && (
         <div className="dialog-footer receipt-actions flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0 flex-wrap [&_button]:flex [&_button]:justify-center [&_button]:items-center [&_button]:gap-1.5 [&_button]:basis-[120px]">
           {children}
+          {(!label || label === 'DUPLICATE') &&
+            [1, 2].includes(Number(d.billMode ?? 1)) && (
+              <WhatsAppBillButton
+                billNo={number}
+                billDate={date}
+                customerPhone={c?.mobile}
+              />
+            )}
           {choosePrinter ? (
             <>
               <button disabled={busy} onClick={() => run(() => printDirect('usb'))}>
