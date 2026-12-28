@@ -342,22 +342,6 @@ export async function launchImageLibrary(_, done) {
       : { didCancel: true }
   )
 }
-export function SubscriptionRenewalModal({ visible, onClose }) {
-  const nav = useNavigation()
-  return visible ? (
-    <Dialog close={onClose}>
-      <button
-        className="retail-primary"
-        onClick={() => {
-          onClose()
-          nav.open('Renew subscription')
-        }}
-      >
-        Renew subscription
-      </button>
-    </Dialog>
-  ) : null
-}
 export function AiButton({ onRun }) {
   const enabled = useAiEnabled()
   return enabled && onRun ? (

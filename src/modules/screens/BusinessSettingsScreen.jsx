@@ -25,7 +25,6 @@ import ApiServices from '../../api/apiServices'
 import {HelperModule} from '../browser'
 import {  launchImageLibrary  } from '../browser'
 import { Toast } from '../browser'
-import { SubscriptionRenewalModal } from '../browser'
 import {
   formatLicenseExpiryDate,
   getLicenseDaysRemaining,
@@ -38,7 +37,6 @@ export default function BusinessSettingsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [renewalVisible, setRenewalVisible] = useState(false);
   const [expiryNotice, setExpiryNotice] = useState(null);
   const [deleteAccountInfoVisible, setDeleteAccountInfoVisible] = useState(false);
 
@@ -142,9 +140,14 @@ export default function BusinessSettingsScreen({ route, navigation }) {
     setForm(prev => ({ ...prev, [field]: value }));
   };
 
-  const openRenewal = useCallback(() => {
-    setRenewalVisible(true);
-  }, []);
+  // The workspace owns the renewal dialog; it announces a verified payment.
+  const { open } = navigation;
+  const openRenewal = useCallback(() => open('Renew subscription'), [open]);
+
+  useEffect(() => {
+    window.addEventListener('zenx:renewed', fetchProfile);
+    return () => window.removeEventListener('zenx:renewed', fetchProfile);
+  }, [fetchProfile]);
 
   useEffect(() => {
     if (route?.params?.openRenewal) openRenewal();
@@ -323,12 +326,25 @@ export default function BusinessSettingsScreen({ route, navigation }) {
     );
   }
 
+  const daysLeft = getLicenseDaysRemaining(form.expiryDate);
+  const license =
+    daysLeft === null
+      ? null
+      : daysLeft < 0
+      ? { tone: 'danger', text: 'Expired' }
+      : daysLeft <= 30
+      ? { tone: 'warning', text: daysLeft === 0 ? 'Expires today' : daysLeft + ' days left' }
+      : { tone: 'success', text: 'Active · ' + daysLeft + ' days left' };
+
   return (
     <SafeAreaView style={styles.container}>
       <CustomHeader />
 
       <div ref={settings} className="business-settings">
-        <h2>Business Settings</h2>
+        <header className="business-header">
+          <h2>Business Settings</h2>
+          <p>Business profile, store address, contact and registration details.</p>
+        </header>
         <div className="business-scroll">
           <div className="business-layout">
             <aside className="business-sidebar">
@@ -370,7 +386,10 @@ export default function BusinessSettingsScreen({ route, navigation }) {
                 />
               </section>
               <section>
-                <h3><CalendarDays />License details</h3>
+                <h3>
+                  <CalendarDays />License details
+                  {license && <span className="business-badge" data-tone={license.tone}>{license.text}</span>}
+                </h3>
                 <Field
                   label="Last Renewal Date"
                   value={form.lastRewenalDate}
@@ -656,12 +675,6 @@ export default function BusinessSettingsScreen({ route, navigation }) {
           </View>
         </View>
       </Modal>
-
-      <SubscriptionRenewalModal
-        visible={renewalVisible}
-        onClose={() => setRenewalVisible(false)}
-        onRenewed={fetchProfile}
-      />
     </SafeAreaView>
   );
 }

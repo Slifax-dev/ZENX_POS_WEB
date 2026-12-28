@@ -756,7 +756,10 @@ export default function Workspace({ resumePath, renewal }) {
         <AccountDialog
           title={dialog}
           close={() => setDialog('')}
-          onRenewed={() => setRenewals((n) => n + 1)}
+          onRenewed={() => {
+            setRenewals((n) => n + 1)
+            window.dispatchEvent(new Event('zenx:renewed'))
+          }}
           plan={plan}
           setPlan={setPlan}
           user={user}

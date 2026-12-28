@@ -8,6 +8,12 @@ import {
   drawerPulse,
   printable,
 } from './printer'
+const button =
+  'min-h-9 rounded-md border border-(--border-color) bg-(--dropdown-bg) px-3 text-[13px] font-medium text-(--module-link) hover:bg-(--table-hover) disabled:cursor-not-allowed disabled:opacity-50'
+const card =
+  'min-w-0 rounded-lg border border-(--border-color) bg-(--dropdown-bg) p-4'
+const heading = 'text-sm font-semibold text-(--text-color)'
+const hint = 'mb-3 mt-1 text-[13px] text-(--muted-color)'
 export default function Diagnostics({ settings }) {
   const [name, setName] = useState(printerName)
   const [baud, setBaud] = useState('9600')
@@ -34,32 +40,33 @@ export default function Diagnostics({ settings }) {
     })
   }
   return (
-    <div className="space-y-3 rounded-xl border p-4">
-      <h3>Receipt printer and cash drawer</h3>
-      <p>
+    <div className="grid grid-cols-1 gap-3 @[760px]:grid-cols-2">
+      <section className={card}>
+      <h3 className={heading}>Printer and cash drawer test</h3>
+      <p className={hint}>
         Choose a compatible ESC/POS printer for this tab. System printing
         remains available. USB and serial access require HTTPS or localhost.
       </p>
-      <fieldset disabled={!!task} className="flex flex-wrap items-center gap-3">
-        <button className="retail-button" onClick={() => connect('usb')}>
+      <fieldset disabled={!!task} className="flex flex-wrap items-center gap-2 text-[13px]">
+        <button className={button} onClick={() => connect('usb')}>
           Select USB printer
         </button>
-        <label>
-          Baud rate{' '}
-          <select value={baud} onChange={(e) => setBaud(e.target.value)}>
+        <label className="flex items-center gap-2">
+          Baud rate
+          <select className="rounded-md border border-(--border-color) bg-(--dropdown-bg)" value={baud} onChange={(e) => setBaud(e.target.value)}>
             {[4800, 9600, 19200, 38400, 57600, 115200].map((n) => (
               <option key={n}>{n}</option>
             ))}
           </select>
         </label>
-        <button className="retail-button" onClick={() => connect('serial')}>
+        <button className={button} onClick={() => connect('serial')}>
           Select serial printer
         </button>
         {name && (
           <>
             <b>{name}</b>
             <button
-              className="retail-button"
+              className={button}
               onClick={() => {
                 disconnectPrinter()
                 setName('')
@@ -69,7 +76,7 @@ export default function Diagnostics({ settings }) {
               Disconnect
             </button>
             <button
-              className="retail-button"
+              className={button}
               onClick={() =>
                 run('print', async () => {
                   await sendPrinter(
@@ -84,7 +91,7 @@ export default function Diagnostics({ settings }) {
               Direct print test
             </button>
             <button
-              className="retail-button"
+              className={button}
               disabled={Number(settings.cashDrawer) !== 1}
               onClick={() => {
                 if (confirm('Open the connected cash drawer now?'))
@@ -99,13 +106,15 @@ export default function Diagnostics({ settings }) {
           </>
         )}
       </fieldset>
-      <h3>Scale test</h3>
-      <p>
+      </section>
+      <section className={card}>
+      <h3 className={heading}>Scale test</h3>
+      <p className={hint}>
         Connect a serial scale and wait for two matching readings. Current scale
         settings are used.
       </p>
       <button
-        className="retail-button"
+        className={button}
         disabled={!!task}
         onClick={() =>
           run('scale', async () => {
@@ -139,14 +148,15 @@ export default function Diagnostics({ settings }) {
       </button>
       {task === 'scale' && (
         <button
-          className="retail-button"
+          className={button}
           onClick={() => controller.current?.abort()}
         >
           Stop
         </button>
       )}
-      <output className="block">{raw}</output>
-      <p role="status">{task ? 'Waiting for device…' : status}</p>
+      <output className="mt-2 block text-[13px]">{raw}</output>
+      </section>
+      <p role="status" className="text-[13px] text-(--muted-color) @[760px]:col-span-2">{task ? 'Waiting for device…' : status}</p>
     </div>
   )
 }
