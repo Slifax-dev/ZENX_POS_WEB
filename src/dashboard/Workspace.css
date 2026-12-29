@@ -2,6 +2,8 @@
 body:has(.retail-workspace .web-module),
 .retail-workspace {
   --line: 1px solid var(--border-color);
+  /* Also for dialogs under body, or their primary buttons have no background. */
+  --action: linear-gradient(110deg, #3477f5, #5a65e9);
   --module-field: #203454;
   --module-link: #91baff;
   --module-selected: #223e69;

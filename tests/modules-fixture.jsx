@@ -367,9 +367,15 @@ async function testSale(el) {
       throw Error('Help Keys grid or disabled state')
     shortcuts[0].click()
     await pause(100)
-    if (el.querySelector('.help-keys') || !el.querySelector('dialog[aria-label="Quantity"][open]'))
-      throw Error('Help Keys did not open quantity')
-    await click('Close')
+    // Quantity and price are typed in the table; Escape leaves them unchanged.
+    const leaveBox = async (label) => {
+      const input = el.querySelector('input[aria-label^="' + label + '"]')
+      if (!input) throw Error(label + ' box did not open in the table')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await pause(80)
+    }
+    if (el.querySelector('.help-keys')) throw Error('Help Keys stayed open')
+    await leaveBox('Quantity')
     for (const key of ['F2', 'Escape', 'F2', 'F2']) {
       const open = !!el.querySelector('.help-keys[open]')
       window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
@@ -377,9 +383,9 @@ async function testSale(el) {
       if (!!el.querySelector('.help-keys[open]') === open) throw Error('Help key ' + key)
     }
     await click('Qty')
-    await click('Close')
+    await leaveBox('Quantity')
     await click('Price')
-    await click('Close')
+    await leaveBox('Sale price')
     await click('Item discount')
     const discountInput = el.querySelector(
       '.discount-entry input[placeholder="Enter discount value"]'
