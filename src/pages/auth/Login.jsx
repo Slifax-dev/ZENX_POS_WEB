@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { isRestaurantAccount, RESTAURANT_ACCOUNT_MESSAGE } from '../../utils/restaurantAccount'
 import { useStore } from 'react-redux'
-import { LogIn, UserPlus, LockKeyhole, UserRound } from 'lucide-react'
+import { LogIn, UserPlus, LockKeyhole, UserRound, Sun, Moon } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '../../api/apiServices'
 import { postMethod } from '../../api/axiosInstance'
@@ -9,6 +9,7 @@ import { finishLogin } from '../../redux/store'
 import { Terms, Feedback, Forgot, DeviceNotice } from './AuthControls'
 import retailStore from '../../assets/retail-store.svg'
 import lightLogo from '../../assets/zenxpos_light_logo.png'
+import darkLogo from '../../assets/loginZenxpos.png'
 import './Login.css'
 import Register from './Register'
 
@@ -31,6 +32,24 @@ export default function Login() {
   const [notice, setNotice] = useState(null)
   const [forgot, setForgot] = useState(false)
   const [register, setRegister] = useState(false)
+  // Same key the dashboard reads, so the choice carries over after sign in.
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('zenxpos-theme') === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    try {
+      localStorage.setItem('zenxpos-theme', next)
+    } catch {
+      // Storage may be disabled in private browsing.
+    }
+  }
 
   const validateEmailOrMobile = value => {
     if (!value || value.trim() === '') {
@@ -156,7 +175,12 @@ export default function Login() {
 
   return <>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
-    <div className="retail-login">
+    <div className="retail-login" data-theme={theme}>
+      <button type="button" className="login-theme" onClick={toggleTheme}
+        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+        {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
       <div className="background-glow glow-one"></div>
       <div className="background-glow glow-two"></div>
       <div className="background-glow glow-three"></div>
@@ -177,7 +201,7 @@ export default function Login() {
               </svg>
             </div>
             <div>
-              <img src={lightLogo} alt="ZenxPOS" width="338" height="82" className="brand-logo" />
+              <img src={theme === 'dark' ? lightLogo : darkLogo} alt="ZenxPOS" width="338" height="82" className="brand-logo" />
               <div className="brand-subtitle">RETAIL MANAGEMENT</div>
             </div>
           </div>
