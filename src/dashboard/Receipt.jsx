@@ -3,7 +3,7 @@ import { useRef, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSelector } from 'react-redux'
 import { resolveBillFormat } from '../modules/data/receiptSamples'
-import { paymentCode, printRaster } from './receiptPrint'
+import { paymentCode, printImage, printRaster } from './receiptPrint'
 import {
   pairPrinter,
   printerName,
@@ -48,7 +48,7 @@ function Code({ value }) {
     return <p role="status">{qr ? 'Unable to render QR' : 'Preparing QR…'}</p>
   return <img className="bill-qr" src={qr} alt="UPI payment QR" />
 }
-export function Receipt({ data, number, date, label, config, children, summary, autoPrint }) {
+export function Receipt({ data, number, date, label, config, children, autoPrint }) {
   const ref = useRef(null)
   const { run, busy } = useAction()
   const user = useSelector((s) => s.auth.user)
@@ -73,12 +73,13 @@ export function Receipt({ data, number, date, label, config, children, summary, 
     (b.logo || config?.profile?.logo || user?.logo)
   const [choosePrinter, setChoosePrinter] = useState(false)
   const [printer, setPrinter] = useState(printerName)
-  const [system, setSystem] = useState(() => savedPrinter()?.kind === 'system')
+  const [system, setSystem] = useState(() => ['system', 'usb'].includes(savedPrinter()?.kind))
   const [auto, setAuto] = useState(autoPrintOn)
   const autoStarted = useRef(false)
   async function print(direct) {
     await document.fonts.ready
-    const target = direct ? ref.current : document.querySelector('.zen-paper')
+    const page = document.querySelector('.zen-paper')
+    const target = direct || thermal ? ref.current : page
     for (let i = 0; qr && i < 30 && !target.querySelector('.bill-qr'); i++)
       await new Promise((done) => setTimeout(done, 100))
     if (qr && !target.querySelector('.bill-qr'))
@@ -87,6 +88,9 @@ export function Receipt({ data, number, date, label, config, children, summary, 
       [...target.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))
     )
     if (direct) await printRaster(target.querySelector('.zen-receipt'), width)
+    else if (thermal)
+      // A bill that cannot be drawn (e.g. a logo from another site) prints as a page.
+      await printImage(target.querySelector('.zen-receipt'), page, width).catch(() => window.print())
     else window.print()
   }
   async function printDirect(kind) {
@@ -95,6 +99,8 @@ export function Receipt({ data, number, date, label, config, children, summary, 
     setChoosePrinter(false)
     await print(true)
   }
+  // Windows owns a USB receipt printer, so only a serial one is written to directly.
+  const serial = () => savedPrinter()?.kind === 'serial'
   // Once per saved bill: print without a click when this computer has it switched on.
   useEffect(() => {
     restorePrinter().then(setPrinter)
@@ -104,14 +110,7 @@ export function Receipt({ data, number, date, label, config, children, summary, 
       try {
         // Let the receipt dialog open so the bill has its printed size.
         await new Promise((done) => setTimeout(done, 100))
-        // Like the app, a chosen printer gets every bill format.
-        const kind = savedPrinter()?.kind
-        const direct = kind ? kind !== 'system' : thermal
-        if (direct && !(await restorePrinter())) {
-          setChoosePrinter(true)
-          return toast.info('Select the printer once to print bills automatically.')
-        }
-        await print(direct)
+        await print(serial())
       } catch (e) {
         toast.warning('Bill saved, but not printed. ' + e.message)
       }
@@ -174,7 +173,6 @@ export function Receipt({ data, number, date, label, config, children, summary, 
           QR.
         </p>
       )}
-      {summary}
       {label !== 'Cancellation preview' && (
         <div className="dialog-footer receipt-actions flex items-center justify-end mt-2 w-full gap-1.5 [&_button]:flex-1 [&_button]:min-w-0 flex-wrap [&_button]:flex [&_button]:justify-center [&_button]:items-center [&_button]:gap-1.5 [&_button]:basis-[120px]">
           {children}
@@ -188,11 +186,8 @@ export function Receipt({ data, number, date, label, config, children, summary, 
             )}
           {choosePrinter ? (
             <>
-              <button disabled={busy} onClick={() => run(() => printDirect('usb'))}>
-                Select USB printer
-              </button>
               <button disabled={busy} onClick={() => run(() => printDirect('serial'))}>
-                Select serial printer
+                Select Bluetooth printer
               </button>
               <button disabled={busy} onClick={() => { selectSystemPrint(); setSystem(true); setPrinter(''); setChoosePrinter(false); run(() => print(false)) }}>
                 Use system print
@@ -200,22 +195,23 @@ export function Receipt({ data, number, date, label, config, children, summary, 
             </>
           ) : (
           <button className="primary" disabled={busy} onClick={() => {
-            if (thermal && !system && !printerName()) setChoosePrinter(true)
+            if (autoPrint) run(() => print(serial()))
+            else if (thermal && !system && !printerName()) setChoosePrinter(true)
             else run(() => print(!system && (thermal || !!printerName())))
           }}>
             <Printer size={16} />
             {busy ? 'Printing...' : !label ? 'Print Bill' : label === 'REFUND' ? 'Print refund' : 'Print receipt'}
           </button>
           )}
-          {thermal && !choosePrinter && (printer || system) && (
+          {!choosePrinter && (autoPrint || (thermal && (printer || system))) && (
             <button disabled={busy} onClick={() => setChoosePrinter(true)}>
               Change printer
             </button>
           )}
-          <label className="flex basis-full items-center justify-center gap-2 text-[13px]">
+          <label className="flex basis-full items-center justify-center gap-2 text-[13px]" style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             <input
               type="checkbox"
-              style={{ width: 16, height: 16, minHeight: 0, padding: 0, flex: 'none' }}
+              style={{ width: 16, height: 16, minHeight: 0, padding: 0, margin: 0, flex: 'none' }}
               checked={auto}
               onChange={(e) => {
                 setAutoPrint(e.target.checked)
@@ -223,7 +219,7 @@ export function Receipt({ data, number, date, label, config, children, summary, 
               }}
             />
             Print automatically after each bill
-            <span className="text-(--muted-color)">· {printer || (system ? 'System print' : thermal ? 'No printer selected' : 'System print')}</span>
+            <span className="text-(--muted-color)">· {autoPrint ? (serial() ? printer || 'Serial printer' : 'System print') : system || !thermal ? printer && !system ? printer : 'System print' : printer || 'No printer selected'}</span>
           </label>
         </div>
       )}

@@ -16,10 +16,16 @@ export function toAppBill({ data, format, number, date, label, business, setting
     phone: text(c?.mobile, c?.customerMobile),
     taxNo: text(c?.gst, c?.customerGst, c?.gstNo),
   }
+  // Saved bills list change handed back as its own row (tenderedChange 2);
+  // the just-saved local bill carries it as cashChange on the cash payment.
+  const returned = (p) => Number(p.tenderedChange) === 2
   const paid = (mode) =>
     payments
-      .filter((p) => p.paymentMode?.toLowerCase() === mode)
+      .filter((p) => !returned(p) && p.paymentMode?.toLowerCase() === mode)
       .reduce((sum, p) => sum + num(p.amount), 0)
+  const change =
+    payments.filter(returned).reduce((sum, p) => sum + num(p.amount), 0) ||
+    Math.max(0, ...payments.map((p) => num(p.cashChange)))
   const gst = taxBreakup.map((row) => {
     const amount = num(row.gstAmount), percent = num(row.taxPercentage)
     return {
@@ -101,7 +107,7 @@ export function toAppBill({ data, format, number, date, label, business, setting
       gstAmount: num(d.gstAmount),
       exclusiveNetAmount: num(d.exclusiveNetAmount),
     },
-    payment: { cash: paid('cash'), upi: paid('upi'), card: paid('card') },
+    payment: { cash: paid('cash'), upi: paid('upi'), card: paid('card'), change },
     gst: gst.length ? gst : null,
     amountSaved: num(d.amountSaved) || null,
     showQr: num(settings.qrCodeInBill) === 1 || format.showQr === true,

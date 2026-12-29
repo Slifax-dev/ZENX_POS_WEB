@@ -406,7 +406,7 @@ function Sale({ canCreate, blocked }) {
       smId: salesperson,
     }, !!promptQty && weight == null, r)
   }
-  function checkout({ payments, used, total, round, change: cashChange }) {
+  function checkout({ payments, used, total, round }) {
     if (
       invalid ||
       !used.length ||
@@ -489,7 +489,6 @@ function Sale({ canCreate, blocked }) {
               })),
             },
         date: billDate,
-        cashChange,
         number: saved?.billNo,
         total,
         method: used[0].paymentMode,
@@ -715,7 +714,6 @@ function Sale({ canCreate, blocked }) {
           date={receipt.date}
           number={receipt.number}
           label=""
-          summary={receipt.cashChange > 0 && <b>Change {money(receipt.cashChange)}</b>}
         >
           {cleanup && (
             <button

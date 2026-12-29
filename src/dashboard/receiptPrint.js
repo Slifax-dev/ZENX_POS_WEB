@@ -47,6 +47,53 @@ function drawBoxes(ctx, node, origin) {
 }
 // Render the receipt at printer resolution so names in local scripts and QR codes survive ESC/POS.
 export async function printRaster(node, width, send = sendPrinter) {
+  const { pixels, dots, canvas } = await drawBill(node, width)
+  const bytes = []
+  for (let y = 0; y < canvas.height; y += 96) {
+    const h = Math.min(96, canvas.height - y)
+    bytes.push(29, 118, 48, 0, dots / 8, 0, h, 0)
+    for (let i = y * dots; i < (y + h) * dots; i += 8) {
+      let b = 0
+      for (let k = 0; k < 8; k++) if (isBlack(pixels, (i + k) * 4)) b |= 128 >> k
+      bytes.push(b)
+    }
+  }
+  // Feed past the blade and cut (GS V), as the app does after each bill.
+  await send(Uint8Array.from([...bytes, 10, 10, 10, 29, 86, 66, 0]))
+}
+const isBlack = (pixels, p) =>
+  pixels[p] * 0.3 + pixels[p + 1] * 0.59 + pixels[p + 2] * 0.11 < 160
+// System printing of a thermal bill: print the same black and white picture a
+// direct print sends, on one page as long as the bill, so both look alike.
+export async function printImage(node, paper, width) {
+  const { pixels, dots, canvas } = await drawBill(node, width)
+  const ctx = canvas.getContext('2d')
+  const picture = ctx.createImageData(dots, canvas.height)
+  for (let p = 0; p < pixels.length; p += 4) {
+    picture.data.fill(isBlack(pixels, p) ? 0 : 255, p, p + 3)
+    picture.data[p + 3] = 255
+  }
+  ctx.putImageData(picture, 0, 0)
+  const image = document.createElement('img')
+  image.className = 'zen-print-image'
+  image.src = canvas.toDataURL('image/png')
+  // The printer head is 8 dots to a millimetre.
+  image.style.width = dots / 8 + 'mm'
+  const page = document.createElement('style')
+  page.textContent =
+    '@media print{@page{size:' + width + 'mm ' + Math.ceil(canvas.height / 8 + 8) + 'mm;margin:0}}'
+  await image.decode()
+  paper.append(image)
+  document.body.append(page)
+  const done = () => {
+    image.remove()
+    page.remove()
+  }
+  window.addEventListener('afterprint', done, { once: true })
+  window.print()
+}
+// The bill drawn at printer resolution.
+async function drawBill(node, width) {
   await document.fonts.ready
   for (const image of node.querySelectorAll('img')) await image.decode().catch(() => {})
   const dots = width === 58 ? 384 : 576
@@ -128,19 +175,5 @@ export async function printRaster(node, width, send = sendPrinter) {
       'Use system printing for receipts with externally hosted images.'
     )
   }
-  const bytes = []
-  for (let y = 0; y < canvas.height; y += 96) {
-    const h = Math.min(96, canvas.height - y)
-    bytes.push(29, 118, 48, 0, dots / 8, 0, h, 0)
-    for (let i = y * dots; i < (y + h) * dots; i += 8) {
-      let b = 0
-      for (let k = 0; k < 8; k++) {
-        const p = (i + k) * 4
-        if (pixels[p] * 0.3 + pixels[p + 1] * 0.59 + pixels[p + 2] * 0.11 < 160) b |= 128 >> k
-      }
-      bytes.push(b)
-    }
-  }
-  // Feed past the blade and cut (GS V), as the app does after each bill.
-  await send(Uint8Array.from([...bytes, 10, 10, 10, 29, 86, 66, 0]))
+  return { pixels, dots, canvas }
 }

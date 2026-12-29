@@ -71,6 +71,20 @@ const PaymentSummary = ({
 
         </View>
       )}
+
+      {payment.change > 0 && (
+        <View style={styles.paymentRow}>
+
+          <Text style={styles.paymentLabel}>
+            Change Cash:
+          </Text>
+
+          <Text style={styles.paymentValue}>
+            {money(payment.change)}
+          </Text>
+
+        </View>
+      )}
     </>
   );
 };
