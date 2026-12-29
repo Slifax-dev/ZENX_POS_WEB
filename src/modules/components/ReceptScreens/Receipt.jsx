@@ -41,25 +41,21 @@ const LIGHT_BORDERS = [
 ];
 
 
+const LINE_GAP = 4;
+
 const toPrintStyles = raw => {
   const out = {};
 
   Object.keys(raw).forEach(key => {
     const s = { ...raw[key] };
 
-    // ==========================================
-    // PRINT MODE
-    // Everything should be BOLD
-    // ==========================================
-
-    // Keep Figtree family, but force Bold
-    if (s.fontFamily) {
-      s.fontFamily = Fonts.FigtreeBold;
-    }
-
-    // Force every text to bold
+    // Bold only what the receipt design marks as bold; the rest prints normal.
     if (s.fontSize) {
-      s.fontWeight = '700';
+      const bold =
+        Number(s.fontWeight) >= 600 ||
+        s.fontFamily === Fonts.FigtreeBold ||
+        s.fontFamily === Fonts.FigtreeSemiBold;
+      s.fontWeight = bold ? '700' : '400';
     }
 
     // Black text
@@ -108,6 +104,22 @@ const toPrintStyles = raw => {
     if (out[key]) {
       out[key].borderBottomWidth = 1;
       out[key].borderBottomColor = '#000000';
+    }
+  });
+
+  // Breathing room between the printed rules and the text around them.
+  const space = (s, side) => {
+    s['padding' + side] =
+      (s['padding' + side] ?? s.paddingVertical ?? s.padding ?? 0) + LINE_GAP;
+  };
+  Object.entries(out).forEach(([key, s]) => {
+    if (key === 'line' || key === 'line_summary') {
+      s.marginVertical = (s.marginVertical || 0) + LINE_GAP;
+    } else if (/TitleRow/.test(key)) {
+      s.marginVertical = (s.marginVertical || 0) + LINE_GAP / 2;
+    } else {
+      if (s.borderTopWidth && key !== 'dashedLine' && !/DashedLine|duplicate/i.test(key)) space(s, 'Top');
+      if (s.borderBottomWidth) space(s, 'Bottom');
     }
   });
 
@@ -409,21 +421,17 @@ const createStyles = (width, sizes, printMode = false) => {
     },
 
     header: {
-      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      paddingLeft: responsiveWidth(4),
     },
 
     logo: {
-      width: width * 0.11,
-      height: width * 0.16,
-      marginRight: width * 0.025,
-
+      width: width * 0.4,
+      height: width * 0.2,
+      marginBottom: 4,
     },
 
     storeInfo: {
-      flex: 1,
+      width: '100%',
     },
 
     storeName: {
@@ -435,12 +443,12 @@ const createStyles = (width, sizes, printMode = false) => {
     },
 
     storenamemiddle: {
-      width: "80%", alignItems: "center"
+      width: "100%", alignItems: "center"
     },
-    contactRow: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', },
+    contactRow: { width: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', },
     contactText: { fontSize: sizes.contact, fontFamily: Fonts.FigtreeRegular, color: '#222222', marginRight: 5, textAlign: "center" },
     separatorContainer: { justifyContent: 'center', alignItems: 'center', alignSelf: 'stretch', marginHorizontal: 3, }, separatorText: { fontSize: printMode ? sizes.contact * 0.80 : sizes.contact, fontFamily: Fonts.FigtreeRegular, color: '#222222', includeFontPadding: false, },
-    gstText: { flex: 1, fontSize: printMode ? sizes.contact * 0.80 : sizes.contact, fontFamily: Fonts.FigtreeRegular, color: '#222222', textAlign: 'left', },
+    gstText: { fontSize: printMode ? sizes.contact * 0.80 : sizes.contact, fontFamily: Fonts.FigtreeRegular, color: '#222222', textAlign: 'left', },
     addressContainer: { alignItems: 'center' },
     address: {
       fontSize: sizes.address,

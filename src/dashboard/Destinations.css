@@ -202,7 +202,7 @@
   color: var(--text-color);
 }
 .pos-page .matches .product-match + .product-match { border-top: var(--line); }
-.pos-page .matches .product-match:is(:hover, :focus-visible, :active) {
+.pos-page .matches .product-match:is(:hover, :focus-visible, :active, [data-active]) {
   background: var(--module-selected);
 }
 .match-info {

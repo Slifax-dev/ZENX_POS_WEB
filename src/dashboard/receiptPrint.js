@@ -65,7 +65,11 @@ export async function printRaster(node, width, send = sendPrinter) {
   drawBoxes(ctx, node, origin)
   for (const image of node.querySelectorAll('img')) {
     if (!image.naturalWidth) continue
-    const r = image.getBoundingClientRect()
+    // Keep the picture's own shape inside its box (as the screen shows it).
+    const box = image.getBoundingClientRect()
+    const fit = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight)
+    const width = image.naturalWidth * fit, height = image.naturalHeight * fit
+    const r = { width, height, left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2 }
     ctx.drawImage(
       image,
       r.left - origin.left,
@@ -73,6 +77,19 @@ export async function printRaster(node, width, send = sendPrinter) {
       r.width,
       r.height
     )
+    // Paper has no colours: keep light logo colours by printing them black.
+    try {
+      const area = [r.left - origin.left, r.top - origin.top, r.width, r.height].map((v) => Math.round(v * scale))
+      const part = ctx.getImageData(...area)
+      for (let i = 0; i < part.data.length; i += 4) {
+        const [red, green, blue] = part.data.subarray(i, i + 3)
+        const shade = red * 0.3 + green * 0.59 + blue * 0.11 < 225 ? 0 : 255
+        part.data.fill(shade, i, i + 3)
+      }
+      ctx.putImageData(part, area[0], area[1])
+    } catch {
+      // An externally hosted image is reported when the whole bill is read below.
+    }
   }
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
   const range = document.createRange()

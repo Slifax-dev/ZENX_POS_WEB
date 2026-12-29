@@ -271,6 +271,8 @@ function Sale({ canCreate, blocked }) {
   }, [customerTerm])
   const [smId, setSm] = useState('')
   const [search, setSearch] = useState('')
+  // Row highlighted with the up and down arrow keys in the item search list.
+  const [match, setMatch] = useState(-1)
   const [receipt, setReceipt] = useState(null)
   const [cleanup, setCleanup] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -951,9 +953,23 @@ function Sale({ canCreate, blocked }) {
                   name="product"
                   autoComplete="off"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setMatch(-1)
+                  }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape') setSearch('')
+                    if (event.key === 'Escape') return setSearch('')
+                    const found = query.length >= 3 && Array.isArray(products.data) ? products.data : []
+                    if (!found.length) return
+                    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+                    if (step) {
+                      event.preventDefault()
+                      setMatch(match < 0 && step < 0 ? found.length - 1 : (match + step + found.length) % found.length)
+                    } else if (event.key === 'Enter' && found[match]) {
+                      event.preventDefault()
+                      setSearch('')
+                      add(found[match])
+                    }
                   }}
                 />
                 {query.length >= 3 && (
@@ -962,6 +978,7 @@ function Sale({ canCreate, blocked }) {
                     {Array.isArray(products.data) && (
                       <ProductMatches
                         rows={products.data}
+                        active={match}
                         select={item => {
                           setSearch('')
                           add(item)

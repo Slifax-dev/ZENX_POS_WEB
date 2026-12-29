@@ -29,7 +29,11 @@ export default defineConfig(({ command, mode, isPreview }) => {
     const { VITE_API_BASE_URL: target } = loadEnv(mode, import.meta.dirname)
     if (!target) throw new Error('Missing VITE_API_BASE_URL')
     config.server = {
-      proxy: { '/api/': { target, changeOrigin: true } },
+      // Uploaded files (company logo) live on the API server too.
+      proxy: {
+        '/api/': { target, changeOrigin: true },
+        '/uploads/': { target, changeOrigin: true },
+      },
     }
   }
   // Vercel proxies /api through the rewrite in vercel.json.
