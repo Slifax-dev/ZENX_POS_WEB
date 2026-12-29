@@ -1,7 +1,7 @@
 import './Billing.css'
 import { VariantPicker, ProductMatches } from './BillingProducts'
 import {
-  Barcode, CalendarCheck, CalendarX, RefreshCw, ArrowRight, Package, Tags, Gift,
+  Barcode, CalendarCheck, Info, CalendarX, RefreshCw, ArrowRight, Package, Gift,
   Camera,
   Search,
   ShoppingCart,
@@ -21,6 +21,7 @@ import { billColumns, shortcut } from './billingPreferences'
 import { SaleDialog as Modal, ConfirmSale } from './SaleDialog'
 import { BillItems } from './BillItems'
 import { billBusterChoices } from './billBuster'
+import { BillBusterDialog } from './BillBusterDialog'
 import { useState, useRef, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
@@ -260,6 +261,7 @@ function Sale({ canCreate, blocked }) {
     })
   }
   const [offers, setOffers] = useState(null)
+  const [busterApplied, setBusterApplied] = useState(false)
   const [customer, setCustomer] = useState(null)
   const [customerText, findCustomer] = useState('')
   const [customerQuery, setCustomerQuery] = useState('')
@@ -551,6 +553,15 @@ function Sale({ canCreate, blocked }) {
         e,
         Array.isArray(mappings.data) ? mappings.data : []
       )
+      // A scanner types like a keyboard: with the cursor outside every box,
+      // send what it types to the barcode box.
+      if (
+        !action && e.key.length === 1 && e.key !== ' ' &&
+        !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !e.target.closest?.('input, textarea, select, [contenteditable]') &&
+        !document.querySelector('dialog[open]')
+      )
+        barcodeInput.current?.focus({ preventScroll: true })
       if (!action || billRef.current?.disabled) return
       e.preventDefault()
       if (action === 'help') return openHelp()
@@ -607,8 +618,27 @@ function Sale({ canCreate, blocked }) {
       else if (!automatic) toast.info('No Bill Buster offers for this bill')
     })
   }
+  function applyOffers(picked) {
+    run(async () => {
+      try {
+        // Product offers first, then a whole bill discount, as on the app.
+        for (const offer of [...picked].sort((a, b) => b.product - a.product))
+          await result(
+            postMethod(
+              offer.product ? api.zenxposApplyBillBuster : api.zenxposUpdateManualDiscount,
+              offer.body
+            )
+          )
+        setOffers(null)
+        setBusterApplied(true)
+      } finally {
+        refresh()
+      }
+    })
+  }
   function toggleReview() {
     if (!reviewing) {
+      setBusterApplied(false)
       setSearch('')
       setReviewing(true)
       checkOffers(true)
@@ -633,6 +663,14 @@ function Sale({ canCreate, blocked }) {
     setSm('')
     findCustomer('')
   }
+  // Type in the table itself; the keypad is only for views without a box.
+  function typeInTable(r, field, keypad) {
+    const cell = billRef.current?.querySelector(
+      '[data-edit="' + field + '"][data-row-key="' + CSS.escape(String(r.key)) + '"]'
+    )
+    if (cell) cell.click()
+    else keypad()
+  }
   function itemActions(r) {
     const voided = !!Number(r.voidFlag)
     return (
@@ -642,9 +680,14 @@ function Sale({ canCreate, blocked }) {
             <button
               data-action="qty"
               onClick={() =>
-                enter('Quantity', r.qty, (q) => saveField(r, 'qty', q), {
-                  whole: !Number(r.allowDecimals),
-                })
+                // As on the app, a weighed item opens the scale instead of the keypad.
+                Number(r.allowWeighingScale) === 1 && Number(r.allowDecimals) === 1
+                  ? setScaleItem({ item: r, save: qty => saveField(r, 'qty', qty) })
+                  : typeInTable(r, 'qty', () =>
+                      enter('Quantity', r.qty, (q) => saveField(r, 'qty', q), {
+                        whole: !Number(r.allowDecimals),
+                      })
+                    )
               }
             >
               Qty
@@ -653,8 +696,10 @@ function Sale({ canCreate, blocked }) {
               <button
                 data-action="price"
                 onClick={() =>
-                  enter('Sale price', r.salePrice, (p) =>
-                    saveField(r, 'salePrice', p)
+                  typeInTable(r, 'salePrice', () =>
+                    enter('Sale price', r.salePrice, (p) =>
+                      saveField(r, 'salePrice', p)
+                    )
                   )
                 }
               >
@@ -760,7 +805,7 @@ function Sale({ canCreate, blocked }) {
             add(pendingItem.item, pendingItem.weight, false, id)
           }} />
       )}
-      {scaleItem && <WeightDialog item={scaleItem.item} save={scaleItem.save} close={() => setScaleItem(null)} />}
+      {scaleItem && <WeightDialog settings={hardware.data} item={scaleItem.item} save={scaleItem.save} close={() => setScaleItem(null)} />}
       {stockError && (
         <SaleDialog kind="confirm" title="Insufficient Stock" close={() => setStockError(null)}>
           <Package className="billing-status-icon" />
@@ -844,35 +889,12 @@ function Sale({ canCreate, blocked }) {
         </div>
       )}
       {offers && (
-        <Modal icon={Tags} title="Bill Buster" close={() => setOffers(null)}>
-          <div className="grid gap-2">
-            {offers.map(({ label, body, product }, index) => (
-              <details className="offer-card" key={index}>
-                <summary>{label}</summary>
-                <button
-                type="button"
-                className="primary"
-                onClick={() =>
-                  run(async () => {
-                    await result(
-                      postMethod(
-                        product
-                          ? api.zenxposApplyBillBuster
-                          : api.zenxposUpdateManualDiscount,
-                        body
-                      )
-                    )
-                    setOffers(null)
-                    refresh()
-                  })
-                }
-              >
-                Apply
-              </button>
-              </details>
-            ))}
-          </div>
-        </Modal>
+        <BillBusterDialog
+          offers={offers}
+          busy={busy}
+          apply={applyOffers}
+          close={() => setOffers(null)}
+        />
       )}
       <fieldset
         ref={billRef}
@@ -1086,6 +1108,23 @@ function Sale({ canCreate, blocked }) {
             <button className="review-toggle" disabled={!live.length} onClick={toggleReview}>
               {reviewing ? 'Add/Modify Products' : 'Proceed to Check out'}
             </button>
+            {reviewing && busterApplied && (
+              <div className="buster-applied" role="status">
+                Bill Buster Applied Successfully
+                <button
+                  type="button"
+                  aria-label="Free product details"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () =>
+                      inspect(await result(getMethod(api.zenxposGetFreeProductDetails)))
+                    )
+                  }
+                >
+                  <Info size={15} />
+                </button>
+              </div>
+            )}
             <fieldset className="billing-options" disabled={!reviewing}>
               <div className="customer-title flex items-center justify-between gap-2 mb-2.5 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-[7px] [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
                 <h3>

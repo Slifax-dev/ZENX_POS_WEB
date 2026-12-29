@@ -14,20 +14,45 @@ export const parseScaleWeight = (text) => {
   return Math.round(value * 1000) / 1000
 }
 
-export async function readScale(settings, { onFrame, signal } = {}) {
+// The scale picked earlier on this computer. Kept by USB identity, because the
+// browser also remembers printer ports.
+const CHOICE = 'weighingScale'
+const identity = (port) => {
+  const { usbVendorId, usbProductId } = port.getInfo()
+  return JSON.stringify([usbVendorId ?? null, usbProductId ?? null])
+}
+export async function rememberedScale() {
+  const saved = globalThis.localStorage?.getItem(CHOICE)
+  if (!saved) return null
+  const found = ((await navigator.serial?.getPorts?.()) || []).filter(
+    (port) => identity(port) === saved
+  )
+  return found.length === 1 ? found[0] : null
+}
+
+// choose: always show the browser's port list (to change the scale).
+// onWeight: as on the app, keep reading until aborted and report every weight at once.
+export async function readScale(settings, { onFrame, onWeight, signal, choose } = {}) {
   if (!navigator.serial)
     throw Error(
       'Use Chrome or Edge on HTTPS for serial scales, or enter the quantity manually'
     )
-  const port = await navigator.serial.requestPort()
+  const port =
+    (!choose && (await rememberedScale())) || (await navigator.serial.requestPort())
   const s = await settings()
   if (signal?.aborted) return
-  await port.open({
-    baudRate: Number(s.weighingBaudRate || 9600),
-    dataBits: Number(s.weighingDataBits || 8),
-    stopBits: Number(s.weighingStopBits || 1),
-    parity: String(s.weighingParity || 'none').toLowerCase(),
-  })
+  try {
+    await port.open({
+      baudRate: Number(s.weighingBaudRate || 9600),
+      dataBits: Number(s.weighingDataBits || 8),
+      stopBits: Number(s.weighingStopBits || 1),
+      parity: String(s.weighingParity || 'none').toLowerCase(),
+    })
+  } catch (e) {
+    // Ask again next time rather than retrying a port that will not open.
+    globalThis.localStorage?.removeItem(CHOICE)
+    throw e
+  }
   let reader, timer
   const stop = () => reader?.cancel().catch(() => {})
   try {
@@ -46,11 +71,26 @@ export async function readScale(settings, { onFrame, signal } = {}) {
         /[\r\n]+/
       )
       text = frames.pop().slice(-128)
+      // Some indicators send no line breaks; the unit then ends a reading.
+      if (/\d\s*(kg|g)\s*$/i.test(text)) {
+        frames.push(text)
+        text = ''
+      }
       for (const line of frames) {
         if (!line.trim()) continue
-        const q = /\bUS\b/i.test(line) ? null : parseScaleWeight(line)
+        // A live window also shows the weight while the scale is still settling.
+        const q = !onWeight && /\bUS\b/i.test(line) ? null : parseScaleWeight(line)
         onFrame?.(line.slice(-128), q, port.getInfo())
-        if ((q > 0 || (onFrame && q === 0)) && q === last) return q
+        if (onWeight && q != null) {
+          clearTimeout(timer)
+          // Two equal readings show it really is the scale: remember it.
+          if (q === last) globalThis.localStorage?.setItem(CHOICE, identity(port))
+          onWeight(q)
+        } else if ((q > 0 || (onFrame && q === 0)) && q === last) {
+          // It really is the scale: use it without asking from now on.
+          globalThis.localStorage?.setItem(CHOICE, identity(port))
+          return q
+        }
         last = q
       }
     }
