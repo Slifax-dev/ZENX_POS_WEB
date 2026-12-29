@@ -7,6 +7,7 @@ import { Icon } from '../browser'
 import { Toast } from '../browser'
 import { CustomHeader } from '../browser'
 import { BarcodeScannerModal } from '../browser'
+import { KeyEvent } from '../browser'
 import ProductSearchModal from '../components/ProductSearchModal';
 import QtyPriceKeypad from '../components/QtyPriceKeypad';
 import { Fonts } from '../browser'
@@ -169,9 +170,28 @@ export const SEARCH_MIN = 3;
 
 // A dropdown that opens a searchable list. options: [{ value, label, sub }]
 // searchFirst: show nothing until SEARCH_MIN letters are typed (long master lists).
-export function Select({ label, required, value, options, onChange, placeholder = 'Select', disabled, error, style, allowClear, searchFirst, selectedDetail, triggerStyle }) {
+// loading / loadError / onReload: for options fetched by the screen. The reason a fetch failed is
+// shown here because a toast is drawn behind an open pop-up.
+export function Select({ label, required, value, options, onChange, placeholder = 'Select', disabled, error, style, allowClear, searchFirst, selectedDetail, triggerStyle, loading, loadError, onReload }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  // Where the field is on screen, so the list opens right under it.
+  const field = useRef(null);
+  const [place, setPlace] = useState(null);
+  const show = () => {
+    setSearch('');
+    field.current.measureInWindow((x, y, width, height) => {
+      const wide = Math.min(Math.max(width, 240), window.innerWidth - 16);
+      const below = window.innerHeight - y - height - 12;
+      const above = below < 240 && y > below;
+      setPlace({
+        left: Math.max(8, Math.min(x, window.innerWidth - wide - 8)), width: wide,
+        maxHeight: Math.min(320, above ? y - 12 : below),
+        ...(above ? { bottom: window.innerHeight - y + 4 } : { top: y + height + 4 }),
+      });
+      setOpen(true);
+    });
+  };
   const selected = options.find(option => String(option.value) === String(value));
   const term = search.trim().toLowerCase();
   const waiting = searchFirst && term.length < SEARCH_MIN;
@@ -179,22 +199,29 @@ export function Select({ label, required, value, options, onChange, placeholder 
   return (
     <View style={[styles.field, style]}>
       {label ? <Text style={styles.label}>{label}{required ? <Text style={{ color: C.danger }}> *</Text> : null}</Text> : null}
-      <TouchableOpacity disabled={disabled} onPress={() => { setSearch(''); setOpen(true); }} style={[styles.input, styles.selectBox, disabled && styles.inputReadOnly, error && { borderColor: 'var(--red)' }, triggerStyle]}>
+      <View ref={field}>
+      <TouchableOpacity disabled={disabled} onPress={show} style={[styles.input, styles.selectBox, disabled && styles.inputReadOnly, error && { borderColor: 'var(--red)' }, triggerStyle]}>
         <View style={styles.selectValue}>
           <Text numberOfLines={1} style={[styles.selectText, styles.selectLabel, !selected && { color: 'var(--module-link)' }]}>{selected ? selected.label : placeholder}</Text>
           {selected && selectedDetail ? <Text numberOfLines={1} style={styles.optionSub}>{selectedDetail}</Text> : null}
         </View>
         {!disabled ? <Icon name="chevron-down" size={18} color={C.muted} /> : null}
       </TouchableOpacity>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      </View>
+      {error || loadError ? <Text style={styles.error}>{loadError || error}</Text> : null}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={[styles.sheet, { maxHeight: '80%' }]}>
-            <View style={styles.sheetHead}><Text style={styles.sheetTitle}>{label || placeholder}</Text><TouchableOpacity onPress={() => setOpen(false)}><Icon name="close" size={22} color={C.muted} /></TouchableOpacity></View>
+        <View style={{ flex: 1 }}>
+          <TouchableOpacity accessibilityLabel="Close list" activeOpacity={1} onPress={() => setOpen(false)} style={styles.dropBackdrop} />
+          <View style={[styles.drop, place]}>
             {searchFirst || options.length > 8 ? <TextInput autoFocus value={search} onChangeText={setSearch} placeholder={searchFirst ? `Type at least ${SEARCH_MIN} letters` : 'Search'} placeholderTextColor='var(--muted-color)' style={[styles.input, { marginBottom: 8 }]} /> : null}
             <FlatList data={shown} keyExtractor={item => String(item.value)} keyboardShouldPersistTaps="handled"
               ListHeaderComponent={allowClear && value ? <TouchableOpacity style={styles.option} onPress={() => { onChange(null); setOpen(false); }}><Text style={[styles.optionText, { color: C.muted }]}>Clear selection</Text></TouchableOpacity> : null}
-              ListEmptyComponent={<Text style={styles.empty}>{waiting ? `Type at least ${SEARCH_MIN} letters of the name, code or GST No.` : 'Nothing found.'}</Text>}
+              ListEmptyComponent={loading ? <ActivityIndicator color={C.primary} style={{ marginVertical: 24 }} /> : loadError ? (
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={styles.empty}>{loadError}</Text>
+                  {onReload ? <Btn label="Try again" icon="refresh" onPress={onReload} /> : null}
+                </View>
+              ) : <Text style={styles.empty}>{waiting ? `Type at least ${SEARCH_MIN} letters of the name, code or GST No.` : 'Nothing found.'}</Text>}
               renderItem={({ item }) => (
                 <TouchableOpacity style={[styles.option, String(item.value) === String(value) && { backgroundColor: 'var(--module-field)' }]} onPress={() => { onChange(item.value, item); setOpen(false); }}>
                   <View style={styles.optionRow}>
@@ -268,7 +295,7 @@ export function Toolbar({ search, onSearch, placeholder = 'Search number', statu
 // declared ahead of it, unless `priority` says otherwise (a higher number folds first).
 // width: a fixed width; minWidth: the least a flexible column needs (default 84).
 // numbered: a leading # column. detail(row, index): extra content under the row.
-// summary(column): a totals row (null for an empty cell). `virtualized` for full-screen
+// summary(column): a totals row (null for an empty cell). empty: text or an element (e.g. <Empty />). `virtualized` for full-screen
 // lists (FlatList with paging); otherwise rows render inline inside a ScrollView.
 const GAP = 10, ROW_PAD = 10;
 const NUMBER_COLUMN = { key: '#', title: '#', width: 26, keep: true, align: 'center' };
@@ -443,7 +470,7 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
       onTouchEnd={onTouchEnd} onLayout={scrollColumns ? undefined : onLayout}>
       {head}
       {virtualized ? <FlatList data={rows} keyExtractor={keyOf} onEndReached={onEndReached} onEndReachedThreshold={0.4} keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={loading ? <ActivityIndicator style={{ margin: 24 }} color={C.primary} /> : <Text style={styles.empty}>{empty}</Text>}
+        ListEmptyComponent={loading ? <ActivityIndicator style={{ margin: 24 }} color={C.primary} /> : React.isValidElement(empty) ? empty : <Text style={styles.empty}>{empty}</Text>}
         ListFooterComponent={<>{totals}{footer}</>}
         renderItem={renderRow} /> : (
         <RowsContainer {...(scrollRows ? {
@@ -464,7 +491,9 @@ export function Table({ columns: given, rows, onRowPress, keyOf = row => String(
         } : {})}>
           <TableCellFocus.Provider value={onCellEditingChange ? { onCellFocus, onCellBlur } : null}>
             {rows.length ? rows.map((item, index) => <React.Fragment key={keyOf(item, index)}>{renderRow({ item, index })}</React.Fragment>)
-              : loading ? <ActivityIndicator style={{ margin: 24 }} color={C.primary} /> : (
+              : loading ? <ActivityIndicator style={{ margin: 24 }} color={C.primary} /> : React.isValidElement(empty) ? (
+                <Animated.View style={scrollColumns && { transform: [{ translateX: scrollX }] }}>{empty}</Animated.View>
+              ) : (
                 <Animated.Text style={[styles.empty, scrollColumns && { transform: [{ translateX: scrollX }] }]}>
                   {empty}
                 </Animated.Text>
@@ -601,10 +630,16 @@ export function ProductPicker({ visible, supplierId, onClose, onPick, exclude = 
   );
 }
 
-// Product search inside PO and GRN (no pop-up): type or scan, then tap a result. Enter adds
-// the product whose barcode or code matches exactly (or the only result), so a scanner can add
-// items one after another; the box clears and keeps focus after each pick.
-const RESULT_LIMIT = 8;
+// Product search for document lines. modalSearch opens ProductSearchModal (purchase invoice);
+// without it the matches list right under the box inside the screen (PO and GRN), debounced,
+// with ↑/↓ and Enter from a hardware keyboard. Enter on a barcode or code that matches exactly
+// (or the only result) picks it, so a scanner can add items one after another.
+// With onClearStagedProduct a pick stages the product (its name shows in the box) instead of
+// clearing the box; focusRequest puts the cursor back for the next search.
+const RESULT_LIMIT = 20;
+const RESULT_LIST_HEIGHT = 264;
+// Android key codes for the arrow keys of a hardware keyboard.
+const KEY_DOWN = 20, KEY_UP = 19;
 export function usePurchaseEntryFocus() {
   const [active, setActive] = useState(false);
   const focused = useRef(false);
@@ -620,7 +655,7 @@ export function usePurchaseEntryFocus() {
   return [active, setFocused];
 }
 
-export function ProductSearch({ supplierId, exclude = [], onPick, disabled = false, disabledHint = 'Select the supplier first', modalSearch, stagedProduct, onClearStagedProduct, scanBarcode, searchItems, onInputFocusChange, highlightSearchButton }) {
+export function ProductSearch({ supplierId, exclude = [], onPick, disabled = false, disabledHint = 'Select the supplier first', modalSearch, stagedProduct, onClearStagedProduct, scanBarcode, searchItems, onInputFocusChange, highlightSearchButton, label, searchStyle, accessory, focusRequest }) {
   const api = usePurchaseApi();
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState([]);
@@ -628,9 +663,14 @@ export function ProductSearch({ supplierId, exclude = [], onPick, disabled = fal
   const [loading, setLoading] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [modalQuery, setModalQuery] = useState(null);
+  const [focused, setFocused] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
   const timer = useRef(null);
   const ticket = useRef(0);
   const input = useRef(null);
+  const resultList = useRef(null);
+  const resultTops = useRef([]);
+  const handledFocusRequest = useRef(focusRequest);
   useEffect(() => () => {
     clearTimeout(timer.current);
     ticket.current++;
@@ -661,7 +701,9 @@ export function ProductSearch({ supplierId, exclude = [], onPick, disabled = fal
     onPick(item);
     setModalQuery(null);
     reset();
+    // A staged product is finished in the entry fields, so let the keyboard go; otherwise stay ready for the next one.
     if (!onClearStagedProduct) requestAnimationFrame(() => input.current?.focus());
+    else if (!modalSearch) Keyboard.dismiss();
   };
   const onChange = text => {
     if (stagedProduct) onClearStagedProduct?.();
@@ -696,7 +738,29 @@ export function ProductSearch({ supplierId, exclude = [], onPick, disabled = fal
     setSearch(code);
     submitCode(code, true);
   };
-  const showResults = !disabled && !stagedProduct && term.length >= SEARCH_MIN && searched === term;
+  const showResults = !modalSearch && !disabled && !stagedProduct && term.length >= SEARCH_MIN && searched === term;
+  const shownRows = showResults ? rows.slice(0, RESULT_LIMIT) : [];
+  const listening = focused && shownRows.length > 0;
+  useEffect(() => { setHighlight(-1); }, [rows]);
+  useEffect(() => {
+    if (focusRequest === handledFocusRequest.current) return;
+    handledFocusRequest.current = focusRequest;
+    if (!disabled) requestAnimationFrame(() => input.current?.focus());
+  }, [focusRequest, disabled]);
+  // Arrow keys move through the matches only while the box has focus and the list is open.
+  useEffect(() => {
+    if (!listening) return undefined;
+    const last = shownRows.length - 1;
+    KeyEvent.onKeyDownListener(event => {
+      if (event.keyCode === KEY_DOWN) setHighlight(current => Math.min(current + 1, last));
+      else if (event.keyCode === KEY_UP) setHighlight(current => Math.max(current - 1, 0));
+    });
+    return () => KeyEvent.removeKeyDownListener();
+  }, [listening, shownRows.length]);
+  useEffect(() => {
+    if (highlight < 0) return;
+    resultList.current?.scrollTo({ y: Math.max(0, (resultTops.current[highlight] ?? 0) - 8), animated: true });
+  }, [highlight]);
   const barcodeButton = scanBarcode ? (
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Scan product barcode" accessibilityState={{ disabled }}
       disabled={disabled} hitSlop={8} onPress={() => { input.current?.blur(); setScannerOpen(true); }}>
@@ -736,38 +800,80 @@ export function ProductSearch({ supplierId, exclude = [], onPick, disabled = fal
       {scanner}
     </View>
   );
+  // With an accessory (the entry fields) the list spans the whole row under it, so it never
+  // squeezes into the width of the box.
+  const attached = showResults && !accessory;
+  const box = (
+    <View style={[styles.searchBox, styles.productSearchBox, focused && !disabled && styles.productSearchFocused, disabled && styles.productSearchDisabled, attached && styles.productSearchOpen]}>
+      <Icon name="magnify" size={20} color={disabled ? 'var(--muted-color)' : C.muted} />
+      <TextInput ref={input} editable={!disabled} value={stagedProduct?.productName ?? search} onChangeText={onChange}
+        onFocus={() => { setFocused(true); onInputFocusChange?.(true); }} onBlur={() => { setFocused(false); setHighlight(-1); onInputFocusChange?.(false); }}
+        onSubmitEditing={() => {
+          if (highlight >= 0 && shownRows[highlight]) pick(shownRows[highlight]);
+          else if (!stagedProduct) submitCode(term);
+        }}
+        selectTextOnFocus={!!stagedProduct} blurOnSubmit={false} returnKeyType="search" autoCorrect={false} autoCapitalize="none"
+        placeholder={disabled ? disabledHint : 'Type the name, code or barcode, or scan'} placeholderTextColor={disabled ? C.muted : 'var(--muted-color)'} style={styles.searchInput}
+        accessibilityLabel={disabled ? disabledHint : 'Search products to add'} accessibilityState={{ disabled }} />
+      {loading ? <ActivityIndicator size="small" color={C.primary} /> : !disabled && (search || stagedProduct) ? (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear product search" onPress={() => { onClearStagedProduct?.(); reset(); }} hitSlop={8}>
+          <Icon name="close-circle" size={18} color='var(--muted-color)' />
+        </TouchableOpacity>
+      ) : null}
+      {scanBarcode ? <View style={styles.productSearchDivider} /> : null}
+      {scanBarcode ? barcodeButton : null}
+    </View>
+  );
   return (
-    <View style={styles.productSearch}>
-      <View style={[styles.searchBox, styles.productSearchBox, disabled && styles.productSearchDisabled, showResults && styles.productSearchOpen]}>
-        {barcodeButton}
-        <TextInput ref={input} editable={!disabled} value={stagedProduct?.productName ?? search} onChangeText={onChange}
-          onSubmitEditing={() => { if (!stagedProduct) submitCode(term); }} blurOnSubmit={false} returnKeyType="search" autoCorrect={false} autoCapitalize="none"
-          placeholder={disabled ? disabledHint : 'Add product: type the name, code or barcode, or scan'} placeholderTextColor={disabled ? C.muted : 'var(--module-link)'} style={styles.searchInput}
-          accessibilityLabel={disabled ? disabledHint : 'Search products to add'} accessibilityState={{ disabled }} />
-        {loading ? <ActivityIndicator size="small" color={C.primary} /> : search || stagedProduct ? <TouchableOpacity accessibilityLabel="Clear search" onPress={() => { onClearStagedProduct?.(); reset(); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}><Icon name="close-circle" size={18} color='var(--module-link)' /></TouchableOpacity> : null}
-      </View>
-      {!disabled && term.length > 0 && term.length < SEARCH_MIN ? <Text style={styles.hint}>Type at least {SEARCH_MIN} letters, or scan a barcode.</Text> : null}
+    <View style={[styles.productSearch, accessory && styles.productSearchBar]}>
+      {accessory ? (
+        <View style={styles.productSearchRow}>
+          <View style={[styles.productSearchColumn, searchStyle]}>
+            {label ? <Text style={styles.label}>{label}</Text> : null}
+            {box}
+          </View>
+          {accessory}
+        </View>
+      ) : <>{label ? <Text style={styles.label}>{label}</Text> : null}{box}</>}
+      {!disabled && !stagedProduct && term.length > 0 && term.length < SEARCH_MIN ? <Text style={[styles.hint, styles.productSearchHint]}>Type at least {SEARCH_MIN} letters, or scan a barcode.</Text> : null}
       {showResults ? (
-        <View style={styles.productResults}>
-          {rows.length ? rows.slice(0, RESULT_LIMIT).map((item, index) => {
-            const already = added.has(String(item.variantId));
-            return (
-              <TouchableOpacity key={String(item.variantId)} disabled={already} onPress={() => pick(item)} style={[styles.productResult, index === Math.min(rows.length, RESULT_LIMIT) - 1 && { borderBottomWidth: 0 }, already && { opacity: 0.5 }]}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.optionText} numberOfLines={1}>{item.productName} <Text style={styles.optionSub}>({item.packSize})</Text></Text>
-                  <Text style={styles.optionSub} numberOfLines={1}>{[item.productCode, item.variantCode, item.eanCode].filter(Boolean).join(' · ')}</Text>
-                </View>
-                <View style={styles.productFacts}>
-                  <Text style={styles.productFact}>Stock <Text style={styles.productFactValue}>{qty(item.stock)}</Text></Text>
-                  <Text style={styles.productFact}>Cost <Text style={styles.productFactValue}>{money(item.rate)}</Text></Text>
-                  <Text style={styles.productFact}>GST <Text style={styles.productFactValue}>{qty(item.taxPercent)}%</Text></Text>
-                  {item.purchaseUnit ? <Text style={styles.productFact}>1 {item.purchaseUnit} = <Text style={styles.productFactValue}>{qty(item.caseQty)}</Text></Text> : null}
-                </View>
-                {already ? <Text style={styles.productAdded}>Added</Text> : onClearStagedProduct ? <Icon name="chevron-right" size={18} color={C.primary} /> : <View style={styles.productAdd}><Icon name="plus" size={16} color={C.white} /><Text style={styles.productAddText}>Add</Text></View>}
-              </TouchableOpacity>
-            );
-          }) : <Text style={[styles.hint, { padding: 12, marginTop: 0 }]}>No products match “{term}”. Check the spelling, or add the product in the product master.</Text>}
-          {rows.length > RESULT_LIMIT ? <Text style={[styles.hint, { padding: 8, marginTop: 0, textAlign: 'center' }]}>Showing {RESULT_LIMIT} of {rows.length}. Type more to narrow it down.</Text> : null}
+        <View style={[styles.productResults, accessory && styles.productResultsPanel]}>
+          <View style={styles.productResultsHead}>
+            <Text style={styles.productResultsTitle} numberOfLines={1}>
+              {rows.length ? `${rows.length} ${rows.length === 1 ? 'match' : 'matches'} for “${term}”` : `No match for “${term}”`}
+            </Text>
+            {shownRows.length ? <Text style={styles.cellSub}>Tap to {onClearStagedProduct ? 'select' : 'add'} · ↑ ↓ and Enter on a keyboard</Text> : null}
+          </View>
+          <ScrollView ref={resultList} style={{ maxHeight: RESULT_LIST_HEIGHT }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+            {shownRows.length ? shownRows.map((item, index) => {
+              const already = added.has(String(item.variantId));
+              return (
+                <TouchableOpacity key={String(item.variantId)} disabled={already} onPress={() => pick(item)}
+                  onLayout={event => { resultTops.current[index] = event.nativeEvent.layout.y; }}
+                  accessibilityRole="button" accessibilityState={{ disabled: already, selected: highlight === index }}
+                  style={[styles.productResult, index === shownRows.length - 1 && { borderBottomWidth: 0 }, highlight === index && styles.productResultActive, already && { opacity: 0.5 }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.optionText} numberOfLines={1}>{item.productName} <Text style={styles.optionSub}>({item.packSize})</Text></Text>
+                    <Text style={styles.optionSub} numberOfLines={1}>{[item.productCode, item.variantCode, item.eanCode].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  <View style={styles.productFacts}>
+                    <Text style={styles.productFact}>Stock <Text style={styles.productFactValue}>{qty(item.stock)}</Text></Text>
+                    <Text style={styles.productFact}>Cost <Text style={styles.productFactValue}>{money(item.rate)}</Text></Text>
+                    {item.mrp != null ? <Text style={styles.productFact}>MRP <Text style={styles.productFactValue}>{money(item.mrp)}</Text></Text> : null}
+                    <Text style={styles.productFact}>GST <Text style={styles.productFactValue}>{qty(item.taxPercent)}%</Text></Text>
+                    {item.purchaseUnit ? <Text style={styles.productFact}>1 {item.purchaseUnit} = <Text style={styles.productFactValue}>{qty(item.caseQty)}</Text></Text> : null}
+                  </View>
+                  {already ? <Text style={styles.productAdded}>Added</Text> : (
+                    <View style={styles.productAdd}>
+                      <Icon name={onClearStagedProduct ? 'arrow-right' : 'plus'} size={16} color={C.white} />
+                      <Text style={styles.productAddText}>{onClearStagedProduct ? 'Select' : 'Add'}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            }) : <Text style={[styles.hint, { padding: 12, marginTop: 0 }]}>Check the spelling, or add the product in the product master.</Text>}
+            {rows.length > RESULT_LIMIT ? <Text style={[styles.hint, { padding: 8, marginTop: 0, textAlign: 'center' }]}>Showing {RESULT_LIMIT} of {rows.length}. Type more to narrow it down.</Text> : null}
+          </ScrollView>
         </View>
       ) : null}
       {scanner}
@@ -777,45 +883,60 @@ export function ProductSearch({ supplierId, exclude = [], onPick, disabled = fal
 
 const PRODUCT_ENTRY_CONTROL_HEIGHT = 46;
 
+// Search bar at the head of the PO / GRN lines: find a product inline, fill its quantity and
+// prices, then Add Row. After a row is added the cursor goes back to the search box.
 export function PurchaseProductEntry({ supplierId, disabledHint, lines, stagedLine, fields, onPick, onClear, onChange, onAdd, onInputFocusChange, useNumericKeypad, keypadTopInset, fitQuantityFields }) {
   const [keypad, setKeypad] = useState(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const adding = useRef(false);
   const activeKeypad = keypad && stagedLine?.key === keypad.lineKey ? keypad : null;
   const updateKeypad = edit => setKeypad(current => current && { ...current, draft: edit(current.draft ?? '') });
+  // onAdd clears the staged line only when the row was accepted.
+  useEffect(() => {
+    if (stagedLine || !adding.current) return;
+    adding.current = false;
+    setFocusRequest(request => request + 1);
+  }, [stagedLine]);
+  const add = () => {
+    adding.current = true;
+    onAdd();
+  };
+
+  const entryFields = (
+    <View style={productEntryStyles.fields}>
+      {fields.map(([key, label, { readOnly = false } = {}]) => (
+        <Field key={key} label={label} value={String(stagedLine?.[key] ?? '')} keyboardType="decimal-pad" editable={!!stagedLine && !readOnly}
+          inputStyle={productEntryStyles.input}
+          labelLines={fitQuantityFields && key === 'receivedQty' ? 1 : undefined}
+          onActivate={useNumericKeypad && !readOnly ? () => {
+            Keyboard.dismiss();
+            setKeypad({ key, label, lineKey: stagedLine.key, draft: null });
+          } : undefined}
+          onFocus={() => onInputFocusChange?.(true)} onBlur={() => onInputFocusChange?.(false)}
+          placeholder={key === 'rate' || key === 'cost' ? '0.00' : '0'} onChangeText={value => onChange(key, value)}
+          style={[
+            productEntryStyles.field,
+            ['qty', 'receivedQty', 'freeQty', 'units', 'caseQty'].includes(key) && productEntryStyles.quantity,
+            fitQuantityFields && productEntryStyles.flexibleField,
+            fitQuantityFields && key === 'receivedQty' && productEntryStyles.receivedQtyField,
+            fitQuantityFields && ['freeQty', 'discountPercent'].includes(key) && productEntryStyles.smallField,
+            fitQuantityFields && ['rate', 'cost', 'mrp', 'salePrice'].includes(key) && productEntryStyles.priceField,
+          ]} />
+      ))}
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add Row" accessibilityState={{ disabled: !stagedLine }}
+        disabled={!stagedLine} onPress={add} style={[productEntryStyles.add, !stagedLine && productEntryStyles.disabled]}>
+        <Icon name="plus" size={18} color={C.white} />
+        <Text style={[styles.btnText, productEntryStyles.addText]}>Add Row</Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={productEntryStyles.row}>
-      <View style={[productEntryStyles.search, fitQuantityFields && productEntryStyles.quantitySearch]}>
-        <Text style={styles.label}>Search Product</Text>
-        <ProductSearch key={supplierId} modalSearch scanBarcode highlightSearchButton stagedProduct={stagedLine} onClearStagedProduct={onClear}
-          supplierId={supplierId} disabled={!supplierId} disabledHint={disabledHint} onInputFocusChange={onInputFocusChange}
-          exclude={lines.map(line => line.variantId)} onPick={onPick} />
-      </View>
-      <View style={productEntryStyles.fields}>
-        {fields.map(([key, label, { readOnly = false } = {}]) => (
-          <Field key={key} label={label} value={String(stagedLine?.[key] ?? '')} keyboardType="decimal-pad" editable={!!stagedLine && !readOnly}
-            inputStyle={productEntryStyles.input}
-            labelLines={fitQuantityFields && key === 'receivedQty' ? 1 : undefined}
-            onActivate={useNumericKeypad && !readOnly ? () => {
-              Keyboard.dismiss();
-              setKeypad({ key, label, lineKey: stagedLine.key, draft: null });
-            } : undefined}
-            onFocus={() => onInputFocusChange?.(true)} onBlur={() => onInputFocusChange?.(false)}
-            placeholder={key === 'rate' || key === 'cost' ? '0.00' : '0'} onChangeText={value => onChange(key, value)}
-            style={[
-              productEntryStyles.field,
-              ['qty', 'receivedQty', 'freeQty', 'units', 'caseQty'].includes(key) && productEntryStyles.quantity,
-              fitQuantityFields && productEntryStyles.flexibleField,
-              fitQuantityFields && key === 'receivedQty' && productEntryStyles.receivedQtyField,
-              fitQuantityFields && ['freeQty', 'discountPercent'].includes(key) && productEntryStyles.smallField,
-              fitQuantityFields && ['rate', 'cost', 'mrp', 'salePrice'].includes(key) && productEntryStyles.priceField,
-            ]} />
-        ))}
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add Row" accessibilityState={{ disabled: !stagedLine }}
-          disabled={!stagedLine} onPress={onAdd} style={[productEntryStyles.add, !stagedLine && productEntryStyles.disabled]}>
-          <Icon name="plus" size={18} color={C.white} />
-          <Text style={[styles.btnText, productEntryStyles.addText]}>Add Row</Text>
-        </TouchableOpacity>
-      </View>
+      <ProductSearch key={supplierId} scanBarcode stagedProduct={stagedLine} onClearStagedProduct={onClear}
+        label="Add product" searchStyle={[productEntryStyles.search, fitQuantityFields && productEntryStyles.quantitySearch]} accessory={entryFields}
+        focusRequest={focusRequest} supplierId={supplierId} disabled={!supplierId} disabledHint={disabledHint} onInputFocusChange={onInputFocusChange}
+        exclude={lines.map(line => line.variantId)} onPick={onPick} />
       {activeKeypad ? (
         <QtyPriceKeypad visible allowDecimals label={activeKeypad.label} topInset={keypadTopInset}
           value={activeKeypad.draft ?? stagedLine[activeKeypad.key]} fresh={activeKeypad.draft === null}
@@ -835,8 +956,8 @@ export function PurchaseProductEntry({ supplierId, disabledHint, lines, stagedLi
 }
 
 const productEntryStyles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 },
-  search: { flexBasis: 260, flexGrow: 1, flexShrink: 1, maxWidth: 400, minWidth: 0, zIndex: 2 },
+  row: { zIndex: 2 },
+  search: { flexBasis: 260, flexGrow: 1, flexShrink: 1, maxWidth: 400, minWidth: 0 },
   quantitySearch: { flexBasis: 224, maxWidth: 364 },
   fields: { flexBasis: 460, flexGrow: 2, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 6 },
   input: { height: PRODUCT_ENTRY_CONTROL_HEIGHT },
@@ -846,7 +967,7 @@ const productEntryStyles = StyleSheet.create({
   receivedQtyField: { minWidth: 88, flexGrow: 1.5 },
   smallField: { minWidth: 44, flexGrow: 0.8 },
   priceField: { minWidth: 60, flexGrow: 1.2 },
-  add: { alignSelf: 'flex-end', flexDirection: 'row', height: PRODUCT_ENTRY_CONTROL_HEIGHT, paddingHorizontal: 10, gap: 4, marginBottom: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--blue)' },
+  add: { alignSelf: 'flex-end', flexDirection: 'row', height: PRODUCT_ENTRY_CONTROL_HEIGHT, paddingHorizontal: 12, gap: 4, marginBottom: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primary },
   addText: { color: C.white },
   disabled: { backgroundColor: C.muted, opacity: 0.45 },
 });
@@ -894,6 +1015,64 @@ export function PurchaseViewSection({ title, icon, expanded, onToggle, children 
     </>
   );
 }
+
+// Collapsible head of a PO / GRN form: title and status, and while collapsed a one-line
+// summary (supplier, dates…) so the lines get the room.
+export function FormHeader({ icon = 'clipboard-text-outline', title, summary = [], status, expanded, onToggle, children, style }) {
+  const showSummary = !expanded && summary.length > 0;
+  return (
+    <View style={[formStyles.header, style]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} onPress={onToggle} style={formStyles.headerToggle}>
+        <View style={formStyles.headerIcon}><Icon name={icon} size={16} color={C.primary} /></View>
+        <View style={formStyles.heading}>
+          <Text numberOfLines={1} style={[styles.cardTitle, formStyles.title, showSummary && formStyles.summaryTitle]}>{title}</Text>
+          {showSummary ? (
+            <View style={formStyles.summary}>
+              {summary.map(({ label, value }) => (
+                <Text key={label} numberOfLines={1} style={formStyles.summaryText}>
+                  <Text style={formStyles.summaryLabel}>{label}</Text>{'  '}{value}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+        </View>
+        {status ? <Badge status={status} /> : null}
+        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
+      </TouchableOpacity>
+      {expanded ? <View style={formStyles.headerBody}>{children}</View> : null}
+    </View>
+  );
+}
+
+// Footer of a lines table: how many products and units, then the money totals.
+export function LinesSummary({ count, units, rows, style }) {
+  return (
+    <View style={[formStyles.linesSummary, style]}>
+      <View style={formStyles.linesCount}>
+        <Icon name="format-list-numbered" size={16} color={C.muted} />
+        <Text style={styles.cell}><Text style={styles.cellStrong}>{count}</Text> {count === 1 ? 'product' : 'products'}</Text>
+        <Text style={styles.cell}>·  Qty <Text style={styles.cellStrong}>{qty(units)}</Text></Text>
+      </View>
+      <Totals compact style={formStyles.linesTotals} rows={rows} />
+    </View>
+  );
+}
+
+const formStyles = StyleSheet.create({
+  header: { paddingHorizontal: 14, paddingVertical: 4, backgroundColor: 'var(--dropdown-bg)', borderRadius: 12, borderWidth: 1, borderColor: 'var(--border-color)' },
+  headerToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  headerIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--module-selected)' },
+  heading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  title: { fontSize: 15 },
+  summaryTitle: { maxWidth: '45%', flexShrink: 1 },
+  summary: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 },
+  summaryText: { minWidth: 0, flexShrink: 1, fontFamily: Fonts.FigtreeMedium, fontSize: 13, color: C.text },
+  summaryLabel: { fontFamily: Fonts.FigtreeRegular, color: C.muted },
+  headerBody: { paddingTop: 8, paddingBottom: 6, borderTopWidth: 1, borderTopColor: 'var(--border-color)' },
+  linesSummary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 6, paddingTop: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: 'var(--border-color)', backgroundColor: '#FCFCFD' },
+  linesCount: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  linesTotals: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', columnGap: 16, rowGap: 4, minWidth: 0, marginTop: 0, marginLeft: 'auto', paddingRight: 16 },
+});
 
 export const purchaseViewStyles = StyleSheet.create({
   content: { paddingHorizontal: 14, paddingBottom: 12, gap: 10 },
@@ -953,6 +1132,8 @@ export const styles = StyleSheet.create({
   choice: { borderWidth: 1, borderColor: 'var(--border-color)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'var(--dropdown-bg)' },
   choiceActive: { backgroundColor: 'var(--blue)', borderColor: 'var(--blue)' },
   choiceText: { fontFamily: Fonts.FigtreeMedium, fontSize: 13, color: 'var(--text-color)' },
+  dropBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, cursor: 'default' },
+  drop: { position: 'absolute', backgroundColor: 'var(--dropdown-bg)', borderRadius: 10, borderWidth: 1, borderColor: 'var(--border-color)', padding: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.22)' },
   backdrop: { flex: 1, backgroundColor: 'rgba(16,24,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   sheet: { width: 520, maxHeight: '100%', overflow: 'auto', maxWidth: '100%', backgroundColor: 'var(--dropdown-bg)', borderRadius: 14, padding: 16 },
   sheetHead: { gap: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
@@ -970,7 +1151,17 @@ export const styles = StyleSheet.create({
   productSearchDisabled: { backgroundColor: 'var(--module-field)', borderColor: C.border },
   productSearchOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: 'var(--blue)' },
   productSearch: { marginBottom: 10, zIndex: 2 },
-  productResults: { borderWidth: 1.5, borderTopWidth: 0, borderColor: 'var(--blue)', borderBottomLeftRadius: 8, borderBottomRightRadius: 8, backgroundColor: 'var(--dropdown-bg)', overflow: 'hidden' },
+  productSearchBar: { marginBottom: 0 },
+  productSearchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 },
+  productSearchColumn: { marginBottom: 10 },
+  productSearchFocused: { borderColor: C.primary },
+  productSearchDivider: { width: 1, alignSelf: 'stretch', marginVertical: 10, backgroundColor: 'var(--border-color)' },
+  productSearchHint: { marginTop: -6, marginBottom: 8 },
+  productResults: { borderWidth: 1.5, borderTopWidth: 0, borderColor: C.primary, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, backgroundColor: 'var(--dropdown-bg)', overflow: 'hidden' },
+  productResultsPanel: { borderTopWidth: 1.5, borderRadius: 8, marginBottom: 10 },
+  productResultsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'var(--module-field)', borderBottomWidth: 1, borderBottomColor: 'var(--border-color)' },
+  productResultsTitle: { flexShrink: 1, fontFamily: Fonts.FigtreeSemiBold, fontSize: 12, color: C.primary },
+  productResultActive: { backgroundColor: 'var(--module-selected)' },
   productResult: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: 'var(--border-color)' },
   productFacts: { flexDirection: 'row', gap: 14, flexShrink: 0 },
   productFact: { fontFamily: Fonts.FigtreeRegular, fontSize: 12, color: C.muted },

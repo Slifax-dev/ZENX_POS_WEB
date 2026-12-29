@@ -465,12 +465,12 @@ async function testSale(el) {
     const cash = el.querySelector('.mode-buttons [aria-pressed=true]')
     if (!cash?.innerText.includes('Cash') || getComputedStyle(cash).backgroundImage === 'none')
       throw Error('Selected payment mode is not highlighted')
-    await click('Confirm Payment')
+    await click('Confirm Payment & Print Bill')
     for (let i = 0; i < 30 && !el.querySelector('.bill-qr'); i++)
       await pause(100)
     if (
       !el.querySelector('.bill-qr')?.naturalWidth ||
-      !el.querySelector('.bill-logo') ||
+      !el.querySelector('.zen-receipt img:not(.bill-qr)') ||
       el.querySelector('.zen-receipt')?.dataset.variant !== 'textile'
     )
       throw Error('Sale receipt did not apply preferences')
@@ -562,13 +562,15 @@ async function testPromotions(el) {
         'value'
       ).set.call(input, 'Tea')
       input.dispatchEvent(new Event('input', { bubbles: true }))
-      await pause(80)
-      button('Find product').click()
-      await pause(100)
+      await pause(450)
       button('Tea').click()
       await pause(100)
-      if (el.querySelector('[aria-label="Existing offers"]')?.value !== '42')
-        throw Error('No match loaded')
+      // Purchase wise, like the app, does not load a saved offer.
+      if (name.startsWith('Purchase')) {
+        if (el.innerText.includes('Saved offer')) throw Error('Unexpected offer load')
+        continue
+      }
+      if (!el.innerText.includes('Saved offer')) throw Error('No match loaded')
       window.lastOffer = null
       button('Update discount').click()
       await pause(140)

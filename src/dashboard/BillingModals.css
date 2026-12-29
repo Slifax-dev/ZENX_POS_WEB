@@ -236,3 +236,21 @@
     .billing-page .sale-dialog .payment-summary b { font-size: 14px; }
   }
 }
+
+@media screen {
+  .billing-page .payment-count { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 8px; background: var(--input-bg); color: var(--muted-color); font-size: 14px; }
+  .billing-page .payment-count b { margin-left: 4px; color: var(--text-color); }
+  .billing-page .sale-dialog .mode-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .billing-page .sale-dialog .mode-buttons button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 14px; border-radius: 6px; }
+  .billing-page .sale-dialog .mode-buttons button[aria-pressed=true] { background: var(--action); color: white; }
+  .billing-page .mode-buttons small { font-size: 12px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .billing-page .tendered-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 16px 0 6px; font-size: 14px; }
+  .billing-page .tendered-head > div { display: grid; justify-items: end; gap: 2px; font-size: 13px; color: var(--muted-color); }
+  .billing-page .tendered-head b { color: var(--module-success); }
+  .billing-page .tendered-head b[data-due=true] { color: #c8682d; }
+  .billing-page .tendered-box { display: flex; align-items: stretch; min-height: 48px; margin-bottom: 14px; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--input-bg); }
+  .billing-page .tendered-box i { display: grid; place-items: center; width: 42px; flex-shrink: 0; background: var(--action); color: white; }
+  .billing-page .sale-dialog .tendered-box input { flex: 1; width: 100%; min-width: 0; border: 0; border-radius: 0; background: transparent; padding: 8px 11px; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .billing-page .change-cash { display: grid; align-content: center; justify-items: center; min-width: 120px; padding: 4px 10px; border-left: 1px solid var(--border-color); font-size: 12px; color: var(--muted-color); }
+  .billing-page .change-cash b { font-size: 15px; color: var(--module-success); font-variant-numeric: tabular-nums; }
+}

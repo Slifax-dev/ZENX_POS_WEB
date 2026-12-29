@@ -2,11 +2,11 @@ import '../../components/reports.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from '../../native';
 import {  useNavigation  } from '../../browser'
-import { Icon } from '../../browser'
 import { Fonts } from '../../browser'
 import ApiServices from '../../../api/apiServices'
 import {HelperModule} from '../../browser'
 import {  exportToCSV, exportToPDF  } from '../../browser'
+import { CUSTOM_PERIOD, periodOf, periodOptions, periods } from '../../utils/periods';
 import { money, PURCHASE, qty, STATUS, todayText, usePurchaseApi, useStore } from '../../purchase/api';
 import { Badge, Btn, C, DateField, Empty, Field, Screen, Select, styles, Table, toastError, usePurchaseBack, useSupplierOptions, useCanOpen } from '../../purchase/ui';
 
@@ -27,6 +27,8 @@ const LINKS = [
   { key: 'link:ledger', group: 'Accounts', title: 'Supplier Ledger', description: 'Full statement of account per supplier.', screen: 'SupplierLedgerScreen' },
 ];
 
+const defaultFilters = () => ({ fromDate: monthStart(), toDate: todayText(), supplierId: null, status: null, categoryId: null, brandId: null, search: '' });
+
 const formatCell = (type, value) => {
   if (value === null || value === undefined || value === '') return '';
   if (type === 'money') return money(value);
@@ -45,7 +47,9 @@ export default function PurchaseReportsScreen() {
   const canOpen = useCanOpen();
   const [catalogue, setCatalogue] = useState([]);
   const [key, setKey] = useState('purchase_register');
-  const [filters, setFilters] = useState({ fromDate: monthStart(), toDate: todayText(), supplierId: null, status: null, categoryId: null, brandId: null, search: '' });
+  const [filters, setFilters] = useState(defaultFilters);
+  // True once the user asks to type the dates themselves.
+  const [customDates, setCustomDates] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -111,47 +115,46 @@ export default function PurchaseReportsScreen() {
   ];
   const fileName = () => `${result.title.replace(/[^A-Za-z0-9]+/g, '_')}_${uses('dates') ? filters.toDate : todayText()}`;
 
+  const changed = Object.entries(defaultFilters()).some(([name, value]) => filters[name] !== value) || !!searchText;
+  const clearFilters = () => { setCustomDates(false); setSearchText(''); setFilters(defaultFilters()); };
+  const reportItems = groups.flatMap(({ items }) => items);
+  const reportOptions = reportItems.map(item => ({ value: item.key, label: item.title, sub: item.group }));
+  const chooseReport = value => { const item = reportItems.find(report => report.key === value); if (item) choose(item); };
+  const period = customDates ? CUSTOM_PERIOD : periodOf(filters.fromDate, filters.toDate);
+  const choosePeriod = value => {
+    const range = periods().find(item => item.label === value);
+    setCustomDates(!range);
+    if (range) setFilters(current => ({ ...current, fromDate: range.fromDate, toDate: range.toDate }));
+  };
+
   return (
     <Screen title="Purchase Reports" subtitle="Registers, pending items and purchase analysis">
       <View dataSet={{ purchaseReports: true }} style={local.body}>
-        <ScrollView style={local.side} contentContainerStyle={{ paddingBottom: 20 }}>
-          {groups.map(({ group, items }) => (
-            <View key={group} style={{ marginBottom: 10 }}>
-              <Text style={local.group}>{group.toUpperCase()}</Text>
-              {items.map(item => (
-                <TouchableOpacity key={item.key} onPress={() => choose(item)} style={[local.item, key === item.key && local.itemActive]}>
-                  <Text style={[local.itemText, key === item.key && { color: C.white }]} numberOfLines={1}>{item.title}</Text>
-                  {item.screen ? <Icon name="open-in-new" size={14} color={key === item.key ? C.white : C.muted} /> : null}
-                </TouchableOpacity>
-              ))}
-            </View>
-          ))}
-        </ScrollView>
-        <View style={{ flex: 1, minHeight: 0, paddingRight: 18, paddingBottom: 12, gap: 10 }}>
           {meta ? (
             <>
-              <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-              <View>
-                <Text style={local.title}>{meta.title}</Text>
-                <Text style={styles.hint}>{meta.description}</Text>
-              </View>
-              <View style={[styles.grid, { alignItems: 'flex-end', gap: 10 }]}>
-                {uses('dates') ? <DateField inline label="From" value={filters.fromDate} onChange={value => set('fromDate', value)} style={local.filter} /> : null}
-                {uses('dates') ? <DateField inline label="To" value={filters.toDate} onChange={value => set('toDate', value)} style={local.filter} /> : null}
+              <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
+              <View style={local.bar}>
+                <Select label="Report" value={key} options={reportOptions} onChange={chooseReport} style={[local.filter, { flexBasis: 240 }]} />
+                {uses('dates') ? <Select label="Period" value={period} options={periodOptions()} onChange={choosePeriod} style={local.filter} /> : null}
+                {uses('dates') && period === CUSTOM_PERIOD ? <DateField inline label="From date" value={filters.fromDate} onChange={value => set('fromDate', value)} style={local.filter} /> : null}
+                {uses('dates') && period === CUSTOM_PERIOD ? <DateField inline label="To date" value={filters.toDate} onChange={value => set('toDate', value)} style={local.filter} /> : null}
                 {uses('supplier') ? <Select label="Supplier" value={filters.supplierId} options={supplierOptions} searchFirst placeholder="All suppliers" allowClear onChange={value => set('supplierId', value)} style={[local.filter, { flexBasis: 200 }]} /> : null}
                 {STATUS_OPTIONS[key] ? <Select label="Status" value={filters.status} options={STATUS_OPTIONS[key].map(value => ({ value, label: STATUS[value]?.label || value }))} placeholder="All" allowClear onChange={value => set('status', value)} style={local.filter} /> : null}
                 {uses('product') ? <Field label="Product" value={searchText} onChangeText={setSearchText} placeholder="Name, code or barcode" hint={searchText.trim() && searchText.trim().length < 3 ? 'Type at least 3 letters' : null} style={[local.filter, { flexBasis: 210 }]} /> : null}
                 {uses('product') && categories.length ? <Select label="Category" value={filters.categoryId} options={categories} placeholder="All" allowClear onChange={value => set('categoryId', value)} style={local.filter} /> : null}
                 {uses('product') && brands.length ? <Select label="Brand" value={filters.brandId} options={brands} placeholder="All" allowClear onChange={value => set('brandId', value)} style={local.filter} /> : null}
-                <View style={{ flex: 1 }} />
-                <Btn label="CSV" icon="microsoft-excel" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToCSV(exportRows(), null, fileName(), store.name, result.title, metaRows())} style={{ marginBottom: 10 }} />
-                <Btn label="PDF" icon="file-pdf-box" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToPDF(exportRows(), null, fileName(), result.title, store.name, metaRows())} style={{ marginBottom: 10 }} />
+              </View>
+              <View style={local.head}>
+                <Text style={[styles.hint, { flex: 1, minWidth: 220 }]}>{loading && result ? 'Updating…' : meta.description}</Text>
+                {changed ? <TouchableOpacity accessibilityRole="button" onPress={clearFilters}><Text style={local.clear}>Clear filters</Text></TouchableOpacity> : null}
+                <Btn label="Excel" icon="microsoft-excel" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToCSV(exportRows(), null, fileName(), store.name, result.title, metaRows())} />
+                <Btn label="PDF" icon="file-pdf-box" kind="secondary" disabled={!result?.rows?.length} onPress={() => exportToPDF(exportRows(), null, fileName(), result.title, store.name, metaRows())} />
               </View>
               </ScrollView>
               {loading && !result ? <ActivityIndicator color={C.primary} style={{ margin: 30 }} /> : null}
               {result ? (
                 <>
-                  <Table scrollRows fixedSummary rows={result.rows} keyOf={(_row, index) => String(index)} empty="Nothing for these filters."
+                  <Table scrollRows fixedSummary rows={result.rows} keyOf={(_row, index) => String(index)} empty={uses('dates') ? 'No records for this period. Try another period or change the filters above.' : 'No records for these filters.'}
                     columns={result.columns.map((column, index) => {
                       const numeric = ['money', 'qty', 'percent'].includes(column.type), wide = ['product', 'supplier', 'particulars', 'section'].includes(column.key);
                       return {
@@ -171,20 +174,16 @@ export default function PurchaseReportsScreen() {
               ) : null}
             </>
           ) : <Empty icon="chart-box-outline" text="Loading reports…" />}
-        </View>
       </View>
     </Screen>
   );
 }
 
 const local = StyleSheet.create({
-  body: { flex: 1, flexDirection: 'row', gap: 14, paddingLeft: 18 },
-  side: { width: 270, flexGrow: 0, backgroundColor: 'var(--dropdown-bg)', borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, marginBottom: 18 },
-  group: { fontFamily: Fonts.FigtreeSemiBold, fontSize: 11, letterSpacing: 1, color: C.muted, marginVertical: 6, marginLeft: 6 },
-  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8 },
-  itemActive: { backgroundColor: 'var(--blue)' },
-  itemText: { flex: 1, fontFamily: Fonts.FigtreeMedium, fontSize: 14, color: C.text },
-  title: { fontFamily: Fonts.FigtreeBold, fontSize: 18, color: C.text },
-  filter: { flexBasis: 170, flexGrow: 1, marginBottom: 10 },
+  body: { flex: 1, minHeight: 0, gap: 10, paddingHorizontal: 18, paddingBottom: 12 },
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 12 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  clear: { fontFamily: Fonts.FigtreeSemiBold, fontSize: 12, color: C.primary },
+  filter: { flexBasis: 170, flexGrow: 0, marginBottom: 0 },
   pill: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 },
 });

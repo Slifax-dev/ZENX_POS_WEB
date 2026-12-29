@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TouchableOpacity, View } from '../../native';
 import {  useFocusEffect  } from '../../browser'
 import { Icon } from '../../browser'
-import { balanceText, money, PURCHASE, qty, toNumber, usePurchaseApi } from '../../purchase/api';
+import { balanceText, errorText, money, PURCHASE, qty, toNumber, usePurchaseApi } from '../../purchase/api';
 import SupplierImport from '../../purchase/SupplierImport';
 import { Badge, Btn, C, CellInput, Choice, Field, Info, Screen, Select, styles, Table, toastError, toastOk, Toolbar, useSupplierOptions, usePurchaseBack } from '../../purchase/ui';
 
@@ -34,7 +34,7 @@ export function validateSupplier(form) {
   return errors;
 }
 
-function SupplierForm({ visible, supplier, states, onClose, onSaved }) {
+function SupplierForm({ visible, supplier, states, statesLoading, statesError, onReloadStates, onClose, onSaved }) {
   const api = usePurchaseApi();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -87,7 +87,7 @@ function SupplierForm({ visible, supplier, states, onClose, onSaved }) {
               {field('email', 'Email', { keyboardType: 'email-address', autoCapitalize: 'none', maxLength: 150 })}
             </View>
             <View style={styles.grid}>
-              <Select label="State" required value={form.stateId} options={states} placeholder={states.length ? 'Select' : 'Loading states…'} onChange={value => set('stateId', value)} error={errors.stateId} style={styles.col} />
+              <Select label="State" required value={form.stateId} options={states} placeholder={statesLoading ? 'Loading states…' : 'Select'} loading={statesLoading} loadError={statesError} onReload={onReloadStates} onChange={value => set('stateId', value)} error={errors.stateId} style={styles.col} />
               {field('city', 'City', { maxLength: 100 })}
               {field('pincode', 'Pin Code', { keyboardType: 'number-pad', maxLength: 6 })}
             </View>
@@ -132,6 +132,8 @@ function SuppliersTab() {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [states, setStates] = useState([]);
+  const [statesLoading, setStatesLoading] = useState(false);
+  const [statesError, setStatesError] = useState('');
   const [editing, setEditing] = useState(undefined);
   const [importing, setImporting] = useState(false);
   const timer = useRef(null);
@@ -148,11 +150,18 @@ function SuppliersTab() {
   useFocusEffect(useCallback(() => { load(1); }, [load]));
   // States for the form; loaded again whenever the form opens without them.
   const loadStates = useCallback(async () => {
-    try { setStates(((await api.get(PURCHASE.states)) || []).map(item => ({ value: String(item.id), label: item.name }))); }
-    catch (error) { toastError('States', error, 'Could not load the list of states.'); }
+    setStatesLoading(true);
+    setStatesError('');
+    try {
+      const list = ((await api.get(PURCHASE.states)) || []).map(item => ({ value: String(item.id), label: item.name }));
+      setStates(list);
+      if (!list.length) setStatesError('The server has no states to show. Contact ZenxPOS support.');
+    } catch (error) {
+      setStatesError(errorText(error, error?.response ? 'Could not load the list of states.' : 'Could not load the states. Check the internet connection.'));
+    } finally { setStatesLoading(false); }
   }, [api]);
   useEffect(() => { loadStates(); }, [loadStates]);
-  const openForm = supplier => { if (!states.length) loadStates(); setEditing(supplier); };
+  const openForm = supplier => { if (!states.length && !statesLoading) loadStates(); setEditing(supplier); };
   const onSearch = text => { setSearch(text); clearTimeout(timer.current); timer.current = setTimeout(() => setQuery(text.trim()), 350); };
 
   return (
@@ -176,7 +185,7 @@ function SuppliersTab() {
             { key: 'status', title: 'Status', align: 'center', render: row => <Badge status={row.status === 1 ? 'active' : 'inactive'} /> },
           ]} />
       </View>
-      <SupplierForm visible={editing !== undefined} supplier={editing} states={states} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); load(1); }} />
+      <SupplierForm visible={editing !== undefined} supplier={editing} states={states} statesLoading={statesLoading} statesError={statesError} onReloadStates={loadStates} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); load(1); }} />
       <SupplierImport visible={importing} onClose={() => setImporting(false)} onImported={() => { setImporting(false); load(1); }} />
     </View>
   );

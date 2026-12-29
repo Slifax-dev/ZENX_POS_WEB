@@ -10,7 +10,7 @@ import {
   Platform,
   Modal,
   ActivityIndicator,
-  Alert,
+  Alert as NativeAlert,
   BackHandler,
   Keyboard,
 } from '../native';
@@ -43,6 +43,11 @@ import { BarcodeScannerModal } from '../browser'
 import {HelperModule} from '../browser'
 import ApiServices from '../../api/apiServices'
 import { Toast } from '../browser'
+import { stockAlert } from '../utils/stockFeedback'
+
+const Alert = {
+  alert: (...args) => stockAlert(NativeAlert, ...args),
+}
 
 const AddStockTransferOutScreen = ({ route, navigation }) => {
   const { getMethod, postMethod } = HelperModule();
@@ -843,6 +848,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled={true}
         enableResetScrollToCoords={false}
+        scrollEnabled={keyboardExtraHeight > 0}
       >
         <View style={styles.headerRow}>
           <View style={styles.headerrow_new}>
@@ -962,7 +968,11 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
 
         {!isViewMode && (
           <View style={styles.addItemPanel}>
-            <View style={[styles.addFieldWrap, { width: '22%' }]}>
+            <View style={styles.addItemHeading}>
+              <Text style={styles.addItemTitle}>Add item</Text>
+              <Text style={styles.addItemHint}>Scan a barcode or search by product code or name.</Text>
+            </View>
+            <View style={[styles.addFieldWrap, { width: '20%' }]}>
               <Text style={styles.addFieldLabel}>Product Code/Barcode</Text>
               <View style={styles.barcodeInputWrap}>
                 <TextInput
@@ -973,7 +983,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
                   placeholderTextColor='var(--muted-color)'
                   style={{
                     flex: 1,
-                    fontSize: 11,
+                    fontSize: 13,
                     fontFamily: Fonts.FigtreeRegular,
                     color: 'var(--text-color)',
                   }}
@@ -1015,7 +1025,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
               </View>
             </View>
 
-            <View style={[styles.addFieldWrap, { width: '14%' }]}>
+            <View style={[styles.addFieldWrap, { width: '12%' }]}>
               <Text style={styles.addFieldLabel}>PackSize Name</Text>
               <TextInput
                 style={[styles.addInput, styles.readOnlyInput]}
@@ -1026,7 +1036,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
               />
             </View>
 
-            <View style={[styles.addFieldWrap, { width: '14%' }]}>
+            <View style={[styles.addFieldWrap, { width: '18%' }]}>
               <Text style={styles.addFieldLabel}>Product Name</Text>
               <TextInput
                 style={[styles.addInput, styles.readOnlyInput]}
@@ -1036,7 +1046,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
                 placeholderTextColor='var(--muted-color)'
               />
             </View>
-            <View style={[styles.addFieldWrap, { width: '13%' }]}>
+            <View style={[styles.addFieldWrap, { width: '11%' }]}>
               <Text style={styles.addFieldLabel}>EAN Code</Text>
               <TextInput
                 style={[styles.addInput, styles.readOnlyInput]}
@@ -1047,7 +1057,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
               />
             </View>
 
-            <View style={[styles.addFieldWrap, { width: '8%' }]}>
+            <View style={[styles.addFieldWrap, { width: '7%' }]}>
               <Text style={styles.addFieldLabel}>Cost Price</Text>
               <TextInput
                 style={[styles.addInput, styles.readOnlyInput]}
@@ -1059,7 +1069,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
               />
             </View>
 
-            <View style={[styles.addFieldWrap, { width: '10%' }]}>
+            <View style={[styles.addFieldWrap, { width: '7%' }]}>
               <Text style={styles.addFieldLabel}>MRP</Text>
               <TextInput
                 style={[styles.addInput, styles.readOnlyInput]}
@@ -1071,7 +1081,7 @@ const AddStockTransferOutScreen = ({ route, navigation }) => {
               />
             </View>
 
-            <View style={[styles.addFieldWrap, { width: '8%' }]}>
+            <View style={[styles.addFieldWrap, { width: '7%' }]}>
               <Text style={styles.addFieldLabel}>
                 Qty <Text style={styles.required}>*</Text>
               </Text>
@@ -1301,8 +1311,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: rS(8),
-    marginTop: rV(8),
-    padding: rS(10),
+    marginTop: rV(3),
+    padding: rS(8),
     backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
     borderWidth: 1,
     borderColor: 'var(--master-border, var(--border-color))',
@@ -1340,7 +1350,7 @@ const styles = StyleSheet.create({
   },
   dateText: { fontSize: 13, color: 'var(--text-color)', fontFamily: Fonts.FigtreeRegular },
   manageButton: {
-    backgroundColor: 'var(--blue)',
+    backgroundColor: 'var(--master-primary, var(--blue))',
     borderRadius: 8,
     height: rV(36),
     paddingHorizontal: rS(16),
@@ -1354,14 +1364,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   tableContainer: {
+    flex: 1,
     marginTop: rV(8),
     backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
     borderRadius: 12,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'var(--border-color)',
-    minHeight: rV(180),
-    maxHeight: rV(360),
+    minHeight: rV(220),
   },
   tableHeader: {
     flexDirection: 'row',
@@ -1380,7 +1390,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
-  tableBody: { flexGrow: 0 },
+  tableBody: { flex: 1 },
   tableRow: {
     minHeight: rV(44),
     flexDirection: 'row',
@@ -1398,14 +1408,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   rowInput: {
-    height: rV(20),
-    minWidth: rS(42),
-    borderColor: 'var(--blue)',
-    borderWidth: 0.5,
+    height: rV(34),
+    minWidth: rS(48),
+    borderColor: 'var(--master-border, var(--border-color))',
+    borderWidth: 1,
     borderRadius: 6,
-    paddingHorizontal: rS(4),
+    paddingHorizontal: rS(6),
     backgroundColor: 'var(--module-field)',
-    fontSize: 15,
+    fontSize: 14,
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeMedium,
     paddingVertical: 0,
@@ -1421,7 +1431,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-end',
-    gap: rS(8),
+    gap: rS(6),
     backgroundColor: 'var(--master-surface, var(--dropdown-bg))',
     borderWidth: 1,
     borderColor: 'var(--master-border, var(--border-color))',
@@ -1430,7 +1440,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: rS(10),
     marginTop: rV(8),
   },
-  addFieldWrap: { marginRight: 0, minWidth: rS(120) },
+  addItemHeading: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    gap: rS(8),
+    paddingBottom: rV(2),
+  },
+  addItemTitle: { color: 'var(--text-color)', fontSize: 15, fontFamily: Fonts.FigtreeSemiBold },
+  addItemHint: { color: 'var(--muted-color)', fontSize: 12, fontFamily: Fonts.FigtreeRegular },
+  addFieldWrap: { marginRight: 0, minWidth: rS(56) },
   addFieldLabel: {
     fontSize: 13,
     color: 'var(--text-color)',
@@ -1492,7 +1512,11 @@ const styles = StyleSheet.create({
   footerBarViewMode: { marginTop: rV(18), minHeight: rV(42), alignItems: 'center' },
   plusButton: {
     flexDirection: 'row',
-    borderColor: 'var(--blue)',
+    width: '9%',
+    minWidth: rS(72),
+    justifyContent: 'center',
+    backgroundColor: 'var(--master-primary, var(--blue))',
+    borderColor: 'var(--master-primary, var(--blue))',
     borderWidth: 1,
     borderRadius: 8,
     height: rV(36),
@@ -1503,7 +1527,7 @@ const styles = StyleSheet.create({
     marginLeft: rS(2),
     fontSize: 14,
     fontFamily: Fonts.FigtreeMedium,
-    color: 'var(--module-link)',
+    color: '#fff',
   },
   footerBar: {
     flexDirection: 'row',
@@ -1521,18 +1545,18 @@ const styles = StyleSheet.create({
   },
   remarksInput: {
     borderWidth: 1,
-    borderColor: 'var(--border-color)',
-    borderRadius: 6,
-    height: rV(30),
+    borderColor: 'var(--master-border, var(--border-color))',
+    borderRadius: 8,
+    height: rV(38),
     paddingHorizontal: rS(10),
-    width: rS(180),
+    width: rS(220),
     color: 'var(--text-color)',
     fontSize: 13,
     fontFamily: Fonts.FigtreeRegular,
   },
   totalsWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: rS(14) },
   save_Draf_save: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: rS(8) },
-  totalItem: { alignItems: 'center', marginHorizontal: 0 },
+  totalItem: { minWidth: rS(96), alignItems: 'center', marginHorizontal: 0, paddingVertical: rV(6), paddingHorizontal: rS(10), borderRadius: 8, backgroundColor: 'var(--module-field)', borderWidth: 1, borderColor: 'var(--master-border, var(--border-color))' },
   totalLabel: {
     color: 'var(--muted-color)',
     fontSize: 10,

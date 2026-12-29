@@ -5,6 +5,7 @@ import { paymentCode } from '../src/dashboard/receiptPrint.js'
 import { readScale, parseScaleWeight } from '../src/dashboard/scale.js'
 import {
   disconnectPrinter,
+  forgetPrinter,
   drawerPulse,
   pairPrinter,
   openAfterSale,
@@ -139,5 +140,37 @@ test('USB printer claims printer-class bulk output and closes after writing', as
   } finally {
     disconnectPrinter()
     delete navigator.usb
+  }
+})
+test('the chosen printer is remembered and reconnected, and jobs are queued', async () => {
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+  }
+  const order = []
+  const port = {
+    getInfo: () => ({ usbVendorId: 1, usbProductId: 2 }),
+    open: async () => order.push('open'),
+    close: async () => order.push('close'),
+    writable: {
+      getWriter: () => ({ write: async () => order.push('write'), releaseLock() {} }),
+    },
+  }
+  Object.defineProperty(navigator, 'serial', {
+    configurable: true,
+    value: { requestPort: async () => port, getPorts: async () => [port] },
+  })
+  try {
+    await pairPrinter('serial', 9600)
+    disconnectPrinter()
+    await Promise.all([sendPrinter(printable('A')), sendPrinter(printable('B'))])
+    assert.deepEqual(order, ['open', 'write', 'close', 'open', 'write', 'close'])
+    forgetPrinter()
+    await assert.rejects(sendPrinter(printable('C')), /Select the receipt printer/)
+  } finally {
+    disconnectPrinter()
+    delete navigator.serial
+    delete globalThis.localStorage
   }
 })

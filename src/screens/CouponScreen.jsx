@@ -7,6 +7,9 @@ import {
   api,
   exportRows,
   postMethod,
+  serialColumn,
+  dateColumn,
+  statusColumn,
   usePromotionList,
 } from './PromotionShared'
 
@@ -28,17 +31,36 @@ export default function CouponScreen() {
   const edit = async (row) => {
     try {
       const r = await postMethod(api.zenxposGetCouponById, { id: row.id })
-      if (r?.success) {
-        setEditing(r.data)
-        setOpen(true)
-      }
+      if (!r?.success) throw Error(r?.message || 'Could not open this coupon')
+      setEditing(r.data)
+      setOpen(true)
     } catch (e) {
       toast.error(e.response?.data?.message || e.message)
     }
   }
+  const columns = [
+    serialColumn(list),
+    {
+      label: 'Coupon Code',
+      text: (r) => r.couponCode || '—',
+      render: (r) => <code className="promotion-code">{r.couponCode || '—'}</code>,
+    },
+    { label: 'Coupon Name', key: 'couponName' },
+    { label: 'Bill Amount', key: 'minAmount' },
+    {
+      label: 'Discount',
+      render: (r) =>
+        Number(r.discountPercentage)
+          ? r.discountPercentage + '%'
+          : r.discountValue || '-',
+    },
+    dateColumn('Expire on'),
+    statusColumn(),
+  ]
   return (
     <>
       <PromotionPage
+        {...list}
         title="Coupons"
         addLabel="New Coupon"
         description="Create or manage coupon offers"
@@ -49,66 +71,41 @@ export default function CouponScreen() {
         setStatus={setStatus}
         extraFilters={
           <>
-            <input
-              aria-label="From date"
-              title="From date"
-              className="retail-input"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-            />
-            <input
-              aria-label="To date"
-              title="To date"
-              className="retail-input"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-            />
+            <label className="promotion-filters__date">
+              From
+              <input
+                aria-label="From date"
+                className="retail-input"
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+            </label>
+            <label className="promotion-filters__date">
+              To
+              <input
+                aria-label="To date"
+                className="retail-input"
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </label>
           </>
         }
         onReset={() => {
           setFromDate('')
           setToDate('')
         }}
-        loading={list.loading}
-        pagination={list.pagination}
-        page={list.page}
-        load={list.load}
         onAdd={() => {
           setEditing(null)
           setOpen(true)
         }}
         onExport={(format) =>
-          exportRows('coupons.csv', list.rows, format, 'Coupons')
+          exportRows('coupons', list.rows, columns, format, 'Coupons')
         }
       >
-        <PromotionTable
-          rows={list.rows}
-          onEdit={edit}
-          columns={[
-            {
-              label: 'S.No',
-              render: (_, i) =>
-                (list.page - 1) * Number(list.pagination.perPage || 10) + i + 1,
-            },
-            { label: 'Coupon Code', key: 'couponCode' },
-            { label: 'Coupon Name', key: 'couponName' },
-            { label: 'Bill Amount', key: 'minAmount' },
-            {
-              label: 'Discount',
-              render: (r) =>
-                Number(r.discountPercentage)
-                  ? `${r.discountPercentage}%`
-                  : r.discountValue || '-',
-            },
-            { label: 'Expire on', key: 'toDate' },
-            {
-              label: 'Status',
-              render: (r) => (Number(r.status) === 1 ? 'Active' : 'In-Active'),
-            },
-          ]}
-        />
+        <PromotionTable rows={list.rows} onEdit={edit} columns={columns} />
       </PromotionPage>
       <AddNewCouponModal
         isVisible={open}

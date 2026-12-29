@@ -57,8 +57,8 @@ export function VariantPicker({ variants, close, select }) {
   )
 }
 
-export function ProductMatches({ rows, select }) {
-  if (!rows.length) return <p className="p-2">No products found</p>
+export function ProductMatches({ rows, select, active }) {
+  if (!rows.length) return <p className="matches-note">No products found</p>
   return rows.map((item, index) => {
     const pack = formatPackSizeWithUnit(item.packSize, item.unitTypeName)
     const hsn = item.hsnCode ?? item.hsn_code ?? item.hsn
@@ -73,6 +73,8 @@ export function ProductMatches({ rows, select }) {
         key={item.productId + '-' + item.variantId}
         className="product-match"
         type="button"
+        data-active={index === active || undefined}
+        ref={index === active ? (node) => node?.scrollIntoView({ block: 'nearest' }) : undefined}
         onClick={() => select(item)}
       >
         <span className="match-info">

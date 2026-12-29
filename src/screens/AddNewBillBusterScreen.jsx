@@ -1,11 +1,11 @@
-import { duplicateProduct } from './discountDraft'
 import { useEffect, useState } from 'react'
 import {
   Field,
   StatusField,
   api,
   postMethod,
-  useProducts,
+  ProductSearch,
+  clampPercent,
 } from './PromotionShared'
 
 const blankRow = () => ({
@@ -36,9 +36,6 @@ export default function AddNewBillBusterScreen({
   const [rows, setRows] = useState([blankRow()])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [query, setQuery] = useState('')
-  const [activeRow, setActiveRow] = useState(0)
-  const { products, searchProducts } = useProducts()
   // Reset the editor whenever the selected bill buster changes.
   useEffect(() => {
     const d = editData
@@ -70,13 +67,9 @@ export default function AddNewBillBusterScreen({
     update(i, 'variantId', p.variantId)
     update(i, 'productFullName', p.productFullName)
     update(i, 'packSize', p.packSize)
-    setQuery('')
-    setActiveRow(-1)
   }
   const remove = async (i) => {
     const row = rows[i]
-    setQuery('')
-    setActiveRow(-1)
     if (row.id) {
       if (!window.confirm('Remove this saved entry immediately?')) return
       try {
@@ -93,25 +86,10 @@ export default function AddNewBillBusterScreen({
   }
   const save = async (e) => {
     e.preventDefault()
-    if (duplicateProduct(rows))
-      return setError('Choose each product variant only once.')
     setError('')
-    if (!name.trim() || !(Number(billAmount) >= 1) || !from || !to || to < from)
-      return setError(
-        'Enter scheme name and bill amount, and choose a valid date range.'
-      )
-    if (
-      !(Number(discount) > 0) &&
-      (!rows.some((r) => r.productId) ||
-        rows.some(
-          (r) =>
-            r.productId &&
-            !(Number(r.freeQty) > 0 || Number(r.discountPercentage) > 0)
-        ))
-    )
-      return setError(
-        'Enter a bill discount or select products with a free quantity or discount.'
-      )
+    // The app leaves the other checks to the server; its date picker enforces this one.
+    if (!from || !to || to <= from)
+      return setError('To Date must be greater than From Date.')
     setBusy(true)
     try {
       const main = Number(discount) > 0
@@ -154,6 +132,7 @@ export default function AddNewBillBusterScreen({
     <section className="retail-panel promotion-editor space-y-6">
       <header className="promotion-editor__header">
         <div>
+          <p className="promotion-editor__eyebrow">PROMOTIONS</p>
           <h2 className="promotion-editor__title">
             {editData ? 'Edit Bill Buster' : 'Create Bill Buster'}
           </h2>
@@ -166,40 +145,32 @@ export default function AddNewBillBusterScreen({
         </button>
       </header>
       <form className="promotion-editor__form" onSubmit={save}>
-        <section className="promotion-card"><div className="promotion-card__heading"><h3>Offer details</h3><p>Set the bill threshold, offer window and availability.</p></div><div className="promotion-fields">
-          <Field label="Scheme Name *" value={name} onChange={setName} />
-          <Field
-            label="Bill Amount *"
-            type="number"
-            min="0"
-            value={billAmount}
-            onChange={setBillAmount}
-          />
-          <Field
-            label="Scheme Discount % (optional)"
-            type="number"
-            min="0"
-            max="100"
-            value={discount}
-            onChange={(v) => setDiscount(String(Math.min(100, Number(v || 0))))}
-          />
-          <Field
-            label="From Date *"
-            type="date"
-            value={from}
-            onChange={setFrom}
-          />
-          <Field label="To Date *" type="date" value={to} onChange={setTo} />
-          <StatusField value={status} onChange={setStatus} />
-        </div></section>
         <section className="promotion-card">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <div className="promotion-card__heading"><h3>Product rewards</h3><p>Choose free items or a product discount when there is no overall scheme discount.</p></div>
-              <p className="text-xs text-[color:var(--muted-color)]">
-                Leave empty when using a scheme discount percentage.
-              </p>
-            </div>
+          <div className="promotion-card__heading"><h3>1. Offer</h3><p>The bill amount that unlocks the reward.</p></div>
+          <div className="promotion-fields">
+            <Field label="Scheme Name *" value={name} onChange={setName} />
+            <Field label="Bill Amount *" type="number" min="0" value={billAmount} onChange={setBillAmount} />
+            <Field
+              label="Scheme Discount % (optional)"
+              type="number"
+              min="0"
+              max="100"
+              value={discount}
+              onChange={(v) => setDiscount(clampPercent(v))}
+            />
+          </div>
+        </section>
+        <section className="promotion-card">
+          <div className="promotion-card__heading"><h3>2. Validity</h3><p>When this offer runs.</p></div>
+          <div className="promotion-fields">
+            <Field label="From Date *" type="date" value={from} onChange={setFrom} />
+            <Field label="To Date *" type="date" min={from} value={to} onChange={setTo} />
+            <StatusField value={status} onChange={setStatus} />
+          </div>
+        </section>
+        <section className="promotion-card">
+          <div className="promotion-section-header">
+            <div className="promotion-card__heading"><h3>3. Product rewards</h3><p>Add free products or item discounts when no scheme discount is set.</p></div>
             {!Number(discount) && (
               <button
                 type="button"
@@ -210,53 +181,30 @@ export default function AddNewBillBusterScreen({
               </button>
             )}
           </div>
+          {Number(discount) > 0 && (
+            <div className="promotion-empty-tier">
+              <span>Scheme discount is set, so product rewards are not needed.</span>
+            </div>
+          )}
           {!Number(discount) &&
             rows.map((r, i) => (
               <div
-                key={i}
-                className="mb-3 grid gap-3 rounded-lg bg-[var(--input-bg)] p-3 md:grid-cols-[2fr_1fr_1fr_auto]"
+                key={r.id || r.productId + '-' + i}
+                className="promotion-reward-row"
               >
-                <label className="relative block space-y-1 text-sm">
-                  <span>Product</span>
-                  <input
-                    className="retail-input w-full"
-                    value={i === activeRow && query ? query : r.productFullName}
-                    placeholder="Search product"
-                    onFocus={() => {
-                      if (activeRow !== i) setQuery('')
-                      setActiveRow(i)
-                    }}
-                    onChange={(e) => {
-                      setActiveRow(i)
-                      update(i, 'productId', null)
-                      update(i, 'variantId', null)
-                      update(i, 'productFullName', '')
-                      update(i, 'packSize', '')
-                      setQuery(e.target.value)
-                      if (e.target.value.length > 1)
-                        searchProducts(e.target.value)
-                    }}
-                  />
-                  {i === activeRow && query && (
-                    <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-[var(--panel-bg)] shadow">
-                      {products.map((p) => (
-                        <button
-                          type="button"
-                          key={`${p.productId}-${p.variantId}`}
-                          className="block w-full p-2 text-left text-xs hover:bg-[var(--table-hover)]"
-                          onClick={() => choose(i, p)}
-                        >
-                          {p.productFullName} · {p.packSize}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </label>
+                <ProductSearch
+                  label="Product"
+                  name={r.productFullName}
+                  meta={r.packSize}
+                  onChoose={(p) => choose(i, p)}
+                  onClear={() => choose(i, { productId: null, variantId: null, productFullName: '', packSize: '' })}
+                />
                 <Field
                   label="Free Qty"
                   type="number"
                   min="0"
                   value={r.freeQty}
+                  disabled={Number(r.discountPercentage) > 0 && !(Number(r.freeQty) > 0)}
                   onChange={(v) => update(i, 'freeQty', v)}
                 />
                 <Field
@@ -265,10 +213,11 @@ export default function AddNewBillBusterScreen({
                   min="0"
                   max="100"
                   value={r.discountPercentage}
-                  onChange={(v) => update(i, 'discountPercentage', v)}
+                  disabled={Number(r.freeQty) > 0 && !(Number(r.discountPercentage) > 0)}
+                  onChange={(v) => update(i, 'discountPercentage', clampPercent(v))}
                 />
                 <button
-                  className="retail-button self-end"
+                  className="retail-button promotion-row-action"
                   type="button"
                   onClick={() => remove(i)}
                 >

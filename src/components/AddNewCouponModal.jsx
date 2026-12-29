@@ -4,6 +4,7 @@ import {
   Modal,
   StatusField,
   api,
+  clampPercent,
   getMethod,
   postMethod,
 } from '../screens/PromotionShared'
@@ -100,18 +101,8 @@ export default function AddNewCouponModal({
       return setError(
         'Fill all required fields and enter either a discount percentage or amount.'
       )
-    if (
-      [form.discountPercentage, form.discountValue].filter(
-        (v) => Number(v) >= 1
-      ).length !== 1 ||
-      Number(form.discountPercentage) > 100 ||
-      [form.discountPercentage, form.discountValue].filter(Number).length !== 1
-    )
-      return setError(
-        'Enter either a percentage (1–100) or a discount amount of at least 1.'
-      )
-    if (form.toDate < form.fromDate)
-      return setError('To Date cannot be earlier than From Date.')
+    if (form.toDate <= form.fromDate)
+      return setError('To Date must be greater than From Date.')
     setBusy(true)
     try {
       const payload = {
@@ -152,53 +143,42 @@ export default function AddNewCouponModal({
       wide
     >
       <form onSubmit={save} className="promotion-editor__form promotion-coupon-form">
-        <section className="promotion-card"><div className="promotion-card__heading"><h3>Coupon details</h3><p>Set the code, discount, redemption rules and valid dates.</p></div><div className="promotion-fields">
-          <Field
-            label="Coupon Name *"
-            value={form.couponName}
-            onChange={(v) => set('couponName', v)}
-          />
-          <Field
-            label="Coupon Code *"
-            value={form.couponCode}
-            onChange={(v) => set('couponCode', v)}
-          />
+        <section className="promotion-card">
+          <div className="promotion-card__heading"><h3>1. Coupon</h3><p>Name shown to staff and the code the customer gives.</p></div>
+          <div className="promotion-fields">
+          <Field label="Coupon Name *" value={form.couponName} onChange={(v) => set('couponName', v)} />
+          <Field label="Coupon Code *" value={form.couponCode} onChange={(v) => set('couponCode', v)} />
+          <StatusField value={form.status} onChange={(v) => set('status', v)} />
+          </div>
+        </section>
+        <section className="promotion-card">
+          <div className="promotion-card__heading"><h3>2. Discount</h3><p>Fill either a percentage or an amount.</p></div>
+          <div className="promotion-fields">
           <Field
             label="Discount %"
             type="number"
             min="0"
             max="100"
+            disabled={Boolean(form.discountValue) && !form.discountPercentage}
             value={form.discountPercentage}
-            onChange={(v) =>
-              set('discountPercentage', v ? '' + Math.min(100, Number(v)) : '')
-            }
+            onChange={(v) => set('discountPercentage', clampPercent(v))}
           />
           <Field
-            label="Discount Value"
+            label="Discount Value (₹)"
             type="number"
             min="0"
+            disabled={Boolean(form.discountPercentage) && !form.discountValue}
             value={form.discountValue}
             onChange={(v) => set('discountValue', v)}
           />
-          <Field
-            label="From Date *"
-            type="date"
-            value={form.fromDate}
-            onChange={(v) => set('fromDate', v)}
-          />
-          <Field
-            label="To Date *"
-            type="date"
-            value={form.toDate}
-            onChange={(v) => set('toDate', v)}
-          />
-          <Field
-            label="Minimum Amount *"
-            type="number"
-            min="0"
-            value={form.minAmount}
-            onChange={(v) => set('minAmount', v)}
-          />
+          <Field label="Minimum Amount *" type="number" min="0" value={form.minAmount} onChange={(v) => set('minAmount', v)} />
+          </div>
+        </section>
+        <section className="promotion-card">
+          <div className="promotion-card__heading"><h3>3. Validity and usage</h3><p>When it can be used and how often.</p></div>
+          <div className="promotion-fields">
+          <Field label="From Date *" type="date" value={form.fromDate} onChange={(v) => set('fromDate', v)} />
+          <Field label="To Date *" type="date" min={form.fromDate} value={form.toDate} onChange={(v) => set('toDate', v)} />
           <label className="block space-y-1 text-sm">
             <span className="font-medium">Usage Type *</span>
             <select
@@ -227,8 +207,8 @@ export default function AddNewCouponModal({
             </select>
           </label>
           <Field label="Lock Days" value={lock} onChange={() => {}} readOnly />
-          <StatusField value={form.status} onChange={(v) => set('status', v)} />
-        </div></section>
+          </div>
+        </section>
         {error && <p className="promotion-error" role="alert">{error}</p>}
         <div className="promotion-editor__actions">
           <button type="button" className="retail-button" onClick={onClose}>

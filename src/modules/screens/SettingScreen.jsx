@@ -61,31 +61,52 @@ const BILL_FORMAT_LABELS = {
   BF011: '3" Bill without Tax',
 };
 
-// ── Reusable billing sub-section heading (icon + unique accent) ──
-const BillingSectionHeading = ({ icon, color, title, right }) => (
-  <View style={styles.billingSectionHeadingRow}>
-    <View style={styles.billingSectionHeadingLeft}>
-      <View style={[styles.sectionIconWrap, { backgroundColor: 'var(--module-selected)' }]}>
-        <MaterialCommunityIcons
-          name={icon}
-          size={14}
-          color={color}
-        />
-      </View>
-      <Text style={[styles.billingSectionHeadingText, { color }]}>{title}</Text>
-      <View style={[styles.billingSectionAccent, { backgroundColor: color }]} />
-    </View>
-    {right || null}
+const SettingInput = ({ style, ...inputProps }) => (
+  <View style={[styles.input, style]}>
+    <TextInput {...inputProps} style={styles.inputText} />
   </View>
 );
 
-const SettingInput = ({ icon = 'text-box-outline', style, ...inputProps }) => (
-  <View style={[styles.input, style]}>
-    <View style={styles.inputIcon}>
-      <MaterialCommunityIcons name={icon} size={14} color="#FFFFFF" />
+const PanelHeader = ({ title, description, right }) => (
+  <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+    <div className="min-w-0">
+      <h2 className="text-base font-semibold text-(--text-color)">{title}</h2>
+      {description ? <p className="mt-0.5 text-[13px] text-(--muted-color)">{description}</p> : null}
+    </div>
+    {right}
+  </div>
+);
+
+const SettingsCard = ({ icon, title, right, children }) => (
+  <section className="min-w-0 rounded-lg border border-(--border-color) bg-(--dropdown-bg) p-4">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-(--text-color)">
+        <MaterialCommunityIcons name={icon} size={17} color="var(--module-link)" />
+        {title}
+      </h3>
+      {right}
+    </div>
+    <div className="flex flex-col gap-3">{children}</div>
+  </section>
+);
+
+const Field = ({ label, children }) => (
+  <div className="min-w-0">
+    <Text style={styles.label}>{label}</Text>
+    {children}
+  </div>
+);
+
+const FieldRow = ({ children }) => (
+  <div className="grid grid-cols-1 gap-3 @[380px]:grid-cols-2">{children}</div>
+);
+
+const Switch = ({ label, value, disabled, onPress }) => (
+  <TouchableOpacity accessibilityRole="switch" aria-label={label} aria-checked={value} disabled={disabled} onPress={onPress}>
+    <View style={[styles.switchOuter, value && styles.switchActive, disabled && styles.disabledButton]}>
+      <View style={[styles.switchInner, { alignSelf: value ? 'flex-end' : 'flex-start' }]} />
     </View>
-    <TextInput {...inputProps} style={styles.inputText} />
-  </View>
+  </TouchableOpacity>
 );
 
 const SaveButtonContent = () => (
@@ -95,11 +116,8 @@ const SaveButtonContent = () => (
   </View>
 );
 
-const SettingDropdown = ({ icon, wrapperStyle, style, ...dropdownProps }) => (
+const SettingDropdown = ({ wrapperStyle, style, ...dropdownProps }) => (
   <View style={[styles.settingDropdownContainer, wrapperStyle]}>
-    <View style={styles.settingDropdownIcon}>
-      <MaterialCommunityIcons name={icon} size={14} color="#FFFFFF" />
-    </View>
     <Dropdown
       {...dropdownProps}
       style={[styles.settingDropdown, style]}
@@ -135,7 +153,7 @@ export default function SettingScreen() {
   const MENU = [
     { id: 'hardware', title: 'Hardware Settings', icon: 'printer' },
     { id: 'integrations', title: 'Payment Integrations', icon: 'credit-card-outline' },
-    { id: 'billing', title: 'Billing/Tax', icon: 'receipt' },
+    { id: 'billing', title: 'Billing/Tax', icon: 'receipt-text-outline' },
     { id: 'billColumns', title: 'Bill Cols. Display', icon: 'view-column' },
     { id: 'billingView', title: 'Billing View', icon: 'view-dashboard-outline' },
     // { id: 'kot', title: 'KOT Settings' },
@@ -145,7 +163,7 @@ export default function SettingScreen() {
   ];
 
   const [selectedMenu, setSelectedMenu] = useState(navigation.route?.params?.section==='hotKeys'?'hotKeys':'hardware');
-  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(0);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(5);
   const [customTimeoutText, setCustomTimeoutText] = useState('');
   const [integrations, setIntegrations] = useState([]);
   const [integrationNote, setIntegrationNote] = useState('');
@@ -164,6 +182,7 @@ export default function SettingScreen() {
   const [pagination, setPagination] = useState({});
   const [currentPage, setCurrentPage] = useState(1);
   const [billingDirty, setBillingDirty] = useState(false);
+  const [hardwareDirty, setHardwareDirty] = useState(false);
   const [billingData, setBillingData] = useState({
     billPrefix: '',
     billCaption: '',
@@ -220,7 +239,7 @@ export default function SettingScreen() {
   useEffect(() => {
     AsyncStorage.getItem(SESSION_TIMEOUT_STORAGE_KEY)
       .then(value => {
-        const minutes = value === null ? 0 : Number(value);
+        const minutes = value === null ? 5 : Number(value);
         const validMinutes = Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440
           ? minutes
           : 5;
@@ -598,7 +617,7 @@ export default function SettingScreen() {
           openDrawerAfterSale: response.data?.openDrawerAfterSale ?? 1,
         };
         setHardwareData(sanitizedData);
-
+        setHardwareDirty(false);
       }
     } catch (e) {
       console.log("Hardware Fetch Error:", e);
@@ -609,13 +628,24 @@ export default function SettingScreen() {
 
   const updateHardwareField = (key, value) => {
     setHardwareData(prev => ({ ...prev, [key]: value }));
+    setHardwareDirty(true);
+  };
+
+  const selectMenu = id => {
+    if (id === selectedMenu) return;
+    const unsaved = (selectedMenu === 'hardware' && hardwareDirty) || (selectedMenu === 'billing' && billingDirty);
+    if (unsaved && !window.confirm('You have unsaved changes. Leave without saving?')) return;
+    setHardwareDirty(false);
+    setBillingDirty(false);
+    setSelectedMenu(id);
   };
 
   const getIntegrations = async () => {
     try {
       setLoading(true);
       const response = await getMethod(ApiServices.zenxposIntegrations);
-      setIntegrations(response?.data ?? []);
+      // Payment Integrations lists payment gateways only (Invoice Vision lives in Purchase → GRN).
+      setIntegrations((response?.data ?? []).filter(item => !item.category || item.category === 'payment_gateway'));
     } catch (e) {
       Toast.show({ type: 'error', text1: 'Unable to load integrations', text2: e?.response?.data?.errors ?? e.message });
     } finally { setLoading(false); }
@@ -820,10 +850,11 @@ export default function SettingScreen() {
       setLoading(true);
       const response = await postMethod(ApiServices.zenxposAddHardwareSettings, hardwareData);
       if (response.success) {
+        setHardwareDirty(false);
         Toast.show({ type: 'success', text1: 'Success', text2: response.message });
       }
     } catch (e) {
-      console.log("Hardware Save Error:", e);
+      Toast.show({type:'error',text1:'Settings request failed',text2:e.response?.data?.message||e.message})
     } finally {
       setLoading(false);
     }
@@ -874,25 +905,27 @@ export default function SettingScreen() {
     <SafeAreaView style={styles.container}>
       <CustomHeader />
       <div className="@container/settings flex min-h-0 flex-1 bg-(--module-field) p-2">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 @[780px]/settings:flex-row">
-          <nav aria-label="Settings" className="flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-(--dropdown-bg) p-1.5 [scrollbar-width:thin] @[780px]/settings:w-[205px] @[780px]/settings:flex-col @[780px]/settings:overflow-y-auto">
-            <h2 className="hidden items-center justify-center gap-2 border-b border-(--border-color) pb-2 pt-1 text-sm font-semibold text-(--text-color) @[780px]/settings:flex">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+          <header className="shrink-0 rounded-lg bg-(--dropdown-bg) px-3 pt-2">
+            <h1 className="flex items-center gap-2 py-1 text-[15px] font-semibold text-(--text-color)">
               <GreySettingIcon /> Settings
-            </h2>
-            {MENU.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={selectedMenu === item.id}
-                onClick={() => setSelectedMenu(item.id)}
-                className="flex min-h-9 shrink-0 items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] text-(--text-color) hover:bg-(--table-hover) aria-pressed:bg-(--module-selected) aria-pressed:font-semibold aria-pressed:text-(--module-link)"
-              >
-                <MaterialCommunityIcons name={item.icon} size={17} color="currentColor" />
-                <span>{item.title}</span>
-              </button>
-            ))}
-          </nav>
-          <section data-settings-panel={selectedMenu} className="@container [&_.mdi]:inline-flex [&_.mdi]:shrink-0 [&_.mdi]:items-center [&_.mdi]:justify-center [&_select]:h-8! [&_select]:min-h-0! [&_select]:py-0! [&_select]:px-1! flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-lg bg-(--dropdown-bg) p-2 text-(--text-color) @[560px]/settings:p-3">
+            </h1>
+            <nav aria-label="Settings" className="flex gap-1 overflow-x-auto [scrollbar-width:thin] [&_.mdi]:inline-flex">
+              {MENU.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selectedMenu === item.id}
+                  onClick={() => selectMenu(item.id)}
+                  className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-[3px] border-transparent px-3 text-[13px] text-(--text-color) hover:bg-(--table-hover) aria-pressed:border-(--blue) aria-pressed:font-semibold aria-pressed:text-(--module-link)"
+                >
+                  <MaterialCommunityIcons name={item.icon} size={16} color="currentColor" />
+                  <span>{item.title}</span>
+                </button>
+              ))}
+            </nav>
+          </header>
+          <section data-settings-panel={selectedMenu} className="@container [&_.mdi]:inline-flex [&_.mdi]:shrink-0 [&_.mdi]:items-center [&_.mdi]:justify-center [&_select]:h-8! [&_select]:min-h-0! [&_select]:py-0! [&_select]:px-1! flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-lg bg-(--dropdown-bg) p-2 text-(--text-color) @[560px]/settings:p-4">
           {selectedMenu === 'sessionTimeout' && (
             <KeyboardAwareScrollView
               enableOnAndroid
@@ -901,10 +934,9 @@ export default function SettingScreen() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: rV(24), paddingRight: rS(3) }}
             >
-              <Text style={styles.sectionTitle}>SESSION TIMEOUT</Text>
-              <Text style={styles.sessionTimeoutDescription}>
-                Sign out automatically after the selected period without activity. Choose 0 min to keep the session signed in, or enter a custom duration from 1 to 1440 minutes.
-              </Text>
+              <PanelHeader title="Session Timeout" description="Sign out automatically after the selected period without activity. Choose 0 min to keep the session signed in, or enter a custom duration from 1 to 1440 minutes." />
+              <div className="max-w-[720px]">
+              <SettingsCard icon="timer-outline" title="Auto sign out">
               <View style={styles.sessionTimeoutOptions}>
                 {SESSION_TIMEOUT_OPTIONS.map(minutes => {
                   const selected = sessionTimeoutMinutes === minutes;
@@ -977,215 +1009,125 @@ export default function SettingScreen() {
                   After the timeout, choose Sign in again to come back to the same screen, or Log out.
                 </Text>
               </View>
+              </SettingsCard>
+              </div>
             </KeyboardAwareScrollView>
           )}
           {selectedMenu === 'integrations' && (
             <ScrollView contentContainerStyle={{ paddingBottom: rV(30), paddingRight: rS(3) }}>
-              <Text style={styles.sectionTitle}>PAYMENT INTEGRATIONS</Text>
-              <Text style={{ color: 'var(--muted-color)', marginBottom: rV(12), fontFamily: Fonts.FigtreeRegular }}>Select a gateway to request activation. ZenxPOS technical support will configure the tenant credentials securely.</Text>
-              <SettingInput icon="pencil-outline" style={{ marginBottom: rV(12) }} placeholder="Optional request notes" placeholderTextColor='var(--muted-color)' value={integrationNote} onChangeText={setIntegrationNote} />
+              <PanelHeader title="Payment Integrations" description="Select a gateway to request activation. ZenxPOS technical support will configure the tenant credentials securely." />
+              <SettingInput style={{ marginBottom: rV(12) }} placeholder="Optional request notes" placeholderTextColor='var(--muted-color)' value={integrationNote} onChangeText={setIntegrationNote} />
+              <div className="grid max-w-[1200px] grid-cols-1 gap-3 @[640px]:grid-cols-2 @[980px]:grid-cols-3">
               {loading && integrations.length === 0 ? <ActivityIndicator color='var(--module-link)' /> : integrations.map(item => {
                 const configured = item.integrationStatus === 'active';
                 const pending = item.requestStatus === 'requested' || item.requestStatus === 'in_review';
-                return <div key={item.code} className="mb-2 flex flex-col items-start gap-3 rounded-lg border border-(--border-color) p-3 wrap-anywhere @[460px]:flex-row @[460px]:items-center">
-                  <View style={{ flexGrow: 1, flexShrink: 1 }}><Text style={{ fontSize: 16, color: 'var(--text-color)', fontFamily: Fonts.FigtreeBold }}>{item.name}</Text><Text style={{ color: 'var(--muted-color)', marginTop: 4, fontFamily: Fonts.FigtreeRegular }}>{item.description}</Text><Text style={{ color: configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : 'var(--muted-color)', marginTop: 7, textTransform: 'capitalize', fontFamily: Fonts.FigtreeMedium }}>{configured ? `Active · ${item.environment}` : item.requestStatus?.replace('_', ' ') ?? 'Available'}</Text>{item.adminNotes ? <Text style={{ color: 'var(--module-warning)', marginTop: 4 }}>{item.adminNotes}</Text> : null}</View>
-                  <TouchableOpacity disabled={configured || pending || loading} onPress={() => requestIntegration(item.code)} style={{ backgroundColor: configured ? 'var(--module-success-bg)' : pending ? 'var(--module-warning-bg)' : 'var(--blue)', borderRadius: 6, paddingVertical: rV(7), paddingHorizontal: rS(12), opacity: loading ? 0.6 : 1, flexDirection: 'row', alignItems: 'center', gap: rS(5) }}>
-                    <MaterialCommunityIcons name={configured ? 'check-circle-outline' : pending ? 'clock-outline' : 'send-outline'} size={14} color={configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : '#FFFFFF'} />
-                    <Text style={{ color: configured ? 'var(--module-success)' : pending ? 'var(--module-warning)' : '#FFF', fontFamily: Fonts.FigtreeBold }}>{configured ? 'Enabled' : pending ? 'Requested' : 'Request'}</Text>
-                  </TouchableOpacity>
-                </div>;
+                return <article key={item.code} className="flex min-w-0 flex-col gap-3 rounded-lg border border-(--border-color) p-4 wrap-anywhere">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-[15px] font-semibold text-(--text-color)">{item.name}</h3>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium capitalize ${configured ? 'bg-(--module-success-bg) text-(--module-success)' : pending ? 'bg-(--module-warning-bg) text-(--module-warning)' : 'bg-(--module-field) text-(--muted-color)'}`}>
+                      {configured ? `Active · ${item.environment}` : item.requestStatus?.replace('_', ' ') ?? 'Available'}
+                    </span>
+                  </div>
+                  <p className="flex-1 text-[13px] text-(--muted-color)">{item.description}</p>
+                  {item.adminNotes ? <p className="text-[13px] text-(--module-warning)">{item.adminNotes}</p> : null}
+                  <button type="button" disabled={configured || pending || loading} onClick={() => requestIntegration(item.code)} className={`flex min-h-9 items-center justify-center gap-2 rounded-md text-[13px] font-semibold disabled:cursor-not-allowed ${configured ? 'bg-(--module-success-bg) text-(--module-success)' : pending ? 'bg-(--module-warning-bg) text-(--module-warning)' : 'bg-(--blue) text-white disabled:opacity-60'}`}>
+                    <MaterialCommunityIcons name={configured ? 'check-circle-outline' : pending ? 'clock-outline' : 'send-outline'} size={14} color="currentColor" />
+                    {configured ? 'Enabled' : pending ? 'Requested' : 'Request'}
+                  </button>
+                </article>;
               })}
+              </div>
             </ScrollView>
           )}
           {selectedMenu === 'hardware' && (
-            <KeyboardAvoidingView
-              style={{ flex: 1 }}
-              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            >
-              <ScrollView
-                style={{ flex: 1 }}
-                contentContainerStyle={{
-                  flexGrow: 1,
-                  paddingBottom: rV(80),
-                  paddingRight: rS(3),
-                }}
-                showsVerticalScrollIndicator={true}
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled={true}
-              >
-                <Text style={styles.sectionTitle}>HARDWARE SETTINGS</Text>
-                <Text style={{color:'var(--text-color)'}}>Select a printer below for direct tests, or use the browser print dialog.</Text>
-                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Printer Bluetooth Address / USB ID</Text>
-                    <SettingInput
-                      icon="bluetooth"
-                      style={null}
-                      placeholder='e.g. 00:11:22:AA:BB:CC'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.printerPath}
-                      onChangeText={(val) => updateHardwareField('printerPath', val)}
-
-                    />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Network Path</Text>
-                    <SettingInput
-                      icon="lan-connect"
-                      style={null}
-                      placeholder='Enter Network Path'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.networkPath}
-                      onChangeText={(val) => updateHardwareField('networkPath', val)}
-                    />
-                  </View>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <PanelHeader title="Hardware Settings" description="Set up your printer, barcode, weighing machine and cash drawer." />
+              <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+                {/* Choosing the actual device comes first; the saved settings follow. */}
+                <div className="mb-3 max-w-[1200px]">
+                  <Diagnostics settings={hardwareData}/>
                 </div>
+                <div className="grid max-w-[1200px] grid-cols-1 gap-3 @[760px]:grid-cols-2">
+                  <SettingsCard icon="printer-outline" title="Receipt Printer">
+                    <Field label="Bluetooth Address / USB ID">
+                      <SettingInput placeholder="e.g. 00:11:22:AA:BB:CC" placeholderTextColor="var(--muted-color)" value={hardwareData.printerPath} onChangeText={val => updateHardwareField('printerPath', val)} />
+                    </Field>
+                    <Field label="Network Path">
+                      <SettingInput placeholder="Enter network path" placeholderTextColor="var(--muted-color)" value={hardwareData.networkPath} onChangeText={val => updateHardwareField('networkPath', val)} />
+                    </Field>
+                    <FieldRow>
+                      <Field label="Print Mode">
+                        <SettingDropdown data={PRINT_MODES} labelField="label" valueField="value" value={hardwareData.printMode} onChange={item => updateHardwareField('printMode', item.value)} placeholder="Select print mode" />
+                      </Field>
+                      <Field label="Paper Width">
+                        <SettingDropdown data={PAPER_WIDTHS} labelField="label" valueField="value" value={hardwareData.paperWidth} onChange={item => updateHardwareField('paperWidth', item.value)} placeholder="Select paper width" />
+                      </Field>
+                    </FieldRow>
+                    <div className="flex">
+                      <TouchableOpacity style={styles.testButton} onPress={runHardwareTest}><OutlineButtonContent icon="printer-outline" label="Print Test Page" /></TouchableOpacity>
+                    </div>
+                  </SettingsCard>
 
-                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Receipt Print Mode</Text>
-                    <SettingDropdown icon="printer-outline"  wrapperStyle={null} data={PRINT_MODES} labelField="label" valueField="value" value={hardwareData.printMode} onChange={item => updateHardwareField('printMode', item.value)} placeholder="Select print mode" />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Thermal Paper Width</Text>
-                    <SettingDropdown icon="ruler"  wrapperStyle={null} data={PAPER_WIDTHS} labelField="label" valueField="value" value={hardwareData.paperWidth} onChange={item => updateHardwareField('paperWidth', item.value)} placeholder="Select paper width" />
-                  </View>
+                  <SettingsCard icon="barcode-scan" title="Barcode Printer">
+                    <Field label="Barcode Path">
+                      <SettingInput placeholder="Enter barcode path" placeholderTextColor="var(--muted-color)" value={hardwareData.barcodePath} onChangeText={val => updateHardwareField('barcodePath', val)} />
+                    </Field>
+                    <Field label="Printer Name">
+                      <SettingInput placeholder="Barcode printer name" placeholderTextColor="var(--muted-color)" value={hardwareData.barcodePrinterName} onChangeText={val => updateHardwareField('barcodePrinterName', val)} />
+                    </Field>
+                    <Field label="Port">
+                      <SettingInput placeholder="Enter barcode port" placeholderTextColor="var(--muted-color)" value={hardwareData.barcodePort} onChangeText={val => updateHardwareField('barcodePort', val)} />
+                    </Field>
+                  </SettingsCard>
+
+                  <SettingsCard icon="scale" title="Weighing Machine">
+                    <FieldRow>
+                      <Field label="Brand">
+                        <SettingInput placeholder="Enter brand" placeholderTextColor="var(--muted-color)" value={hardwareData.weighingMachineBrand} onChangeText={val => updateHardwareField('weighingMachineBrand', val)} />
+                      </Field>
+                      <Field label="USB Port ID">
+                        <SettingInput style={styles.disabledHardwareField} placeholder="e.g. 1a86:7523" placeholderTextColor="var(--muted-color)" value={hardwareData.weighingMachinePort} editable={false} />
+                      </Field>
+                      <Field label="Baud Rate">
+                        <SettingDropdown data={BAUD_RATES} labelField="label" valueField="value" value={hardwareData.weighingBaudRate} onChange={item => updateHardwareField('weighingBaudRate', item.value)} />
+                      </Field>
+                      <Field label="Data Bits">
+                        <SettingDropdown data={DATA_BITS} labelField="label" valueField="value" value={hardwareData.weighingDataBits} onChange={item => updateHardwareField('weighingDataBits', item.value)} />
+                      </Field>
+                      <Field label="Stop Bits">
+                        <SettingDropdown data={STOP_BITS} labelField="label" valueField="value" value={hardwareData.weighingStopBits} onChange={item => updateHardwareField('weighingStopBits', item.value)} />
+                      </Field>
+                      <Field label="Parity">
+                        <SettingDropdown data={PARITIES} labelField="label" valueField="value" value={hardwareData.weighingParity} onChange={item => updateHardwareField('weighingParity', item.value)} />
+                      </Field>
+                    </FieldRow>
+                  </SettingsCard>
+
+                  <SettingsCard
+                    icon="cash-register"
+                    title="Cash Drawer"
+                    right={<Switch label="Cash drawer" value={hardwareData.cashDrawer === 1} onPress={() => updateHardwareField('cashDrawer', hardwareData.cashDrawer === 1 ? 0 : 1)} />}
+                  >
+                    <Field label="Drawer Connector">
+                      <SettingDropdown disable={hardwareData.cashDrawer !== 1} wrapperStyle={hardwareData.cashDrawer !== 1 && styles.disabledHardwareField} data={DRAWER_PINS} labelField="label" valueField="value" value={hardwareData.cashDrawerPin} onChange={item => updateHardwareField('cashDrawerPin', item.value)} />
+                    </Field>
+                    <div className="flex items-center justify-between gap-3">
+                      <Text style={[styles.label, { marginBottom: 0 }]}>Open after completed sale</Text>
+                      <Switch label="Open after completed sale" disabled={hardwareData.cashDrawer !== 1} value={hardwareData.cashDrawer === 1 && hardwareData.openDrawerAfterSale === 1} onPress={() => updateHardwareField('openDrawerAfterSale', hardwareData.openDrawerAfterSale === 1 ? 0 : 1)} />
+                    </div>
+                    {hardwareData.cashDrawer !== 1 && (
+                      <p className="text-xs text-(--muted-color)">Turn on Cash Drawer to change these options.</p>
+                    )}
+                  </SettingsCard>
                 </div>
-                <View style={[styles.divider, { marginBottom: rV(10), borderBottomColor: 'var(--border-color)', borderBottomWidth: 0.5 }]} />
-
-                {/* Barcode Section */}
-                <Text style={[styles.sectionTitle, { fontSize: 16 }]}>BARCODE</Text>
-                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Barcode Path</Text>
-                    <SettingInput
-                      icon="barcode-scan"
-                      style={null}
-                      placeholder='Enter Barcode Path'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.barcodePath}
-                      onChangeText={(val) => updateHardwareField('barcodePath', val)}
-
-                    />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Barcode Printer Name</Text>
-                    <SettingInput
-                      icon="printer"
-                      style={null}
-                      placeholder='Barcode Printer Name'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.barcodePrinterName}
-                      onChangeText={(val) => updateHardwareField('barcodePrinterName', val)}
-
-                    />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Barcode Port</Text>
-                    <SettingInput
-                      icon="ethernet"
-                      style={null}
-                      placeholder='Enter Barcode Port'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.barcodePort}
-                      onChangeText={(val) => updateHardwareField('barcodePort', val)}
-
-                    />
-                  </View>
-                </div>
-
-                <View style={[styles.divider, { marginBottom: rV(10), borderBottomColor: 'var(--border-color)', borderBottomWidth: 0.5 }]} />
-
-                {/* Weighing Machine Section */}
-                <Text style={[styles.sectionTitle, { fontSize: 16 }]}>WEIGHING MACHINE</Text>
-                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Brand </Text>
-                    <SettingInput
-                      icon="scale"
-                      style={null}
-                      placeholder='Enter Brand'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.weighingMachineBrand}
-                      onChangeText={(val) => updateHardwareField('weighingMachineBrand', val)}
-
-                    />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>USB Port ID</Text>
-                    <SettingInput
-                      icon="usb"
-                      style={styles.disabledHardwareField}
-                      placeholder='e.g. 1a86:7523'
-                      placeholderTextColor={'var(--muted-color)'}
-                      value={hardwareData.weighingMachinePort}
-                      onChangeText={(val) => updateHardwareField('weighingMachinePort', val)}
-                      editable={false}
-                    />
-                  </View>
-                </div>
-
-                <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] items-end gap-2">
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Baud Rate</Text>
-                    <SettingDropdown icon="speedometer"  wrapperStyle={null} data={BAUD_RATES} labelField="label" valueField="value" value={hardwareData.weighingBaudRate} onChange={item => updateHardwareField('weighingBaudRate', item.value)} />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Data Bits</Text>
-                    <SettingDropdown icon="numeric"  wrapperStyle={null} data={DATA_BITS} labelField="label" valueField="value" value={hardwareData.weighingDataBits} onChange={item => updateHardwareField('weighingDataBits', item.value)} />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Stop Bits</Text>
-                    <SettingDropdown icon="numeric"  wrapperStyle={null} data={STOP_BITS} labelField="label" valueField="value" value={hardwareData.weighingStopBits} onChange={item => updateHardwareField('weighingStopBits', item.value)} />
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Parity</Text>
-                    <SettingDropdown icon="swap-horizontal"  wrapperStyle={null} data={PARITIES} labelField="label" valueField="value" value={hardwareData.weighingParity} onChange={item => updateHardwareField('weighingParity', item.value)} />
-                  </View>
-                </div>
-
-                <View style={[styles.divider, { marginBottom: rV(10), borderBottomColor: 'var(--border-color)', borderBottomWidth: 0.5 }]} />
-
-                {/* Cash Drawer */}
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-2">
-                  <Text style={[styles.label, { marginBottom: 0 }]}>Cash Drawer</Text>
-                  <TouchableOpacity  onPress={() => updateHardwareField('cashDrawer', hardwareData.cashDrawer === 1 ? 0 : 1)}>
-                    <View style={[styles.switchOuter, hardwareData.cashDrawer === 1 && styles.switchActive]}>
-                      <View style={[styles.switchInner, { alignSelf: hardwareData.cashDrawer === 1 ? 'flex-end' : 'flex-start' }]} />
-                    </View>
-                  </TouchableOpacity>
-                  </div>
-                  <View style={[styles.inputGroup, { minWidth: 150, maxWidth: 180 }]}>
-                    <Text style={styles.label}>Drawer Connector</Text>
-                    <SettingDropdown icon="cash-register" disable={hardwareData.cashDrawer !== 1} wrapperStyle={(hardwareData.cashDrawer !== 1) && styles.disabledHardwareField} data={DRAWER_PINS} labelField="label" valueField="value" value={hardwareData.cashDrawerPin} onChange={item => updateHardwareField('cashDrawerPin', item.value)} />
-                  </View>
-                  <div className="flex items-center gap-2">
-                  <Text style={[styles.label, { marginBottom: 0 }]}>Open after completed sale</Text>
-                  <TouchableOpacity disabled={hardwareData.cashDrawer !== 1} onPress={() => updateHardwareField('openDrawerAfterSale', hardwareData.openDrawerAfterSale === 1 ? 0 : 1)}>
-                    <View style={[styles.switchOuter, hardwareData.openDrawerAfterSale === 1 && hardwareData.cashDrawer === 1 && styles.switchActive]}>
-                      <View style={[styles.switchInner, { alignSelf: hardwareData.openDrawerAfterSale === 1 ? 'flex-end' : 'flex-start' }]} />
-                    </View>
-                  </TouchableOpacity>
-                  </div>
-                </div>
-
-                <div className="my-2 flex flex-wrap items-center gap-2">
-                  <Text style={styles.testTitle}>DEVICE DIAGNOSTICS</Text>
-                  <TouchableOpacity  style={[styles.testButton, null]} onPress={() => runHardwareTest('printer')}><OutlineButtonContent icon="printer-outline" label="Print Test Page" /></TouchableOpacity>
-
-
-                </div>
-                <Diagnostics settings={hardwareData}/>
-
-                <TouchableOpacity
-                  style={styles.updateButton}
-                  onPress={saveHardwareSettings}
-                >
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-(--border-color) pt-2">
+                <Text style={styles.footerHint}>{hardwareDirty ? 'You have unsaved changes.' : 'No unsaved changes.'}</Text>
+                <TouchableOpacity style={[styles.updateButton, { marginTop: 0 }, loading && { opacity: 0.5 }]} onPress={saveHardwareSettings} disabled={loading}>
                   <SaveButtonContent />
                 </TouchableOpacity>
-              </ScrollView>
-            </KeyboardAvoidingView>
+              </div>
+            </div>
           )}
 
           {selectedMenu === 'billing' && (
@@ -1205,20 +1147,14 @@ export default function SettingScreen() {
                   keyboardShouldPersistTaps="handled"
                   nestedScrollEnabled={true}
                 >
-                  <Text style={[styles.sectionTitle, { marginBottom: rV(8) }]}>BILLING / TAX</Text>
+                  <PanelHeader title="Billing / Tax" description="Bill details, payment defaults, notes and billing behaviour." />
 
-                  {/* ── Bill Identity ─────────────────────────── */}
-                  <BillingSectionHeading
-                    icon="receipt"
-                    color='var(--module-link)'
-                    title="Bill Identity"
-                  />
-
-                  <div className="mb-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-end gap-2">
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <div className="grid max-w-[1200px] grid-cols-1 gap-3 @[760px]:grid-cols-2">
+                  <SettingsCard icon="receipt-text-outline" title="Bill Identity">
+                  <div className="flex flex-col gap-3">
+                    <View>
                       <Text style={styles.label}>Bill Prefix</Text>
                       <SettingInput
-                        icon="receipt"
                         placeholder="BILL"
                         placeholderTextColor='var(--muted-color)'
                         value={billingData.billPrefix}
@@ -1226,10 +1162,9 @@ export default function SettingScreen() {
                       />
                     </View>
 
-                    <View style={[styles.inputGroup, { flex: 1.4 }]}>
+                    <View>
                       <Text style={styles.label}>Bill Caption</Text>
                       <SettingInput
-                        icon="text"
                         placeholder="Thank You"
                         placeholderTextColor='var(--muted-color)'
                         value={billingData.billCaption}
@@ -1237,10 +1172,9 @@ export default function SettingScreen() {
                       />
                     </View>
 
-                    <View style={[styles.inputGroup, { flex: 0.7 }]}>
+                    <View>
                       <Text style={styles.label}>Refund Days</Text>
                       <SettingInput
-                        icon="calendar-clock"
                         placeholder="7"
                         placeholderTextColor='var(--muted-color)'
                         keyboardType="numeric"
@@ -1250,18 +1184,13 @@ export default function SettingScreen() {
                     </View>
                   </div>
 
-                  {/* ── Payment & Format ──────────────────────── */}
-                  <BillingSectionHeading
-                    icon="credit-card-outline"
-                    color='var(--module-link)'
-                    title="Payment & Format"
-                  />
+                  </SettingsCard>
 
-                  <div className="mb-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-end gap-2">
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <SettingsCard icon="credit-card-outline" title="Payment & Format">
+                  <div className="flex flex-col gap-3">
+                    <View>
                       <Text style={styles.label}>Default Payment Mode</Text>
                       <SettingDropdown
-                        icon="cash"
                         containerStyle={styles.billingDropdownContainer}
                         data={paymentModeData}
                         labelField="label"
@@ -1276,7 +1205,7 @@ export default function SettingScreen() {
                       />
                     </View>
 
-                    <View style={[styles.inputGroup, { flex: 1.2 }]}>
+                    <View>
                       <Text style={styles.label}>Bill Format</Text>
                       <Pressable
                         onPress={() => navigation.navigate('BillFormats')}
@@ -1309,10 +1238,11 @@ export default function SettingScreen() {
                     </View>
                   </div>
 
-                  {/* ── Bill Notes ─────────────────────────────── */}
-                  <BillingSectionHeading
+                  </SettingsCard>
+
+                  <div className="@[760px]:col-span-2">
+                  <SettingsCard
                     icon="note-text-outline"
-                    color='var(--module-success)'
                     title="Bill Notes"
                     right={
                       <TouchableOpacity onPress={handleAddNote} style={styles.addBtn}>
@@ -1320,8 +1250,7 @@ export default function SettingScreen() {
                         <Text style={styles.addBtnText}> Add Note</Text>
                       </TouchableOpacity>
                     }
-                  />
-
+                  >
                   {billingData.descriptions.length === 0 ? (
                     <View style={styles.emptyNotesBox}>
                       <Text style={styles.emptyNotesText}>
@@ -1336,7 +1265,6 @@ export default function SettingScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <SettingInput
-                            icon="note-text-outline"
                             placeholder="e.g. Thank you, visit again!"
                             placeholderTextColor='var(--muted-color)'
                             value={item.description}
@@ -1354,13 +1282,11 @@ export default function SettingScreen() {
                     ))
                   )}
 
-                  {/* ── Behaviour Toggles ──────────────────────── */}
-                  <BillingSectionHeading
-                    icon="cog-outline"
-                    color='var(--module-warning)'
-                    title="Behaviour"
-                  />
+                  </SettingsCard>
+                  </div>
 
+                  <div className="@[760px]:col-span-2">
+                  <SettingsCard icon="cog-outline" title="Behaviour">
                   <div className="grid grid-cols-1 gap-2 @[450px]:grid-cols-2 @[740px]:grid-cols-3">
                     {[
                       { label: 'Show company logo on bills', key: 'companyLogoOnBills' },
@@ -1400,6 +1326,9 @@ export default function SettingScreen() {
                       </TouchableOpacity>
                     ))}
                   </div>
+                  </SettingsCard>
+                  </div>
+                  </div>
                 </ScrollView>
 
                 {/* ── Pinned footer ───────────────────────────────────── */}
@@ -1433,33 +1362,15 @@ export default function SettingScreen() {
 
           {selectedMenu === 'billColumns' && (
             <View style={{ flex: 1 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: rV(10),
-                  flexWrap: 'wrap',
-                  gap: 8,
-                }}>
-                <Text
-                  style={{
-                    color: 'var(--module-link)',
-                    fontSize: 16,
-                    fontFamily: Fonts.FigtreeSemiBold,
-                    textDecorationLine: "underline"
-                  }}>
-                  BILL COLUMNS DISPLAY
-                </Text>
-
-                <TouchableOpacity
-                  style={styles.defaultKeyTouchable}
-                  onPress={setDefaultBillCols}>
-                  <Text style={styles.defaultKeyText}>
-                    Default Bill Cols
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              <PanelHeader
+                title="Bill Columns"
+                description={`Choose the columns shown on the bill. ${billColumns.filter(item => item.appStatus === 1).length} of ${billColumns.length} selected.`}
+                right={
+                  <TouchableOpacity style={styles.defaultKeyTouchable} onPress={setDefaultBillCols}>
+                    <Text style={styles.defaultKeyText}>Default Bill Cols</Text>
+                  </TouchableOpacity>
+                }
+              />
               {loading ? (
                 <ActivityIndicator
                   size="small"
@@ -1469,34 +1380,27 @@ export default function SettingScreen() {
               ) : (
                 <div className="min-h-0 flex-1 overflow-y-auto pb-2">
 
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,158px),1fr))] gap-2">
+                  <div className="grid max-w-[1200px] grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] gap-2">
                     {billColumns.map(item => (
-                      <TouchableOpacity key={item.billColId}
-                      activeOpacity={0.8}
-                      onPress={() => onToggleBillColumn(item.billColId)}
-                      style={styles.billColumnItem}>
-                      <View style={[styles.checkbox]}>
-                        {item.appStatus === 1 ? (
-                          <CheckIcon />
-                        ) : (
-                          <UnCheckIcon />
-                        )}
-                      </View>
-
-                      <Text style={styles.billColumnText}>
-                        {item.colName}
-                      </Text>
-                    </TouchableOpacity>
+                      <button
+                        key={item.billColId}
+                        type="button"
+                        aria-pressed={item.appStatus === 1}
+                        onClick={() => onToggleBillColumn(item.billColId)}
+                        className="flex min-h-11 items-center gap-2 rounded-lg border border-(--border-color) px-3 text-left text-[13px] text-(--text-color) hover:bg-(--table-hover) aria-pressed:border-(--blue) aria-pressed:bg-(--module-selected)"
+                      >
+                        {item.appStatus === 1 ? <CheckIcon /> : <UnCheckIcon />}
+                        <span>{item.colName}</span>
+                      </button>
                     ))}
                   </div>
-                  <TouchableOpacity
-                      style={styles.updateButton}
-                      onPress={saveBillColumns}
-                      disabled={loading}>
-                      <SaveButtonContent />
-                    </TouchableOpacity>
                 </div>
               )}
+              <div className="flex shrink-0 justify-end border-t border-(--border-color) pt-2">
+                <TouchableOpacity style={[styles.updateButton, { marginTop: 0 }]} onPress={saveBillColumns} disabled={loading}>
+                  <SaveButtonContent />
+                </TouchableOpacity>
+              </div>
             </View>
           )}
           {selectedMenu === 'billingView' && (
@@ -1507,13 +1411,9 @@ export default function SettingScreen() {
               }}
               showsVerticalScrollIndicator={false}
             >
-              <Text style={styles.sectionTitle}>BILLING ITEM LAYOUT</Text>
-              <Text style={styles.billingViewDescription}>
-                Choose how products appear in the Billing screen. Your choice is saved
-                on this device.
-              </Text>
+              <PanelHeader title="Billing View" description="Choose how products appear in the Billing screen. Your choice is saved on this device." />
 
-              <div className="grid gap-2 @[480px]:grid-cols-2">
+              <div className="grid max-w-[900px] gap-3 @[480px]:grid-cols-2">
                 {[
                   {
                     key: 'table',
@@ -1580,21 +1480,17 @@ export default function SettingScreen() {
             </ScrollView>
           )}
           {selectedMenu === 'keyMapping' && (
-            <View style={{ flex: 1 }}>
-              <KeyboardAvoidingView
-                style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              >
+            <div className="flex min-h-0 flex-1 flex-col">
+              <PanelHeader
+                title="Key Mapping"
+                description="Select an action, then press F1-F12 or Esc, or pick a key below."
+                right={
+                  <TouchableOpacity style={styles.defaultKeyTouchable} onPress={setDefaultKeys}>
+                    <Text style={styles.defaultKeyText}>Default Keys</Text>
+                  </TouchableOpacity>
+                }
+              />
                 <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-                  <View style={styles.keyMappingHeader}>
-                      <Text style={styles.keyMappingHeading}>KEY MAPPING</Text>
-                      <TouchableOpacity
-                        style={styles.defaultKeyTouchable}
-                        onPress={setDefaultKeys}
-                      >
-                        <Text style={styles.defaultKeyText}>Default Keys</Text>
-                      </TouchableOpacity>
-                    </View>
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,235px),1fr))] gap-2">
                     {keyMappings.map(item => (
                       <TouchableOpacity key={item.keyMappingId}
@@ -1614,75 +1510,77 @@ export default function SettingScreen() {
                     ))}
                   </div>
                   <View>
-                      {selectedCard ? (
-                        <View style={styles.shortcutContainer}>
-                          <Text style={styles.shortcutTitle}>
-                            Select Shortcut for "{selectedCard.keyName}"
-                          </Text>
-                          <View style={styles.shortcutGrid}>
-                            {SHORTCUT_KEYS.map(item => {
-                              const isSelected = keyMappings.find(
-                                x => x.keyMappingId === selectedCard.keyMappingId,
-                              )?.shortKey === item;
-                              return (
-                                <TouchableOpacity
-                                  key={item}
-                                  style={[
-                                    styles.shortcutButton,
-                                    item === 'CLEAR' && styles.clearButton,
-                                    isSelected && styles.selectedShortcut,
-                                  ]}
-                                  onPress={() => {
-                                    onChangeShortKey(
-                                      selectedCard.keyMappingId,
-                                      item === 'CLEAR' ? '' : item,
-                                    );
-                                    setSelectedCard(null);
-                                  }}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.shortcutText,
-                                      item === 'CLEAR' && styles.clearButtonText,
-                                      isSelected && styles.selectedShortcutText,
-                                    ]}
-                                  >
-                                    {item}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </View>
-                        </View>
-                      ) : null}
-                      {errorMessage ? (
-                        <Text style={styles.errorText}>{errorMessage}</Text>
-                      ) : null}
-                      <TouchableOpacity
-                        style={styles.updateButton}
-                        onPress={saveKeyMappings}
-                      >
-                        <SaveButtonContent />
-                      </TouchableOpacity>
                     </View>
                 </div>
-              </KeyboardAvoidingView>
-            </View>
+              {selectedCard ? (
+                <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setSelectedCard(null)}>
+                  <div role="dialog" aria-modal="true" aria-label={'Shortcut for ' + selectedCard.keyName} className="max-h-full w-full max-w-[440px] overflow-auto rounded-xl border border-(--border-color) bg-(--dropdown-bg) p-4" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-[15px] font-semibold text-(--text-color)">{selectedCard.keyName}</h3>
+                        <p className="mt-0.5 text-[13px] text-(--muted-color)">Press F1-F12 or Esc, or pick a key.</p>
+                      </div>
+                      <button type="button" aria-label="Close" onClick={() => setSelectedCard(null)} className="size-8 rounded-md text-(--muted-color) hover:bg-(--table-hover)">✕</button>
+                    </div>
+                    <View style={[styles.shortcutGrid, { marginTop: 10 }]}>
+                      {SHORTCUT_KEYS.map(item => {
+                        const isSelected = keyMappings.find(
+                          x => x.keyMappingId === selectedCard.keyMappingId,
+                        )?.shortKey === item;
+                        return (
+                          <TouchableOpacity
+                            key={item}
+                            style={[
+                              styles.shortcutButton,
+                              item === 'CLEAR' && styles.clearButton,
+                              isSelected && styles.selectedShortcut,
+                            ]}
+                            onPress={() => {
+                              onChangeShortKey(
+                                selectedCard.keyMappingId,
+                                item === 'CLEAR' ? '' : item,
+                              );
+                              setSelectedCard(null);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.shortcutText,
+                                item === 'CLEAR' && styles.clearButtonText,
+                                isSelected && styles.selectedShortcutText,
+                              ]}
+                            >
+                              {item}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </div>
+                </div>
+              ) : null}
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-(--border-color) pt-2">
+                {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+                <TouchableOpacity style={[styles.updateButton, { marginTop: 0 }]} onPress={saveKeyMappings}>
+                  <SaveButtonContent />
+                </TouchableOpacity>
+              </div>
+            </div>
           )}
 
           {selectedMenu === 'hotKeys' && (
             <div className="flex min-h-0 flex-1 flex-col gap-2">
                     <View>
-                      <View style={styles.hotKeysHeadingRow}>
-                        <Text style={styles.hotKeysHeading}>HOT KEYS</Text>
-                        <TouchableOpacity
-                          style={styles.addHotKeyTouchable}
-                          onPress={() => navigation.navigate('AddNewHotKeyScreen')}
-                        >
-                          <PlusIcon />
-                          <Text style={styles.addHotKeyText}>Add Hot Key</Text>
-                        </TouchableOpacity>
-                      </View>
+                      <PanelHeader
+                        title="Hot Keys"
+                        description="Assign quick keys to products."
+                        right={
+                          <TouchableOpacity style={styles.addHotKeyTouchable} onPress={() => navigation.navigate('AddNewHotKeyScreen')}>
+                            <PlusIcon />
+                            <Text style={styles.addHotKeyText}>Add Hot Key</Text>
+                          </TouchableOpacity>
+                        }
+                      />
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-y-2">
                           <TextInput
@@ -1693,7 +1591,6 @@ export default function SettingScreen() {
                             onChangeText={setSearchText}
                           />
                           <SettingDropdown
-                            icon="filter-variant"
                             wrapperStyle={styles.hotkeyDropdownWrap}
                             data={statusData}
                             labelField="label"
@@ -1772,10 +1669,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--dropdown-bg)',
   },
 
-  divider: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'var(--blue)',
-  },
 
   defaultKeyTouchable: {
     borderColor: 'var(--blue)',
@@ -1829,18 +1722,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: 'var(--muted-color)',
     fontFamily: Fonts.FigtreeRegular,
-  },
-  keyMappingHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: rS(6),
-  },
-  keyMappingHeading: {
-    color: 'var(--module-link)',
-    fontSize: 16,
-    fontFamily: Fonts.FigtreeSemiBold,
-    textDecorationLine: "underline"
   },
   errorText: {
     color: 'red',
@@ -1905,17 +1786,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     flex: 1,
   },
-  hotKeysHeadingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  hotKeysHeading: {
-    color: 'var(--module-link)',
-    fontSize: 16,
-    textDecorationLine: "underline",
-    fontFamily: Fonts.FigtreeSemiBold,
-  },
 
   searchInput: {
     flex: 1,
@@ -1976,22 +1846,11 @@ const styles = StyleSheet.create({
     marginLeft: rS(3),
   },
 
-  shortcutContainer: {
-    marginTop: rV(10),
-    borderRadius: 10,
-    backgroundColor: 'var(--dropdown-bg)',
-  },
   shortcutGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
 
-  shortcutTitle: {
-    fontSize: 15,
-    color: 'var(--module-link)',
-    fontFamily: Fonts.FigtreeSemiBold,
-    marginBottom: rV(6),
-  },
 
   shortcutButton: {
     width: '18%',
@@ -2028,38 +1887,13 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeSemiBold,
     fontSize: 14
   },
-  billColumnItem: {
-    minHeight: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
 
-  checkbox: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: rS(8),
-  },
 
-  checkboxSelected: {},
 
   billColumnText: {
     fontSize: 14,
     color: 'var(--text-color)',
     fontFamily: Fonts.FigtreeRegular,
-  },
-  sectionTitle: {
-    color: 'var(--module-link)',
-    fontSize: 16,
-    fontFamily: Fonts.FigtreeSemiBold,
-    marginBottom: 20,
-    textDecorationLine: "underline"
-  },
-  sessionTimeoutDescription: {
-    color: 'var(--text-color)',
-    fontSize: 14,
-    lineHeight: rV(20),
-    fontFamily: Fonts.FigtreeRegular,
-    marginBottom: rV(16),
   },
   sessionTimeoutOptions: {
     flexDirection: 'row',
@@ -2095,7 +1929,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: rS(8),
-    marginTop: rV(12),
+  },
+  sessionTimeoutNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: rS(7),
+    padding: rS(10),
+    backgroundColor: 'var(--module-field)',
+    borderRadius: rS(7),
   },
   customTimeoutInput: {
     flex: 1,
@@ -2128,15 +1969,6 @@ const styles = StyleSheet.create({
     borderColor: 'var(--blue)',
     borderRadius: rS(7),
     backgroundColor: 'var(--dropdown-bg)',
-  },
-  sessionTimeoutNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: rS(7),
-    marginTop: rV(18),
-    padding: rS(10),
-    backgroundColor: 'var(--module-field)',
-    borderRadius: rS(7),
   },
   sessionTimeoutNoteText: {
     flex: 1,
@@ -2185,13 +2017,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--module-field)',
     overflow: 'hidden',
   },
-  inputIcon: {
-    width: rS(28),
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'var(--blue)',
-  },
   inputText: {
     minWidth: 0,
     flex: 1,
@@ -2212,13 +2037,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'var(--dropdown-bg)',
     overflow: 'hidden',
   },
-  settingDropdownIcon: {
-    width: rS(28),
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'var(--blue)',
-  },
   settingDropdown: {
     flex: 1,
     height: '100%',
@@ -2226,7 +2044,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: rS(6),
     backgroundColor: 'var(--dropdown-bg)',
   },
-  testTitle: { color: 'var(--module-link)', fontSize: 13, fontFamily: Fonts.FigtreeSemiBold, marginRight: rS(8) },
   testButton: { minHeight: rV(26), borderWidth: 1, borderColor: 'var(--border-color)', borderRadius: 6, paddingHorizontal: rS(10), paddingVertical: rV(4), backgroundColor: 'var(--dropdown-bg)', justifyContent: 'center', alignItems: 'center' },
   testButtonText: { color: 'var(--module-link)', fontSize: 13, fontFamily: Fonts.FigtreeMedium },
   deviceStatusRow: { flexDirection: 'row', alignItems: 'center', gap: rS(8), marginBottom: rV(12) },
@@ -2477,48 +2294,7 @@ const styles = StyleSheet.create({
   },
 
   // ── Billing section headings (icon + unique accent) ──
-  billingSectionHeadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: rV(4),
-    marginBottom: rV(6),
-  },
-  billingSectionHeadingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sectionIconWrap: {
-    width: rS(24),
-    height: rS(24),
-    borderRadius: rS(8),
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: rS(8),
-    overflow: 'hidden',
-  },
-  billingSectionHeadingText: {
-    fontSize: 12,
-    fontFamily: Fonts.FigtreeSemiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  billingSectionAccent: {
-    width: 18,
-    height: 2,
-    borderRadius: 1,
-    marginLeft: rS(8),
-    opacity: 0.6,
-  },
   // ── Billing View settings ──
-  billingViewDescription: {
-    marginTop: rV(2),
-    marginBottom: rV(6),
-    color: 'var(--muted-color)',
-    fontSize: 13,
-    lineHeight: rV(18),
-    fontFamily: Fonts.FigtreeRegular,
-  },
   billingViewSettingsOption: {
     flex: 1,
     minWidth: 0,

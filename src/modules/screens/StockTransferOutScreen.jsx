@@ -9,7 +9,7 @@ import {
   FlatList,
   Platform,
   Modal,
-  Alert,
+  Alert as NativeAlert,
   ActivityIndicator,
   ScrollView,
 } from '../native';
@@ -36,6 +36,11 @@ import {  exportToCSV, exportToPDF  } from '../browser'
 import { fmtNum, fmtInt } from '../utils/formatNumber';
 import {HelperModule} from '../browser'
 import ApiServices from '../../api/apiServices'
+import { stockAlert } from '../utils/stockFeedback'
+
+const Alert = {
+  alert: (...args) => stockAlert(NativeAlert, ...args),
+}
 
 const PAGE_SIZE = 10;
 const EXPORT_HEADERS = ['S.No', 'Transfer-Out No.', 'Date', 'Transferred to', 'User', 'Status'];
@@ -477,21 +482,26 @@ export default function StockTransferOutScreen() {
 
     return (
       <View style={styles.tableRow}>
-        <Text style={[styles.rowText, { width: '8%' }]}>{sno}</Text>
-        <Text style={[styles.rowText, { width: '22%' }]}>
+        <Text style={[styles.rowText, { width: '7%' }]}>{sno}</Text>
+        <Text style={[styles.rowText, { width: '19%' }]}>
           TO-{String(item.transferOutNumber).padStart(4, '0')}
         </Text>
         <Text style={[styles.rowText, { width: '14%' }]}>{item.transferOutDate}</Text>
-        <Text style={[styles.rowText, { width: '22%' }]}>{item.sendTo}</Text>
+        <Text style={[styles.rowText, { width: '20%' }]}>{item.sendTo}</Text>
         <Text style={[styles.rowText, { width: '12%' }]}>{item.userName}</Text>
-        <Text
-          style={[
-            styles.rowText,
-            { width: '10%', color: isActive ? 'var(--module-success)' : 'var(--module-danger)', fontFamily: Fonts.FigtreeSemiBold },
-          ]}
-        >
-          {isActive ? 'Y' : 'N'}
-        </Text>
+        <View style={{ width: '10%', alignItems: 'center' }}>
+          <View style={[styles.statusBadge, isActive ? styles.statusActive : styles.statusInactive]}>
+            <View style={[styles.statusDot, isActive ? styles.statusActiveDot : styles.statusInactiveDot]} />
+            <Text
+              style={[
+                styles.statusText,
+                isActive ? styles.statusActiveText : styles.statusInactiveText,
+              ]}
+            >
+              {isActive ? 'Active' : 'Inactive'}
+            </Text>
+          </View>
+        </View>
         <View style={{ width: '18%', justifyContent: 'center', alignItems: 'center' }}>
           <TouchableOpacity
             style={styles.rowActionButton}
@@ -637,13 +647,13 @@ export default function StockTransferOutScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
           <View style={{ width: '100%', minWidth: rS(760), flex: 1 }}>
           <View style={styles.tableHeader}>
-            <Text style={[styles.headerText, { width: '8%' }]}>S.No</Text>
-            <Text style={[styles.headerText, { width: '22%' }]}>Transfer-Out No.</Text>
+            <Text style={[styles.headerText, { width: '7%' }]}>S.No</Text>
+            <Text style={[styles.headerText, { width: '19%' }]}>Transfer-Out No.</Text>
             <Text style={[styles.headerText, { width: '14%' }]}>Date</Text>
-            <Text style={[styles.headerText, { width: '22%' }]}>Transferred to</Text>
+            <Text style={[styles.headerText, { width: '20%' }]}>Transferred to</Text>
             <Text style={[styles.headerText, { width: '12%' }]}>User</Text>
             <Text style={[styles.headerText, { width: '10%' }]}>Status</Text>
-            <Text style={[styles.headerText, { width: '12%' }]}>Actions</Text>
+            <Text style={[styles.headerText, { width: '18%' }]}>Actions</Text>
           </View>
 
           {loading ? (
@@ -758,14 +768,15 @@ const styles = StyleSheet.create({
   categorySubText: { color: 'var(--muted-color)', fontSize: 12, fontFamily: Fonts.FigtreeRegular, marginTop: rV(2) },
   newCategoryTouchable: {
     flexDirection: 'row',
-    borderColor: 'var(--blue)',
+    backgroundColor: 'var(--master-primary, var(--blue))',
+    borderColor: 'var(--master-primary, var(--blue))',
     borderWidth: 1,
     borderRadius: 8,
     height: rV(36),
     alignItems: 'center',
     paddingHorizontal: rS(14),
   },
-  addNewCategoryText: { marginLeft: rS(4), fontSize: 14, fontFamily: Fonts.FigtreeMedium, color: 'var(--module-link)' },
+  addNewCategoryText: { marginLeft: rS(4), fontSize: 14, fontFamily: Fonts.FigtreeMedium, color: '#fff' },
   filterMainContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: rS(8), marginTop: rV(14), zIndex: 5 },
   leftFilterContainer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flex: 1, minWidth: 0, gap: rS(8) },
   searchInput: {
@@ -862,6 +873,15 @@ const styles = StyleSheet.create({
   headerText: { fontSize: 14, color: 'var(--muted-color)', fontFamily: Fonts.FigtreeMedium, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.4 },
   tableRow: { minHeight: rV(48), flexDirection: 'row', alignItems: 'center', paddingVertical: rV(6), paddingHorizontal: rS(10), borderBottomWidth: 1, borderBottomColor: 'var(--master-border, var(--border-color))' },
   rowActionButton: { minWidth: 40, minHeight: 40, justifyContent: 'center', alignItems: 'center' },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
+  statusActive: { backgroundColor: 'var(--master-active-bg)' },
+  statusInactive: { backgroundColor: 'var(--master-inactive-bg)' },
+  statusDot: { width: 7, height: 7, borderRadius: 999 },
+  statusActiveDot: { backgroundColor: 'var(--master-active-text)' },
+  statusInactiveDot: { backgroundColor: 'var(--master-inactive-text)' },
+  statusText: { fontSize: 12, fontFamily: Fonts.FigtreeSemiBold },
+  statusActiveText: { color: 'var(--master-active-text)' },
+  statusInactiveText: { color: 'var(--master-inactive-text)' },
 
   rowText: { fontSize: 14, color: 'var(--text-color)', fontFamily: Fonts.FigtreeRegular, textAlign: 'center' },
   emptyText: { textAlign: 'center', marginTop: rV(30), color: 'var(--muted-color)', fontSize: 14, fontFamily: Fonts.FigtreeRegular },

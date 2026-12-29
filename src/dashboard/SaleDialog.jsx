@@ -31,7 +31,7 @@ export function SaleDialog({
         kind === 'customer' && 'pt-[15px]',
         kind === 'lookup' && '[&_form]:grid! [&_form]:grid-cols-1 [&_form]:items-stretch!',
         kind === 'amount' && 'w-[350px]!',
-        kind === 'receipt' && 'open:flex flex-col has-[[data-thermal]]:w-[420px]!',
+        kind === 'receipt' && 'open:flex flex-col w-[640px]! h-[94dvh] max-h-[94dvh]!',
       ].filter(Boolean).join(' ')}
       data-kind={kind}
       aria-label={title}

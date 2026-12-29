@@ -1,6 +1,70 @@
-// Only an explicitly selected device is used. Forget it on reload or disconnect.
+// Only a device the user picked is used. The choice is kept for this computer,
+// so a reload or a new login does not ask again.
 let selected = null
-let sending = false
+let queue = Promise.resolve()
+const CHOICE = 'receiptPrinter'
+const AUTO = 'receiptAutoPrint'
+function read(key) {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+function write(key, value) {
+  try {
+    globalThis.localStorage?.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage blocked: the choice lasts until reload.
+  }
+}
+export const savedPrinter = () => read(CHOICE)
+export const autoPrintOn = () => read(AUTO) === true
+export const setAutoPrint = (on) => write(AUTO, Boolean(on))
+export function selectSystemPrint() {
+  selected = null
+  write(CHOICE, { kind: 'system' })
+}
+export function forgetPrinter() {
+  selected = null
+  write(CHOICE, null)
+}
+const usbSelection = (device) => ({ device, name: device.productName || 'USB printer' })
+const serialSelection = (port, baudRate) => ({
+  port,
+  baudRate: Number(baudRate),
+  name:
+    'Serial printer ' +
+    (port.getInfo().usbProductId?.toString(16) || '') +
+    ' · ' +
+    baudRate +
+    ' baud',
+})
+// Reconnect the remembered device, only when the browser still allows exactly that one.
+export async function restorePrinter() {
+  const saved = savedPrinter()
+  if (selected || !saved) return printerName()
+  try {
+    if (saved.kind === 'usb') {
+      const found = ((await navigator.usb?.getDevices()) || []).filter(
+        (d) =>
+          d.vendorId === saved.vendorId &&
+          d.productId === saved.productId &&
+          d.serialNumber === saved.serialNumber
+      )
+      if (found.length === 1) selected = usbSelection(found[0])
+    } else if (saved.kind === 'serial') {
+      const found = ((await navigator.serial?.getPorts()) || []).filter((p) => {
+        const info = p.getInfo()
+        return info.usbVendorId === saved.vendorId && info.usbProductId === saved.productId
+      })
+      if (found.length === 1) selected = serialSelection(found[0], saved.baudRate)
+    }
+  } catch {
+    // Device access is unavailable; the user can select the printer again.
+  }
+  return printerName()
+}
 export function printerName() {
   return selected?.name || ''
 }
@@ -16,22 +80,16 @@ export async function pairPrinter(kind, baudRate) {
     const device = await navigator.usb.requestDevice({
       filters: [{ classCode: 7 }],
     })
-    selected = { device, name: device.productName || 'USB printer' }
+    selected = usbSelection(device)
+    const { vendorId, productId, serialNumber } = device
+    write(CHOICE, { kind: 'usb', vendorId, productId, serialNumber })
   } else {
     if (!navigator.serial)
       throw Error('Serial printing requires a secure Chromium browser.')
     const port = await navigator.serial.requestPort()
-    const info = port.getInfo()
-    selected = {
-      port,
-      baudRate: Number(baudRate),
-      name:
-        'Serial printer ' +
-        (info.usbProductId?.toString(16) || '') +
-        ' · ' +
-        baudRate +
-        ' baud',
-    }
+    selected = serialSelection(port, baudRate)
+    const { usbVendorId: vendorId, usbProductId: productId } = port.getInfo()
+    write(CHOICE, { kind: 'serial', vendorId, productId, baudRate: Number(baudRate) })
   }
   return printerName()
 }
@@ -42,13 +100,18 @@ export function printable(text) {
   // Reject control characters from bill data, including embedded ESC/POS commands.
   return new TextEncoder().encode(String(text).replace(/[^\x20-\x7e\n]/g, '?'))
 }
-export async function sendPrinter(bytes) {
+// One job at a time: the drawer pulse and the receipt can be requested together.
+export function sendPrinter(bytes) {
+  const job = queue.then(() => transfer(bytes))
+  queue = job.catch(() => {})
+  return job
+}
+async function transfer(bytes) {
+  await restorePrinter()
   if (!selected)
     throw Error('Select the receipt printer in Hardware Settings first.')
-  if (sending) throw Error('Printer busy')
-  sending = true
   const { port, device, baudRate } = selected
-  try {
+  {
     if (port) {
       await port.open({ baudRate })
       try {
@@ -87,8 +150,6 @@ export async function sendPrinter(bytes) {
         await device.close()
       }
     }
-  } finally {
-    sending = false
   }
 }
 export async function openAfterSale(settings) {
