@@ -264,7 +264,7 @@ export function SuccessModal({
   return visible ? (
     <Dialog close={onClose}>
       <strong>{message}</strong>
-      {numberLabel} {numberValue}
+      {!!numberValue && <span>{numberLabel} <b>{numberValue}</b></span>}
       <button className="retail-primary" onClick={onViewNote}>
         View note
       </button>

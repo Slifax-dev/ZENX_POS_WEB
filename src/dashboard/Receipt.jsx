@@ -73,7 +73,6 @@ export function Receipt({ data, number, date, label, config, children, autoPrint
     (b.logo || config?.profile?.logo || user?.logo)
   const [choosePrinter, setChoosePrinter] = useState(false)
   const [printer, setPrinter] = useState(printerName)
-  const [system, setSystem] = useState(() => ['system', 'usb'].includes(savedPrinter()?.kind))
   const [auto, setAuto] = useState(autoPrintOn)
   const autoStarted = useRef(false)
   async function print(direct) {
@@ -95,7 +94,6 @@ export function Receipt({ data, number, date, label, config, children, autoPrint
   }
   async function printDirect(kind) {
     setPrinter(await pairPrinter(kind, Number(config?.hardware?.printerBaudRate) || 9600))
-    setSystem(false)
     setChoosePrinter(false)
     await print(true)
   }
@@ -189,26 +187,22 @@ export function Receipt({ data, number, date, label, config, children, autoPrint
               <button disabled={busy} onClick={() => run(() => printDirect('serial'))}>
                 Select Bluetooth printer
               </button>
-              <button disabled={busy} onClick={() => { selectSystemPrint(); setSystem(true); setPrinter(''); setChoosePrinter(false); run(() => print(false)) }}>
+              <button disabled={busy} onClick={() => { selectSystemPrint(); setPrinter(''); setChoosePrinter(false); run(() => print(false)) }}>
                 Use system print
               </button>
             </>
           ) : (
-          <button className="primary" disabled={busy} onClick={() => {
-            if (autoPrint) run(() => print(serial()))
-            else if (thermal && !system && !printerName()) setChoosePrinter(true)
-            else run(() => print(!system && (thermal || !!printerName())))
-          }}>
+          <button className="primary" disabled={busy} onClick={() => run(() => print(serial()))}>
             <Printer size={16} />
-            {busy ? 'Printing...' : !label ? 'Print Bill' : label === 'REFUND' ? 'Print refund' : 'Print receipt'}
+            {busy ? 'Printing...' : !label || label === 'DUPLICATE' ? 'Print Bill' : label === 'REFUND' ? 'Print refund' : 'Print receipt'}
           </button>
           )}
-          {!choosePrinter && (autoPrint || (thermal && (printer || system))) && (
+          {!choosePrinter && (
             <button disabled={busy} onClick={() => setChoosePrinter(true)}>
               Change printer
             </button>
           )}
-          <label className="flex basis-full items-center justify-center gap-2 text-[13px]" style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <label className="flex basis-full items-center justify-center gap-2 text-[13px]" style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
             <input
               type="checkbox"
               style={{ width: 16, height: 16, minHeight: 0, padding: 0, margin: 0, flex: 'none' }}
@@ -219,7 +213,7 @@ export function Receipt({ data, number, date, label, config, children, autoPrint
               }}
             />
             Print automatically after each bill
-            <span className="text-(--muted-color)">· {autoPrint ? (serial() ? printer || 'Serial printer' : 'System print') : system || !thermal ? printer && !system ? printer : 'System print' : printer || 'No printer selected'}</span>
+            <span className="text-(--muted-color)">· {serial() ? printer || 'Serial printer' : 'System print'}</span>
           </label>
         </div>
       )}

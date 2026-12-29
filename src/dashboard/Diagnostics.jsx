@@ -128,6 +128,7 @@ export default function Diagnostics({ settings }) {
             try {
               const kg = await readScale(() => settings, {
                 signal: c.signal,
+                choose: true,
                 onFrame: (line, value, info) =>
                   setRaw(
                     'Device ' +

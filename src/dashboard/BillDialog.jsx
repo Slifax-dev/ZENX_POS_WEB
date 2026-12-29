@@ -18,6 +18,7 @@ const same = (a, b) =>
 const quantity = (items, r) =>
   items.filter((i) => same(i, r)).reduce((s, i) => s + Number(i.qty), 0)
 import { Receipt } from './Receipt'
+import { ReceiptText, X } from 'lucide-react'
 export function BillDialog({ kind, close, reset, customer, config, previous }) {
   const { busy, run } = useAction()
   const [entry, setEntry] = useState(null)
@@ -185,10 +186,26 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
     salePrice: 'Price',
     discountAmount: 'Discount',
   }
+  // Reprint and cancel show the bill in the same window as a just saved bill.
+  const viewing = !!bill && !isRefund
+  const label =
+    done ||
+    (bill?.cancelled
+      ? 'CANCELLED'
+      : kind === 'Reprint'
+      ? 'DUPLICATE'
+      : 'Cancellation preview')
+  const closeButton = (
+    <button type="button" onClick={() => !busy && close()}>
+      <X size={16} />
+      Close
+    </button>
+  )
   return (
     <Modal
       wide={!!bill || kind === 'Recall'}
-      kind="lookup"
+      kind={viewing ? 'receipt' : 'lookup'}
+      icon={viewing ? ReceiptText : undefined}
       title={({ Hold: 'Suspend', Recall: 'Suspended List', 'Cancel bill': 'Overing/Cancel' })[kind] || kind}
       close={() => {
         if (!busy) close()
@@ -197,6 +214,27 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
       {entry && <AmountEntry entry={entry} close={() => setEntry(null)} />}
       {question && <ConfirmSale question={question} close={() => ask(null)} />}
       {warning && <p role="alert">{warning}</p>}
+      {viewing && (
+        <>
+          <Receipt
+            config={config}
+            data={bill.data}
+            number={bill.query.billNumber}
+            date={bill.query.billDate}
+            label={label}
+          >
+            {closeButton}
+          </Receipt>
+          {label === 'Cancellation preview' && (
+            <div className="dialog-footer">
+              {closeButton}
+              <button type="button" className="primary" disabled={busy || locked} onClick={confirmBill}>
+                Confirm cancellation
+              </button>
+            </div>
+          )}
+        </>
+      )}
       <fieldset disabled={busy || locked} className="space-y-3">
         {!bill && kind !== 'Recall' && (
           <form
@@ -213,27 +251,6 @@ export function BillDialog({ kind, close, reset, customer, config, previous }) {
           </form>
         )}
         {kind === 'Recall' && <SuspendedList close={close} perform={perform} reset={reset} />}
-        {bill && !isRefund && (
-          <>
-            <Receipt
-              config={config}
-              data={bill.data}
-              number={bill.query.billNumber}
-              date={bill.query.billDate}
-              label={
-                done ||
-                (bill.cancelled
-                  ? 'CANCELLED'
-                  : kind === 'Reprint'
-                  ? 'DUPLICATE'
-                  : 'Cancellation preview')
-              }
-            />
-            {kind === 'Cancel bill' && !done && (
-              <button onClick={confirmBill}>Confirm cancellation</button>
-            )}
-          </>
-        )}
         {credit && (
           <>
             <Receipt

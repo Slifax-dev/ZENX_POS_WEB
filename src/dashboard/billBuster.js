@@ -8,6 +8,7 @@ export function billBusterChoices(schemes) {
         {
           label: name + ' \u00b7 ' + discountPercentage + '% off bill',
           product: false,
+          scheme,
           body: { customerId: '', discountPercentage, discountValue: '' },
         },
       ]
@@ -37,6 +38,8 @@ export function billBusterChoices(schemes) {
             .filter(Boolean)
             .join(' \u00b7 '),
           product: true,
+          scheme,
+          child,
           body: { productId, variantId, discountPercentage, freeQty },
         },
       ]
