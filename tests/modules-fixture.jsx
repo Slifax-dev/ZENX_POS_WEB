@@ -398,7 +398,7 @@ async function testSale(el) {
     await pause(50)
     await click('Apply')
     if (!scanned || !discounted) throw Error('Barcode or item discount failed')
-    await click('Hold')
+    await click('Suspend/Hold')
     el.querySelector('[name=customerName]').value = 'Test'
     await click('Save')
     await click('Recall')

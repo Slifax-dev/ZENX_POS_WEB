@@ -52,6 +52,9 @@ import { Table, Status } from './Tables'
 // Who last passed the day close check, and for which business date. Reopening
 // billing then stays usable while the same check runs again in the background.
 let dayCheckPassed = {}
+// Set when the cashier moves to another page, so the next visit drops the bill
+// discount applied at checkout, as the app does.
+const LEFT_BILLING = 'zenxpos.leftBilling'
 
 export function Billing({ pages }) {
   const navigate = useNavigate()
@@ -171,7 +174,10 @@ function Sale({ canCreate, blocked }) {
             discountValue: '',
           })
         )
-      else await result(changeMethod(api.zenxposClearManualDiscount))
+      else {
+        await result(changeMethod(api.zenxposClearManualDiscount))
+        setBusterApplied(false)
+      }
       setCustomer(r)
       findCustomer('')
       refresh()
@@ -336,14 +342,20 @@ function Sale({ canCreate, blocked }) {
     )
   }
   const methods = modes.data?.paymentModes || []
+  // A recalled bill can come back with zero totals although its lines have values,
+  // so a total the server does not give is added up from the lines, as on the app.
+  const sumLines = (value) =>
+    Number(live.reduce((sum, r) => sum + (Number(value(r)) || 0), 0).toFixed(2))
   const subtotal =
-    d.subTotal != null
+    Number(d.subTotal) > 0
       ? Number(d.subTotal)
-      : live.reduce((n, r) => n + Number(r.qty) * Number(r.salePrice), 0)
-  const discount = Number(
-    d.totalDiscount ??
-      live.reduce((sum, r) => sum + Number(r.discountAmount || 0), 0)
-  )
+      : sumLines((r) => Number(r.qty) * r.salePrice)
+  const discount =
+    Number(d.totalDiscount) > 0
+      ? Number(d.totalDiscount)
+      : sumLines((r) => r.discountAmount)
+  const gst =
+    Number(d.totalGst) > 0 ? Number(d.totalGst) : sumLines((r) => r.gstAmount)
   const base = Number((subtotal - discount + Number(charge)).toFixed(2))
   const { round, total } = quote(base, defaultMode(methods), [], '')
   const invalid =
@@ -433,7 +445,7 @@ function Sale({ canCreate, blocked }) {
         smId,
         subTotal: Number(subtotal.toFixed(2)),
         discount,
-        gst: Number(d.totalGst || 0),
+        gst,
         roundOffValue: round,
         additionalCharges: Number(charge),
         total,
@@ -478,7 +490,7 @@ function Sale({ canCreate, blocked }) {
               billDetails: {
                 subTotal: subtotal,
                 discountAmount: discount,
-                gstAmount: d.totalGst,
+                gstAmount: gst,
                 otherCharges: charge,
                 roundOff: round,
                 netAmount: total,
@@ -607,8 +619,21 @@ function Sale({ canCreate, blocked }) {
     barcodeInput.current?.focus({ preventScroll: true })
   }, [readyToScan])
 
+  useEffect(() => () => sessionStorage.setItem(LEFT_BILLING, '1'), [])
+  useEffect(() => {
+    if (!cart.data || !sessionStorage.getItem(LEFT_BILLING)) return
+    sessionStorage.removeItem(LEFT_BILLING)
+    if (!cart.data.items?.length) return
+    run(async () => {
+      await result(postMethod(api.zenxposUpdateManualDiscount, {
+        customerId: '', discountPercentage: 0, discountValue: '',
+      }))
+      cart.refresh()
+    })
+  }, [cart, run])
+
+  // Store offers are offered to every cashier, with or without the manual discount right.
   function checkOffers(automatic = false) {
-    if (!Number(allowDiscount)) return
     run(async () => {
       const schemes = await result(
         postMethod(api.zenxposGetApplicableBillBuster, { totalAmount: total })
@@ -1080,7 +1105,7 @@ function Sale({ canCreate, blocked }) {
                 disabled={disabled}
                 onClick={() => show(title)}
               >
-                {title}
+                {key === 'hold' ? 'Suspend/Hold' : title}
               </button>
             ))}
             <button
@@ -1191,7 +1216,7 @@ function Sale({ canCreate, blocked }) {
               </div>
               <div className="tools sale-offers gap-1.5! [&_button]:min-h-[30px]! [&_button]:px-[9px]! [&_button]:py-[5px]! [&_button]:text-xs! [&_button]:rounded-[7px]!">
                 {' '}
-                {!!Number(allowDiscount) && live.length > 0 && (
+                {live.length > 0 && (
                   <button
                     type="button"
                     onClick={() => checkOffers()}
@@ -1211,6 +1236,7 @@ function Sale({ canCreate, blocked }) {
                             await result(
                               changeMethod(api.zenxposClearManualDiscount)
                             )
+                            setBusterApplied(false)
                             refresh()
                           })
                         }
@@ -1226,7 +1252,7 @@ function Sale({ canCreate, blocked }) {
               {[
                 ['Subtotal', subtotal],
                 ['Discount', discount],
-                ['GST Amount', d.totalGst],
+                ['GST Amount', gst],
                 ['Round-off Value', round],
                 ...(Number(charge) ? [['Additional charge', charge]] : []),
               ].map(([title, value]) => (
