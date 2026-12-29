@@ -1,6 +1,7 @@
 .zen-paper {
   display: none;
 }
+.zen-print-image { display: none; }
 .zen-receipt {
   background: white;
   color: #151515;
@@ -60,6 +61,12 @@ article.zen-receipt table :is(th, td):first-child {
   break-inside: avoid;
 }
 @media print {
+  /* The bill logo is a CSS background (react-native-web Image), which browsers
+     leave out of printouts unless asked to keep it. */
+  .zen-receipt * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   body:has(> .zen-paper) > :not(.zen-paper) {
     display: none !important;
   }
@@ -73,6 +80,8 @@ article.zen-receipt table :is(th, td):first-child {
   body > .zen-paper {
     display: block !important;
   }
+  .zen-paper > .zen-print-image { display: block; margin: 0 auto; image-rendering: pixelated; }
+  .zen-paper:has(> .zen-print-image) > article { display: none !important; }
 }
 /* Quantities and amounts stay on one line; only the product name wraps. */
 article.zen-receipt table :is(th, td):not(:first-child) { white-space: nowrap; overflow-wrap: normal; padding-left: 6px; }

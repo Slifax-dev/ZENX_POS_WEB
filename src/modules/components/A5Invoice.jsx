@@ -143,7 +143,7 @@ export default function A5Invoice({
       payment: {
         cash: bill.payment?.cash || 0,
         upi: bill.payment?.upi || 0,
-        changeCash: 0,
+        changeCash: bill.payment?.change || 0,
       },
     }
     : sample;
