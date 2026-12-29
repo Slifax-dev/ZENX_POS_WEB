@@ -16,6 +16,7 @@ export function PieChart({ data, centerLabelComponent }) {
       <Ring width={190} height={190}>
         <Pie
           dataKey="value"
+          isAnimationActive={false}
           innerRadius={55}
           outerRadius={85}
           data={data.map((x) => ({ ...x, fill: x.color }))}
@@ -60,7 +61,7 @@ export function BarChart({ data, height, width }) {
           }}
           itemStyle={{ color: 'var(--text-color)' }}
         />
-        <Bar dataKey="value" onClick={(_, i) => data[i].onPress?.()} />
+        <Bar dataKey="value" isAnimationActive={false} onClick={(_, i) => data[i].onPress?.()} />
       </Bars>
     </ResponsiveContainer>
   )
@@ -87,7 +88,7 @@ export function LineChart(props) {
           itemStyle={{ color: 'var(--text-color)' }}
         />
         {keys.map((k, i) => (
-          <Line key={k} dataKey={k} stroke={props['color' + (i + 1)]} />
+          <Line key={k} dataKey={k} isAnimationActive={false} stroke={props['color' + (i + 1)]} />
         ))}
       </Lines>
     </ResponsiveContainer>

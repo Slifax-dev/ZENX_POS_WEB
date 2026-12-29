@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import {
   ArrowLeftRight,
@@ -232,9 +232,6 @@ function DayReport({ initial }) {
   return (
     <section className="pos-page eod">
       <div className="tools no-print">
-        <Link className="link mr-auto" to="/dashboard">
-          Dashboard
-        </Link>
         <input
           type="date"
           aria-label="Business date"
@@ -322,16 +319,41 @@ function DayReport({ initial }) {
         <p>No report found.</p>
       )}
       {data && <Report data={data} rows={rows} />}
-      <div className="eod-action no-print">
-        <button
-          className="primary"
-          disabled={!canClose}
-          onClick={() => setConfirming(true)}
+
+      {/* Day Close action bar — Tailwind + theme variables */}
+      <div className="no-print sticky bottom-0 z-10 mt-4 bg-gradient-to-t from-[var(--page-bg)] via-[var(--page-bg)]/90 to-transparent pt-4">
+        <div
+          className="flex flex-col gap-3 rounded-2xl border p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+          style={{
+            background: 'var(--card-bg)',
+            borderColor: 'var(--border-color)',
+            color: 'var(--text-color)',
+          }}
         >
-          <CheckCircle2 size={18} />
-          {busy ? 'Closing...' : done ? 'Day Closed' : 'Day Close'}
-        </button>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {done
+                ? 'This day has been closed.'
+                : canClose
+                  ? 'All set. You can close the day now.'
+                  : 'Day close is not available right now.'}
+            </p>
+            <p className="text-xs" style={{ color: 'var(--muted-color)' }}>
+              {label}
+            </p>
+          </div>
+          <button
+            disabled={!canClose}
+            onClick={() => setConfirming(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100"
+            style={{ background: 'var(--action)' }}
+          >
+            <CheckCircle2 size={18} />
+            {busy ? 'Closing...' : done ? 'Day Closed' : 'Day Close'}
+          </button>
+        </div>
       </div>
+
       {confirming && (
         <dialog
           ref={(el) => {
@@ -356,11 +378,20 @@ function DayReport({ initial }) {
             Close the day for <b>{label}</b>? This action cannot be undone.
           </p>
           <div className="grid grid-cols-2 gap-3">
-            <button autoFocus onClick={() => setConfirming(false)}>
+            <button
+              className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:brightness-110"
+              style={{
+                background: 'var(--input-bg)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-color)',
+              }}
+              onClick={() => setConfirming(false)}
+            >
               Cancel
             </button>
             <button
-              style={{ background: '#c32e28', color: 'white' }}
+              className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ background: 'var(--red)' }}
               disabled={!canClose}
               onClick={submit}
             >

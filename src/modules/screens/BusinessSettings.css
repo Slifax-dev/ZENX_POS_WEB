@@ -8,12 +8,9 @@
   color: var(--text-color);
   background: var(--dropdown-bg);
 }
-.business-settings h2 {
-  font-size: 20px;
-  font-weight: 700;
-  padding: 16px 20px;
-  border-bottom: var(--line);
-}
+.business-header { padding: 12px 20px; border-bottom: var(--line); }
+.business-settings h2 { font-size: 18px; font-weight: 700; }
+.business-header p { margin-top: 2px; font-size: 13px; color: var(--muted-color); }
 .business-scroll {
   flex: 1;
   min-height: 0;
@@ -23,21 +20,22 @@
 }
 .business-layout {
   display: grid;
-  grid-template-columns: clamp(270px, 28%, 350px) minmax(0, 1fr);
+  grid-template-columns: clamp(260px, 26%, 320px) minmax(0, 1fr);
   align-items: start;
-  gap: 16px;
-  padding: 16px;
+  gap: 12px;
+  padding: 12px;
+  max-width: 1400px;
 }
 .business-sidebar, .business-details, .business-settings section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 12px;
 }
 .business-settings section {
   background: var(--dropdown-bg);
   border: var(--line);
-  border-radius: 12px;
-  padding: 18px;
+  border-radius: 10px;
+  padding: 16px;
 }
 .business-settings h3, .business-settings button {
   display: flex;
@@ -45,18 +43,23 @@
   gap: 9px;
   font-weight: 600;
 }
-.business-settings h3 { font-size: 16px; }
+.business-settings h3 { font-size: 14px; }
+.business-badge { margin-left: auto; padding: 2px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.business-badge[data-tone=success] { background: var(--module-success-bg); color: var(--module-success); }
+.business-badge[data-tone=warning] { background: var(--module-warning-bg); color: var(--module-warning); }
+.business-badge[data-tone=danger] { background: var(--module-error-bg); color: var(--module-danger); }
 .business-settings svg { width: 18px; height: 18px; flex: none; }
 .business-settings h3 svg { color: var(--module-link); }
 .business-settings .business-logo {
-  text-align: left;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
   padding: 12px;
   border: 1px dashed var(--border-color);
   border-radius: 10px;
   background: var(--module-field);
   color: var(--module-link);
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 .business-logo img, .business-logo svg {
   width: 60px;
@@ -77,7 +80,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 15px 18px;
+  gap: 12px 14px;
 }
 .business-field {
   display: grid;
@@ -91,7 +94,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 38px;
   padding: 0 12px;
   background: var(--input-bg);
   border: 1px solid var(--border-color);
@@ -126,7 +129,7 @@
   color: var(--module-link);
 }
 .business-actions .business-delete { color: var(--module-danger); margin-right: auto; border-color: transparent; }
-.business-actions .business-update { background: var(--action); color: white; }
+.business-actions .business-update { background: var(--blue); color: white; }
 .business-settings button:enabled { cursor: pointer; }
 .business-settings button:enabled:hover { border-color: currentColor; }
 .business-settings button:disabled { opacity: .65; cursor: wait; }
@@ -143,7 +146,8 @@
   .business-sidebar section:first-child label:last-child { grid-column: 1 / -1; }
 }
 @container (max-width: 580px) {
-  .business-settings h2 { padding: 12px 14px; font-size: 18px; }
+  .business-header { padding: 10px 14px; }
+  .business-header p { display: none; }
   .business-layout { padding: 10px; gap: 10px; }
   .business-details, .business-fields, .business-settings section { gap: 12px; }
   .business-fields, .business-sidebar section { grid-template-columns: minmax(0, 1fr); }

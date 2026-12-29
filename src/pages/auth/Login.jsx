@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isRestaurantAccount, RESTAURANT_ACCOUNT_MESSAGE } from '../../utils/restaurantAccount'
 import { useStore } from 'react-redux'
 import { LogIn, UserPlus, LockKeyhole, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
@@ -111,8 +112,15 @@ export default function Login() {
     setBusy(true)
     setNotice(null)
     try {
-      const result = await postMethod(api.zenxposLogin, params)
+      // The server refuses restaurant accounts in the retail app.
+      const result = await postMethod(api.zenxposLogin, { ...params, app: 'retail' })
       const user = result?.data?.user
+      if (result?.success && isRestaurantAccount(user)) {
+        // A server without the app check signed the account in: end that session here.
+        if (user.token)
+          await postMethod(api.zenxposLogout, {}, { headers: { Authorization: `Bearer ${user.token}` } }).catch(() => undefined)
+        return showLoginErrorInline(RESTAURANT_ACCOUNT_MESSAGE)
+      }
       if (result?.data?.code === 'SESSION_ACTIVE_ELSEWHERE') return setNotice({ ...result.data, params })
       if (!result?.success || !user?.token?.trim()) return showLoginErrorInline(result?.errors || result?.message)
       await finishLogin(user)

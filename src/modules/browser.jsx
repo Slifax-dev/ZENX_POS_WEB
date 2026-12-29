@@ -30,7 +30,9 @@ export const HelperModule = () => api
 export const Navigation = createContext(null)
 export const useNavigation = () => useContext(Navigation)
 export const useRoute = () => useNavigation().route
-export const useFocusEffect = useEffect
+// A browser screen is focused while it is mounted. As on the app, the effect runs again only when the
+// callback changes: without the dependency it ran after every render and reloaded data without end.
+export const useFocusEffect = (effect) => useEffect(effect, [effect])
 export const usePlanAccess = () => useNavigation().plan
 export const useSafeAreaInsets = () => ({
   top: 0,
@@ -341,22 +343,6 @@ export async function launchImageLibrary(_, done) {
         }
       : { didCancel: true }
   )
-}
-export function SubscriptionRenewalModal({ visible, onClose }) {
-  const nav = useNavigation()
-  return visible ? (
-    <Dialog close={onClose}>
-      <button
-        className="retail-primary"
-        onClick={() => {
-          onClose()
-          nav.open('Renew subscription')
-        }}
-      >
-        Renew subscription
-      </button>
-    </Dialog>
-  ) : null
 }
 export function AiButton({ onRun }) {
   const enabled = useAiEnabled()

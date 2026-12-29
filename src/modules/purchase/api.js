@@ -48,6 +48,15 @@ export const PURCHASE = {
   payments: 'api/purchase/payments',
   payment: id => `api/purchase/payments/${id}`,
   paymentAction: (id, action) => `api/purchase/payments/${id}/${action}`,
+  // RiskEdge Invoice Vision (zenx-pos-backend/routes/riskedge/router.ts)
+  invoiceVisionLaunch: 'api/integrations/riskedge/launch',
+  invoiceVisionRequest: 'api/integrations/riskedge/request',
+  imports: 'api/purchase/imports',
+  invoiceVisionTopup: 'api/purchase/invoice-vision/topup',
+  invoiceVisionVerify: 'api/purchase/invoice-vision/verify',
+  invoiceVisionWallet: 'api/purchase/invoice-vision/wallet',
+  import: id => `api/purchase/imports/${id}`,
+  importAction: (id, action) => `api/purchase/imports/${id}/${action}`,
 };
 
 // get() resolves to the `data` of the response; post() to the whole body ({ message, data }).

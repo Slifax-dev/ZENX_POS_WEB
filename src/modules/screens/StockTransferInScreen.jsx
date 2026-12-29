@@ -9,7 +9,7 @@ import {
   FlatList,
   Platform,
   Modal,
-  Alert,
+  Alert as NativeAlert,
   ActivityIndicator,
   ScrollView,
 } from '../native';
@@ -38,6 +38,11 @@ import { fmtNum, fmtInt } from '../utils/formatNumber';
 
 // ✅ API helper
 import {HelperModule} from '../browser'
+import { stockAlert } from '../utils/stockFeedback'
+
+const Alert = {
+  alert: (...args) => stockAlert(NativeAlert, ...args),
+}
 import ApiServices from '../../api/apiServices'
 
 const PAGE_SIZE = 10;
@@ -583,30 +588,31 @@ export default function StockTransferInScreen() {
 
     return (
       <View style={styles.tableRow}>
-        <Text style={[styles.rowText, { width: '8%' }]}>{sno}</Text>
-        <Text style={[styles.rowText, { width: '22%' }]}>
+        <Text style={[styles.rowText, { width: '7%' }]}>{sno}</Text>
+        <Text style={[styles.rowText, { width: '19%' }]}>
           TI-{String(item.transferInNumber).padStart(4, '0')}
         </Text>
         <Text style={[styles.rowText, { width: '14%' }]}>
           {item.transferInDate}
         </Text>
-        <Text style={[styles.rowText, { width: '22%' }]}>
+        <Text style={[styles.rowText, { width: '20%' }]}>
           {item.receivedFrom}
         </Text>
         <Text style={[styles.rowText, { width: '12%' }]}>{item.userName}</Text>
 
-        <Text
-          style={[
-            styles.rowText,
-            {
-              width: '10%',
-              color: isActive ? 'var(--module-success)' : 'var(--module-danger)',
-              fontFamily: Fonts.FigtreeSemiBold,
-            },
-          ]}
-        >
-          {isActive ? 'Y' : 'N'}
-        </Text>
+        <View style={{ width: '10%', alignItems: 'center' }}>
+          <View style={[styles.statusBadge, isActive ? styles.statusActive : styles.statusInactive]}>
+            <View style={[styles.statusDot, isActive ? styles.statusActiveDot : styles.statusInactiveDot]} />
+            <Text
+              style={[
+                styles.statusText,
+                isActive ? styles.statusActiveText : styles.statusInactiveText,
+              ]}
+            >
+              {isActive ? 'Active' : 'Inactive'}
+            </Text>
+          </View>
+        </View>
 
         <View
           style={{
@@ -849,17 +855,17 @@ export default function StockTransferInScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
           <View style={{ width: '100%', minWidth: rS(760), flex: 1 }}>
           <View style={styles.tableHeader}>
-            <Text style={[styles.headerText, { width: '8%' }]}>S.No</Text>
-            <Text style={[styles.headerText, { width: '22%' }]}>
+            <Text style={[styles.headerText, { width: '7%' }]}>S.No</Text>
+            <Text style={[styles.headerText, { width: '19%' }]}>
               Transfer-In No.
             </Text>
             <Text style={[styles.headerText, { width: '14%' }]}>Date</Text>
-            <Text style={[styles.headerText, { width: '22%' }]}>
+            <Text style={[styles.headerText, { width: '20%' }]}>
               Received From
             </Text>
             <Text style={[styles.headerText, { width: '12%' }]}>User</Text>
             <Text style={[styles.headerText, { width: '10%' }]}>Status</Text>
-            <Text style={[styles.headerText, { width: '12%' }]}>Actions</Text>
+            <Text style={[styles.headerText, { width: '18%' }]}>Actions</Text>
           </View>
 
           {loading ? (
@@ -1022,7 +1028,8 @@ const styles = StyleSheet.create({
 
   newCategoryTouchable: {
     flexDirection: 'row',
-    borderColor: 'var(--blue)',
+    backgroundColor: 'var(--master-primary, var(--blue))',
+    borderColor: 'var(--master-primary, var(--blue))',
     borderWidth: 1,
     borderRadius: 8,
     height: rV(36),
@@ -1034,7 +1041,7 @@ const styles = StyleSheet.create({
     marginLeft: rS(4),
     fontSize: 14,
     fontFamily: Fonts.FigtreeMedium,
-    color: 'var(--module-link)',
+    color: '#fff',
   },
 
   filterMainContainer: {
@@ -1191,6 +1198,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'var(--master-border, var(--border-color))',
   },
   rowActionButton: { minWidth: 40, minHeight: 40, justifyContent: 'center', alignItems: 'center' },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
+  statusActive: { backgroundColor: 'var(--master-active-bg)' },
+  statusInactive: { backgroundColor: 'var(--master-inactive-bg)' },
+  statusDot: { width: 7, height: 7, borderRadius: 999 },
+  statusActiveDot: { backgroundColor: 'var(--master-active-text)' },
+  statusInactiveDot: { backgroundColor: 'var(--master-inactive-text)' },
+  statusText: { fontSize: 12, fontFamily: Fonts.FigtreeSemiBold },
+  statusActiveText: { color: 'var(--master-active-text)' },
+  statusInactiveText: { color: 'var(--master-inactive-text)' },
 
   rowText: {
     fontSize: 14,

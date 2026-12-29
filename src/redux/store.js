@@ -2,6 +2,7 @@ import { rememberScreen, takeScreen } from '../utils/resume'
 import { configureStore } from '@reduxjs/toolkit'
 import { toast } from 'sonner'
 import api from '../api/apiServices.js'
+import { isRestaurantAccount, RESTAURANT_ACCOUNT_MESSAGE } from '../utils/restaurantAccount.js'
 import { getMethod, postMethod, sessionEvents, setAuthToken } from '../api/axiosInstance.js'
 import auth, { startRestore, setUser, clearUser, requireRenewal } from './authSlice.js'
 import roleAccess, { clearBillingAccessRole, setRoleFeatures, setBillingAccessRole } from './roleAccessSlice.js'
@@ -93,6 +94,13 @@ export async function restoreSession() {
   try {
     const response = await getMethod(api.zenxposGetPermissions)
     if (!pending()) return
+    // Restaurant accounts signed in before the retail app refused them.
+    if (isRestaurantAccount(response?.data?.user ?? saved)) {
+      await postMethod(api.zenxposLogout, {}).catch(() => undefined)
+      expire()
+      toast.error(RESTAURANT_ACCOUNT_MESSAGE)
+      return
+    }
     if (response?.success && response.data?.user) {
       store.dispatch(setUser({ user: { ...saved, ...response.data.user, permissions: response.data.user.permissions || [] }, token }))
     } else expire()

@@ -29,6 +29,7 @@ import {  rS, rV, rMS  } from '../browser'
 import {HelperModule} from '../browser'
 import useReportVariants from '../hooks/useReportVariants';
 import { reportColumns } from '../utils/reportColumns';
+import { periodOf, periodOptions, periods } from '../utils/periods';
 import {
   buildPaymentCrossTab,
   displayReportRows,
@@ -242,6 +243,12 @@ export default function DataReportScreen({ kind }) {
       ...(key === 'itemCode' ? { variantId: null, itemName: '' } : {}),
       ...(key === 'categoryId' ? { subCategoryId: null } : {}),
     }));
+
+  // A ready period fills both dates; Search then runs the report as before.
+  const choosePeriod = label => {
+    const range = periods().find(item => item.label === label);
+    if (range) setDraft(previous => ({ ...previous, fromDate: range.fromDate, toDate: range.toDate }));
+  };
 
   // ==================================================
   // FETCH REPORT
@@ -762,6 +769,7 @@ export default function DataReportScreen({ kind }) {
             </>
           ) : (
             <>
+              <Select label="Period" value={periodOf(draft.fromDate, draft.toDate)} options={periodOptions()} onChange={choosePeriod} disabled={loading || exporting} />
               {dateField('fromDate', 'From Date')}
               {dateField('toDate', 'To Date')}
             </>

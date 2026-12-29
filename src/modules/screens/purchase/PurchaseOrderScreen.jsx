@@ -6,7 +6,7 @@ import { Icon } from '../../browser'
 import { basicCostOf, costPriceOf, daysBefore, editLine, lineExtras, lineValue, money, PURCHASE, qty, round2, STATUS, sumValues, todayText, toNumber, unitsOf, useIsAdmin, usePurchaseApi, useStore } from '../../purchase/api';
 import { discViewColumn, inputColumn, productColumn, qtyColumn, qtyViewColumn, rateColumn, removeColumn } from '../../purchase/lineColumns';
 import { purchaseOrderHtml, sharePdf } from '../../purchase/documents';
-import { backFromView, Badge, Btn, C, Card, CellInput, Choice, DateField, Field, Info, purchaseListStyles as listStyles, PurchaseProductEntry, PurchaseViewSection, purchaseViewStyles as orderViewStyles, ReasonModal, Screen, Select, styles, supplierGstinColumn, Table, toastError, toastOk, Toolbar, Totals, useSupplierOptions, usePurchaseBack, useCanOpen, usePurchaseEntryFocus } from '../../purchase/ui';
+import { backFromView, Badge, Btn, C, Card, CellInput, Choice, DateField, Empty, Field, FormHeader, Info, LinesSummary, purchaseListStyles as listStyles, PurchaseProductEntry, PurchaseViewSection, purchaseViewStyles as orderViewStyles, ReasonModal, Screen, Select, styles, supplierGstinColumn, Table, toastError, toastOk, Toolbar, Totals, useSupplierOptions, usePurchaseBack, useCanOpen, usePurchaseEntryFocus } from '../../purchase/ui';
 import { AiButton } from '../../browser'
 import { useAiApi, useAiEnabled } from '../../ai/api';
 
@@ -44,7 +44,7 @@ function OrderList({ initialStatus, onOpen, onNew, onAuto }) {
         statuses={STATUSES} status={status} onStatus={value => setStatus(value)}
         extra={<>
           <Select value={supplierId} options={supplierOptions} placeholder="All suppliers" allowClear onChange={setSupplierId} style={listStyles.supplierFilter} />
-          <Btn label="Auto PO" icon="auto-fix" kind="secondary" onPress={onAuto} />
+          {onAuto ? <Btn label="Auto PO" icon="auto-fix" kind="secondary" onPress={onAuto} /> : null}
         </>}
         onNew={onNew} newLabel="New PO" />
       <View style={listStyles.table}>
@@ -165,55 +165,42 @@ function OrderEditor({ order, onDone, onCancel }) {
     } catch (error) { toastError('Purchase order', error, 'Could not save.'); }
     finally { setBusy(''); setAmending(false); }
   }
+  const units = lines.reduce((sum, line) => sum + toNumber(line.qty), 0);
+  const editing = editingCell || editingEntry;
   return (
     <KeyboardAvoidingView style={editorStyles.editor} behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       onTouchEnd={() => changeEditableRow(null)}>
       <View style={editorStyles.content}>
-        <View style={[editorStyles.details, (editingCell || editingEntry) && editorStyles.hiddenWhileEditing]}>
-          <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}
-            onPress={() => setDetailsOpen(open => !open)} style={editorStyles.detailsToggle}>
-            <Icon name="clipboard-text-outline" size={16} color={C.primary} />
-            <View style={editorStyles.detailsHeading}>
-              <Text numberOfLines={1} style={[styles.cardTitle, editorStyles.detailsTitle, detailsSummary.length ? editorStyles.summaryTitle : null]}>
-                {detailsOpen ? detailsTitle : collapsedTitle || detailsTitle}
-              </Text>
-              {detailsSummary.length ? (
-                <View style={editorStyles.summary}>
-                  {detailsSummary.map(({ label, value }) => (
-                    <Text key={label} numberOfLines={1} style={[styles.cellSub, editorStyles.summaryText]}>
-                      <Text style={editorStyles.summaryLabel}>{label}</Text>{'  '}{value}
-                    </Text>
-                  ))}
-                </View>
-              ) : null}
+        <FormHeader title={detailsOpen ? detailsTitle : collapsedTitle || detailsTitle} summary={detailsSummary} status={order?.status}
+          expanded={detailsOpen} onToggle={() => setDetailsOpen(open => !open)} style={editing && editorStyles.hiddenWhileEditing}>
+          {amend ? <Text style={[styles.warn, { marginBottom: 10 }]}>This PO is approved. Changes are saved as a new version with your reason. Quantities cannot go below what was already received.</Text> : null}
+          <View style={editorStyles.fields}>
+            <Select label="Supplier" placeholder="Select supplier" required value={head.supplierId} options={supplierOptions}
+              selectedDetail={supplierGst}
+              onChange={pickSupplier} disabled={amend} style={[editorStyles.field, editorStyles.supplier]} triggerStyle={editorStyles.supplierTrigger} />
+            <View style={editorStyles.datePair}>
+              <DateField label="PO Date" required value={head.date} onChange={value => set('date', value)} style={editorStyles.date} />
+              <DateField label="Delivery Date" value={head.expectedDate} onChange={value => set('expectedDate', value)} allowFuture allowClear style={editorStyles.date} />
             </View>
-            {order ? <Badge status={order.status} /> : null}
-            <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
-          </TouchableOpacity>
-          {detailsOpen ? (
-            <>
-              {amend ? <Text style={[styles.warn, { marginBottom: 10 }]}>This PO is approved. Changes are saved as a new version with your reason. Quantities cannot go below what was already received.</Text> : null}
-              <View style={editorStyles.fields}>
-                <Select label="Supplier" placeholder="Select supplier" required value={head.supplierId} options={supplierOptions}
-                  selectedDetail={supplierGst}
-                  onChange={pickSupplier} disabled={amend} style={[editorStyles.field, editorStyles.supplier]} triggerStyle={editorStyles.supplierTrigger} />
-                <View style={editorStyles.datePair}>
-                  <DateField label="PO Date" required value={head.date} onChange={value => set('date', value)} style={editorStyles.date} />
-                  <DateField label="Delivery Date" value={head.expectedDate} onChange={value => set('expectedDate', value)} allowFuture allowClear style={editorStyles.date} />
-                </View>
-                <Field label="Reference" placeholder="Quotation / ref." value={head.referenceNo} onChangeText={value => set('referenceNo', value)} style={[editorStyles.field, editorStyles.reference]} maxLength={100} />
-                <Field label="Remarks" placeholder="Add a note" value={head.remarks} onChangeText={value => set('remarks', value)} multiline maxLength={2000} style={[editorStyles.field, editorStyles.remarks]} inputStyle={editorStyles.remarksInput} />
-              </View>
-            </>
-          ) : null}
-        </View>
+            <Field label="Reference" placeholder="Quotation / ref." value={head.referenceNo} onChangeText={value => set('referenceNo', value)} style={[editorStyles.field, editorStyles.reference]} maxLength={100} />
+            <Field label="Remarks" placeholder="Add a note" value={head.remarks} onChangeText={value => set('remarks', value)} multiline maxLength={2000} style={[editorStyles.field, editorStyles.remarks]} inputStyle={editorStyles.remarksInput} />
+          </View>
+        </FormHeader>
         <Card style={editorStyles.products}>
+          <View style={[editorStyles.entry, editingCell && editorStyles.hiddenWhileEditing]}>
+            <PurchaseProductEntry supplierId={head.supplierId} disabledHint="Select a supplier first" lines={lines} onInputFocusChange={setEditingEntry}
+              useNumericKeypad keypadTopInset={top + 88}
+              stagedLine={stagedLine} fields={lineFields} onPick={product => setStagedLine(blankLine(product))}
+              onClear={() => setStagedLine(null)} onAdd={addStagedLine}
+              onChange={(key, value) => setStagedLine(current => current ? editLine(current, key, value, 'qty') : current)} />
+          </View>
           <Table rows={lines} keyOf={line => line.key} numbered scrollRows scrollToNewRow onCellEditingChange={setEditingCell}
             editableRowKey={editableRowKey} onRowPress={line => changeEditableRow(line.key === editableRowKey ? null : line.key)}
-            onTouchEnd={event => event.stopPropagation()} empty="No products yet."
+            onTouchEnd={event => event.stopPropagation()}
+            empty={<Empty icon="package-variant-plus" text={head.supplierId ? 'No products yet. Search above or scan a barcode to add the first one.' : 'Select a supplier, then search above to add products.'} />}
             columns={[
-              { ...productColumn({ showVariantDetails: true, facts: line => [line.reason, line.receivedQty ? `received ${qty(line.receivedQty)}` : null] }), width: 166 },
-              { ...qtyColumn({ edit }), startRightGroup: true },
+              productColumn({ showVariantDetails: true, facts: line => [line.reason, line.receivedQty ? `received ${qty(line.receivedQty)}` : null] }),
+              qtyColumn({ edit }),
               inputColumn({ key: 'free', title: 'Free', value: line => line.freeQty, onChange: (line, value) => edit(line, 'freeQty', value), width: 56, priority: 99 }),
               rateColumn({ edit, inline: true }),
               inputColumn({ key: 'disc', title: 'Disc %', value: line => line.discountPercent, onChange: (line, value) => edit(line, 'discountPercent', value), width: 56 }),
@@ -223,19 +210,13 @@ function OrderEditor({ order, onDone, onCancel }) {
               { key: 'amount', title: 'Amount', width: 108, align: 'right', keep: true, render: (_line, index) => <Text style={styles.cellStrong}>{money(values[index].total)}</Text> },
               removeColumn(line => setLines(current => current.filter(item => item.key !== line.key)), line => !(line.receivedQty > 0)),
             ]} />
-          {lines.length && !editingCell && !editingEntry ? <>
-            <Totals compact style={orderViewStyles.totals} rows={[['Taxable Amount', totals.taxable], ['GST', totals.tax], ['Round Off', totals.roundOff], ['Net Amount', totals.net, true]]} />
-          </> : null}
+          {lines.length && !editing ? (
+            <LinesSummary count={lines.length} units={units} style={editorStyles.summary}
+              rows={[['Taxable Amount', totals.taxable], ['GST', totals.tax], ['Round Off', totals.roundOff], ['Net Amount', totals.net, true]]} />
+          ) : null}
         </Card>
-        <View style={editingCell && editorStyles.hiddenWhileEditing}>
-          <PurchaseProductEntry supplierId={head.supplierId} disabledHint="Select a supplier first" lines={lines} onInputFocusChange={setEditingEntry}
-            useNumericKeypad keypadTopInset={top + 88}
-            stagedLine={stagedLine} fields={lineFields} onPick={product => setStagedLine(blankLine(product))}
-            onClear={() => setStagedLine(null)} onAdd={addStagedLine}
-            onChange={(key, value) => setStagedLine(current => current ? editLine(current, key, value, 'qty') : current)} />
-        </View>
       </View>
-      <View style={[styles.actions, orderViewStyles.actions, (editingCell || editingEntry) && editorStyles.hiddenWhileEditing]}>
+      <View style={[styles.actions, orderViewStyles.actions, editing && editorStyles.hiddenWhileEditing]}>
         <Btn label="Cancel" kind="secondary" onPress={onCancel} />
         {amend ? <Btn label="Save amendment" icon="content-save-edit-outline" busy={!!busy} onPress={() => setAmending(true)} /> : <>
           <Btn label="Save draft" kind="secondary" icon="content-save-outline" busy={busy === 'save'} disabled={!!busy} onPress={() => save('save')} />
@@ -250,16 +231,9 @@ const editorStyles = StyleSheet.create({
   editor: { flex: 1 },
   hiddenWhileEditing: { display: 'none' },
   content: { flex: 1, minHeight: 0, paddingHorizontal: 14, paddingBottom: 4, gap: 10 },
-  products: { flex: 1, minHeight: 0, paddingTop: 0, paddingHorizontal: 0, gap: 6, borderColor: 'var(--border-color)' },
-  taxHint: { textAlign: 'right', paddingLeft: 12, paddingRight: 28 },
-  details: { paddingHorizontal: 14, paddingBottom: 6, backgroundColor: 'var(--dropdown-bg)', borderRadius: 12, borderWidth: 1, borderColor: 'var(--border-color)' },
-  detailsToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  detailsHeading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  detailsTitle: { fontSize: 14 },
-  summaryTitle: { maxWidth: '52%', flexShrink: 1 },
-  summary: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 },
-  summaryText: { minWidth: 0, flexShrink: 1, color: C.text },
-  summaryLabel: { fontSize: 13 },
+  products: { flex: 1, minHeight: 0, padding: 0, paddingBottom: 6, gap: 0, borderColor: 'var(--border-color)', overflow: 'hidden' },
+  entry: { paddingHorizontal: 12, paddingTop: 10, backgroundColor: 'var(--module-field)', borderBottomWidth: 1, borderBottomColor: 'var(--border-color)', zIndex: 2 },
+  summary: { marginTop: 0 },
   fields: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, paddingBottom: 6 },
   field: { marginBottom: 0 },
   supplier: { flexBasis: 244, flexGrow: 4, maxWidth: '100%' },
@@ -498,10 +472,12 @@ export default function PurchaseOrderScreen() {
   const params = route.params || {};
   const [view, setView] = useState({ mode: 'list' });
   const [listKey, setListKey] = useState(0);
+  // New and Auto PO both create orders, so both need Add on this screen.
+  const canAdd = useCanOpen()('PurchaseOrderScreen', 'add');
   // Opening from the dashboard or another screen (params carry a fresh `at`).
   useEffect(() => {
-    if (params.open === 'new') setView({ mode: 'edit', order: null });
-    else if (params.open === 'auto') setView({ mode: 'auto', method: params.method });
+    if (params.open === 'new' && canAdd) setView({ mode: 'edit', order: null });
+    else if (params.open === 'auto' && canAdd) setView({ mode: 'auto', method: params.method });
     else if (params.openId) setView({ mode: 'view', id: params.openId });
     else setView({ mode: 'list' });
   }, [params.at]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -509,8 +485,8 @@ export default function PurchaseOrderScreen() {
   usePurchaseBack(useCallback(() => backFromView(view.mode, toList), [view.mode, toList]));
   const title = view.mode === 'edit' && !view.order ? 'New Purchase Order' : ({ list: 'Purchase Orders', edit: 'Purchase Order', view: 'Purchase Order', auto: 'Auto Purchase Order' })[view.mode];
   return (
-    <Screen title={title} subtitle={view.mode === 'list' ? 'Order goods from suppliers; approved POs are received on a GRN' : undefined} right={view.mode === 'list' ? <AiButton feature="smartReorder" onRun={() => setView({ mode: 'auto', method: 'forecast' })} /> : undefined}>
-      {view.mode === 'list' ? <OrderList key={listKey} initialStatus={params.status} onOpen={id => setView({ mode: 'view', id })} onNew={() => setView({ mode: 'edit', order: null })} onAuto={() => setView({ mode: 'auto' })} /> : null}
+    <Screen title={title} subtitle={view.mode === 'list' ? 'Order goods from suppliers; approved POs are received on a GRN' : undefined} right={view.mode === 'list' && canAdd ? <AiButton feature="smartReorder" onRun={() => setView({ mode: 'auto', method: 'forecast' })} /> : undefined}>
+      {view.mode === 'list' ? <OrderList key={listKey} initialStatus={params.status} onOpen={id => setView({ mode: 'view', id })} onNew={() => setView({ mode: 'edit', order: null })} onAuto={canAdd ? () => setView({ mode: 'auto' }) : undefined} /> : null}
       {view.mode === 'edit' ? <OrderEditor key={view.order?.id || 'new'} order={view.order} onCancel={() => (view.order ? setView({ mode: 'view', id: view.order.id }) : toList())} onDone={id => setView({ mode: 'view', id })} /> : null}
       {view.mode === 'view' ? <OrderView key={String(view.id)} id={view.id} onBack={toList} onChanged={() => { }} onEdit={order => setView({ mode: 'edit', order })} /> : null}
       {view.mode === 'auto' ? <AutoPo initialMethod={view.method} onCancel={toList} onCreated={toList} /> : null}

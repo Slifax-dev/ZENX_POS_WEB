@@ -109,6 +109,11 @@ async function run() {
         root.unmount()
         continue
       }
+      // Purchase Reports shows the date fields only for custom dates.
+      if (page.name === 'PurchaseReportsScreen') {
+        await action('This month')
+        await action('Custom dates')
+      }
       const dates = el.querySelectorAll('input[type=date]')
       check(dates.length === (kind === 'stock' ? 1 : 2), 'Inline date fields')
       check(Boolean(dates[0].max) === (!kind || kind === 'stock'), 'Date limit')
@@ -124,6 +129,8 @@ async function run() {
         const config = reportConfig[kind]
         check(requests.at(-1)?.url===config.endpoint,'Endpoint')
         for (const select of el.querySelectorAll('.report-select > button')) {
+          // A ready period would replace the dates typed above.
+          if (select.getAttribute('aria-label') === 'Period') continue
           await click(select,'open dropdown')
           const search = select.nextElementSibling?.querySelector('input[type=search]')
           check(search && document.activeElement === search, 'Inline dropdown search')
@@ -164,7 +171,7 @@ async function run() {
       const downloads = files.length, previews = prints.length
       for(const format of ['CSV','PDF']) {
         if(kind) await action('Export')
-        await action(format)
+        await action(format === 'CSV' && !kind ? 'Excel' : format)
       }
       if(kind) check(requests.at(-1).exportAll && !requests.at(-1).itemCode,'Export filters')
       check(files.length===downloads+1 && files.at(-1).endsWith('.csv'),'CSV')

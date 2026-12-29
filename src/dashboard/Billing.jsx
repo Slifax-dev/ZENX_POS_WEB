@@ -1,7 +1,7 @@
 import './Billing.css'
 import { VariantPicker, ProductMatches } from './BillingProducts'
 import {
-  Barcode, CalendarCheck, CalendarX, RefreshCw, ArrowRight, Package, Tags, Gift, Check,
+  Barcode, CalendarCheck, CalendarX, RefreshCw, ArrowRight, Package, Tags, Gift,
   Camera,
   Search,
   ShoppingCart,
@@ -9,10 +9,7 @@ import {
   UserPlus,
   Plus,
   X,
-  Wallet,
   Banknote,
-  CreditCard,
-  Smartphone,
   ReceiptText,
 } from 'lucide-react'
 import AdditionalChargesModal from './AdditionalChargesModal'
@@ -42,7 +39,8 @@ import {
   displayDate,
   today,
 } from './operations'
-import { quote, discountBody } from './tenders'
+import { quote, discountBody, defaultMode } from './tenders'
+import { PaymentDialog } from './PaymentDialog'
 import { BillDialog } from './BillDialog'
 import { Receipt } from './Receipt'
 import { openAfterSale } from './printer'
@@ -50,8 +48,16 @@ import { getMethod } from '../api/axiosInstance'
 import { WeightDialog } from './WeightDialog'
 import { Table, Status } from './Tables'
 
+// Who last passed the day close check, and for which business date. Reopening
+// billing then stays usable while the same check runs again in the background.
+let dayCheckPassed = {}
+
 export function Billing({ pages }) {
   const navigate = useNavigate()
+  const user = useSelector((s) => s.auth?.user)
+  const businessDate = today()
+  const passedBefore =
+    dayCheckPassed.user === user && dayCheckPassed.date === businessDate
   const current = useData(api.zenxposGetDayCloseReport, {
     date: displayDate(today()),
   })
@@ -63,10 +69,20 @@ export function Billing({ pages }) {
     (q) => q.loading || q.error
   )
   const closePage = pages.find((p) => p.name === 'DayCloseScreen')
-  let gate = incomplete ? <Status query={incomplete} /> : null
+  const rechecking =
+    passedBefore && [current, yesterday, pending].every((q) => !q.error)
+  // No loading text: billing just stays locked until the check answers.
+  const checking = !!incomplete && !rechecking
+  let gate = checking && incomplete.error ? <Status query={incomplete} /> : null
   const todayClosed = closed(current.data?.dayClosed)
   const dates = pending.data?.pendingDates ?? []
-  if (!incomplete && (todayClosed || !closed(yesterday.data?.dayClosed) || dates.length)) {
+  const dayOpen =
+    !todayClosed && closed(yesterday.data?.dayClosed) && !dates.length
+  useEffect(() => {
+    if (incomplete) return
+    dayCheckPassed = dayOpen ? { user, date: businessDate } : {}
+  }, [incomplete, dayOpen, user, businessDate])
+  if (!incomplete && !dayOpen) {
     const initialDate = todayClosed
       ? displayDate(today())
       : dates[0] || format(subDays(businessToday(), 1), 'dd-MM-yyyy')
@@ -105,7 +121,7 @@ export function Billing({ pages }) {
   }
   return (
     <>
-      <Sale blocked={!!gate} canCreate={pages.some((p) => p.name === 'CustomerScreen')} />
+      <Sale blocked={checking || !!gate} canCreate={pages.some((p) => p.name === 'CustomerScreen')} />
       {gate}
     </>
   )
@@ -179,17 +195,12 @@ function Sale({ canCreate, blocked }) {
   }
   const [dialog, show] = useState('')
   const [info, inspect] = useState(null)
-  const [parts, split] = useState([])
-  const [tender, pay] = useState('')
   const [editingCharge, setEditingCharge] = useState(false)
   const [charge, setCharge] = useState('')
   function resetPayment() {
     setReviewing(false)
     setEditingCharge(false)
-    split([])
-    pay('')
     setCharge('')
-    setPayment(null)
   }
   function reset() {
     select(null)
@@ -260,7 +271,8 @@ function Sale({ canCreate, blocked }) {
   }, [customerTerm])
   const [smId, setSm] = useState('')
   const [search, setSearch] = useState('')
-  const [payment, setPayment] = useState(null)
+  // Row highlighted with the up and down arrow keys in the item search list.
+  const [match, setMatch] = useState(-1)
   const [receipt, setReceipt] = useState(null)
   const [cleanup, setCleanup] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -322,8 +334,6 @@ function Sale({ canCreate, blocked }) {
     )
   }
   const methods = modes.data?.paymentModes || []
-  const preferred = payment ?? String(settings.data?.paymentModeId ?? '')
-  const mode = methods.find((m) => String(idOf(m)) === preferred)
   const subtotal =
     d.subTotal != null
       ? Number(d.subTotal)
@@ -333,27 +343,13 @@ function Sale({ canCreate, blocked }) {
       live.reduce((sum, r) => sum + Number(r.discountAmount || 0), 0)
   )
   const base = Number((subtotal - discount + Number(charge)).toFixed(2))
-  const extra = parts.map((p) => ({
-    ...p,
-    mode: methods.find((m) => String(idOf(m)) === p.id),
-  }))
-  const {
-    round,
-    total,
-    payments,
-    due,
-    change: cashChange,
-    error,
-  } = quote(base, mode, extra, tender)
+  const { round, total } = quote(base, defaultMode(methods), [], '')
   const invalid =
-    error ||
     !/^(?:\d+)?(?:\.\d{1,2})?$/.test(charge) ||
     Number(charge) < 0 ||
     !Number.isFinite(base)
   const refresh = () => {
     setVariants(null)
-    split([])
-    pay('')
     cart.refresh()
     setSearch('')
   }
@@ -410,19 +406,17 @@ function Sale({ canCreate, blocked }) {
       smId: salesperson,
     }, !!promptQty && weight == null, r)
   }
-  function checkout() {
+  function checkout({ payments, used, total, round, change: cashChange }) {
     if (
       invalid ||
-      !mode ||
-      !Number(idOf(mode)) ||
+      !used.length ||
       !live.length ||
-      !Number.isFinite(total) ||
-      total <= 0 ||
+      !(total > 0) ||
       uncertain
     )
       return
     run(async () => {
-      for (const method of [mode, ...extra.map((p) => p.mode)]) {
+      for (const method of used) {
         const label = String(method.paymentMode)
           .toLowerCase()
           .replace(/\s/g, '')
@@ -498,7 +492,7 @@ function Sale({ canCreate, blocked }) {
         cashChange,
         number: saved?.billNo,
         total,
-        method: mode.paymentMode,
+        method: used[0].paymentMode,
         rows: live,
       })
       setSearch('')
@@ -715,6 +709,7 @@ function Sale({ canCreate, blocked }) {
         close={nextSale}
       >
         <Receipt
+          autoPrint
           config={config}
           data={receipt.data}
           date={receipt.date}
@@ -749,9 +744,10 @@ function Sale({ canCreate, blocked }) {
   return (
     <>
       {question && <ConfirmSale question={question} close={() => ask(null)} />}
-      {[cart, settings, staff, modes].map((q, i) => (
-        <Status key={i} query={q} />
-      ))}
+      {/* These load silently; only a failure is shown. */}
+      {[cart, settings, staff, modes].map((q, i) =>
+        q.error ? <Status key={i} query={q} /> : null
+      )}
       {uncertain && (
         <p role="alert">
           Sale confirmation unavailable. Check the recent orders before
@@ -776,148 +772,20 @@ function Sale({ canCreate, blocked }) {
         </SaleDialog>
       )}
       {paying && (
-        <SaleDialog
-          title="Payment Summary"
-          kind="payment"
+        <PaymentDialog
+          modes={methods}
+          base={base}
+          items={live.length}
+          qty={Number(live.reduce((a, r) => a + Number(r.qty), 0).toFixed(3))}
+          busy={busy}
+          locked={busy || uncertain || !cart.data}
+          blocked={!!invalid || !live.length || (askStaff && !smId)}
+          uncertain={uncertain}
+          confirm={checkout}
           close={() => {
             if (!busy) setPaying(false)
           }}
-        >
-          <div className="payable flex items-center justify-between gap-2 bg-(--module-selected) px-3 py-[9px] rounded-[10px] text-sm font-semibold [&_strong]:text-[21px] [&_strong]:wrap-anywhere">
-            <span>Bill amount · {live.length} {live.length === 1 ? 'item' : 'items'}</span>
-            <strong>{money(total)}</strong>
-          </div>
-          <fieldset disabled={busy || uncertain || !cart.data}>
-            <div className="payment-head">
-              <h4>Payment Method</h4>
-              <button type="button" onClick={() => { split([]); pay(''); setPayment(null) }}>Clear All</button>
-            </div>
-            <div className="mode-buttons [&_button[aria-pressed=true]]:[background:var(--action)]! [&_button[aria-pressed=true]]:text-white! grid gap-2 grid-cols-[repeat(auto-fit,minmax(110px,1fr))] [&_button]:flex [&_button]:items-center [&_button]:gap-[7px] [&_button]:justify-center [&_button]:p-2.5! [&_button]:min-h-[46px]! [&_button]:font-semibold [&_button]:wrap-anywhere">
-              {methods.map((m) => {
-                const Icon = /cash$/i.test(m.paymentMode)
-                  ? Banknote
-                  : /upi/i.test(m.paymentMode)
-                  ? Smartphone
-                  : /card/i.test(m.paymentMode)
-                  ? CreditCard
-                  : Wallet
-                return (
-                  <button
-                    key={idOf(m)}
-                    aria-pressed={m === mode}
-                    onClick={() => setPayment(String(idOf(m)))}
-                  >
-                    <Icon size={18} />
-                    {m.paymentMode}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="tools tender-form mt-2 [&_label]:flex-1 [&_label]:min-w-[100px]! [&_:is(select,input)]:min-w-0 [&_:is(select,input,.primary,b,.tools)]:w-full">
-              <label>
-                Amount tendered · {mode?.paymentMode || 'Select payment mode'}
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={tender}
-                  placeholder={due.toFixed(2)}
-                  onChange={(e) => pay(e.target.value)}
-                />
-              </label>
-              {parts.map((p, i) => {
-                const update = (value) =>
-                  split(
-                    parts.map((row, j) =>
-                      i === j ? { ...row, ...value } : row
-                    )
-                  )
-                return (
-                  <div key={i} className="tools">
-                    <label>
-                      Split mode
-                      <select
-                        value={p.id}
-                        onChange={(e) => update({ id: e.target.value })}
-                      >
-                        <option value="">Select</option>
-                        {methods.map((m) => (
-                          <option key={idOf(m)} value={idOf(m)}>
-                            {m.paymentMode}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Amount
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={p.amount}
-                        onChange={(e) => update({ amount: e.target.value })}
-                      />
-                    </label>
-                    <button
-                      onClick={() => split(parts.filter((_, j) => i !== j))}
-                    >
-                      Remove split
-                    </button>
-                  </div>
-                )
-              })}
-              <button
-                disabled={parts.length + 1 >= methods.length || !live.length}
-                onClick={() => split([...parts, { id: '', amount: '' }])}
-              >
-                Split payment
-              </button>
-              <div className="payment-summary flex items-center justify-between gap-2 flex-wrap w-full text-[13px] [&_span]:grid [&_span]:gap-[3px] [&_b]:text-base">
-                <span>
-                  Tendered{' '}
-                  <b>
-                    {money(
-                      payments.reduce((n, p) => n + Number(p.amount || 0), 0)
-                    )}
-                  </b>
-                </span>
-                <span>
-                  Due{' '}
-                  <b>
-                    {money(
-                      Math.max(0, due - Number(tender === '' ? due : tender))
-                    )}
-                  </b>
-                </span>
-                <span>
-                  Change Cash <b>{money(cashChange)}</b>
-                </span>
-              </div>
-              {invalid && (
-                <span role="alert">{error || 'Invalid charges'}</span>
-              )}
-              <div className="dialog-footer">
-                <button onClick={() => setPaying(false)}><X size={16} />Cancel</button>
-                <button
-                  className="primary"
-                  disabled={
-                    !!invalid ||
-                    !mode ||
-                    !live.length ||
-                    !(total > 0) ||
-                    (askStaff && !smId)
-                  }
-                  onClick={checkout}
-                >
-                  <Check size={16} />Confirm Payment
-                </button>
-              </div>
-            </div>
-          </fieldset>
-          {uncertain && (
-            <p role="alert">Check recent orders before retrying.</p>
-          )}
-        </SaleDialog>
+        />
       )}
       {reviewing && editingCharge && (
         <AdditionalChargesModal
@@ -1085,17 +953,32 @@ function Sale({ canCreate, blocked }) {
                   name="product"
                   autoComplete="off"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setMatch(-1)
+                  }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape') setSearch('')
+                    if (event.key === 'Escape') return setSearch('')
+                    const found = query.length >= 3 && Array.isArray(products.data) ? products.data : []
+                    if (!found.length) return
+                    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+                    if (step) {
+                      event.preventDefault()
+                      setMatch(match < 0 && step < 0 ? found.length - 1 : (match + step + found.length) % found.length)
+                    } else if (event.key === 'Enter' && found[match]) {
+                      event.preventDefault()
+                      setSearch('')
+                      add(found[match])
+                    }
                   }}
                 />
                 {query.length >= 3 && (
                   <div className="matches">
-                    <Status query={products} />
+                    {products.loading ? <p className="matches-note" role="status">Searching…</p> : <Status query={products} />}
                     {Array.isArray(products.data) && (
                       <ProductMatches
                         rows={products.data}
+                        active={match}
                         select={item => {
                           setSearch('')
                           add(item)

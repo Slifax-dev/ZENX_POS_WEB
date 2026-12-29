@@ -94,6 +94,7 @@ function Drawer({
   groups,
   current,
   switchTo,
+  purchaseOff,
   locked,
   trial,
   onClose,
@@ -277,6 +278,25 @@ function Drawer({
         })}
       </nav>
       <div className="space-y-3">
+        {purchaseOff && !current.area && (
+          <button
+            type="button"
+            className="drawer-row drawer-switch w-full text-left opacity-70"
+            aria-label="Switch to Purchase"
+            title="Switch to Purchase"
+            onClick={() => open('Purchase off')}
+          >
+            <LockKeyhole size={20} />
+            {!compact && (
+              <div>
+                Switch to Purchase
+                <p className="mt-1 text-[11px] font-normal text-[color:var(--muted-color)]">
+                  Upgrade your plan to use it
+                </p>
+              </div>
+            )}
+          </button>
+        )}
         {switchTo && (
           <Link
             to={switchTo}
@@ -469,6 +489,8 @@ export default function Workspace({ resumePath, renewal }) {
   const [collapsed, setCollapsed] = useState(false)
   const [dialog, setDialog] = useState('')
   const [renewals, setRenewals] = useState(0)
+  // Plan being bought now (upgrade or switch); null renews the current plan.
+  const [upgradePlan, setUpgradePlan] = useState(null)
   const [accessRevision, refreshAccess] = useState(0)
   const home = renewal ? '/renewal' : '/dashboard'
   useEffect(() => {
@@ -587,6 +609,8 @@ export default function Workspace({ resumePath, renewal }) {
           : purchase[0]?.items[0].path ||
             (locked && !renewal ? '/purchase-upgrade' : null)
       }
+      // Purchase switched off for the store or the role: the switch stays and explains.
+      purchaseOff={!renewal && !locked && !purchase.length}
     />
   )
   return (
@@ -651,7 +675,10 @@ export default function Workspace({ resumePath, renewal }) {
                   <Suspense fallback={<p>Loading subscription?</p>}>
                     <Subscription
                       key={renewals}
-                      renew={() => open('Renew subscription')}
+                      renew={(plan) => {
+                        setUpgradePlan(plan)
+                        open('Renew subscription')
+                      }}
                     />
                   </Suspense>
                 }
@@ -687,7 +714,7 @@ export default function Workspace({ resumePath, renewal }) {
                       open={open}
                     />
                   ) : destinationNames.includes(page.name) && !(page.area && locked) ? (
-                    <Suspense fallback={<p>Loading...</p>}>
+                    <Suspense fallback={page.name === 'BillingScreen' ? null : <p>Loading...</p>}>
                       <Destination
                         key={page.name}
                         onAccessChange={() => refreshAccess((n) => n + 1)}
@@ -755,8 +782,19 @@ export default function Workspace({ resumePath, renewal }) {
       {dialog && (
         <AccountDialog
           title={dialog}
-          close={() => setDialog('')}
-          onRenewed={() => setRenewals((n) => n + 1)}
+          close={() => {
+            setDialog('')
+            setUpgradePlan(null)
+          }}
+          upgradePlan={upgradePlan}
+          onPlans={canSubscribe ? () => {
+            setDialog('')
+            navigate('/subscription')
+          } : null}
+          onRenewed={() => {
+            setRenewals((n) => n + 1)
+            window.dispatchEvent(new Event('zenx:renewed'))
+          }}
           plan={plan}
           setPlan={setPlan}
           user={user}
