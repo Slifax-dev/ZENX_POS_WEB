@@ -376,6 +376,19 @@ function Sale({ canCreate, blocked }) {
       setStockError({ name: item.productFullName || item.productName, message })
       return
     }
+    // Barcode, search and variant picks all add through this URL.
+    if (url === api.zenxposAddProductToTemp || url === api.zenxposUpdateTempProductQty) {
+      // rows still holds the cart from before this save.
+      const before = live.find((r) => r.key === keyOf(body))
+      const adding = url === api.zenxposAddProductToTemp
+      const qty = adding ? Number((Number(before?.qty || 0) + body.qty).toFixed(3)) : body.qty
+      const name = item?.productFullName || item?.productName || before?.productFullName || before?.productName
+      if (!before) toast.success('Product added', { description: name })
+      else if (qty !== Number(before.qty))
+        toast.success(qty > Number(before.qty) ? 'Quantity increased' : 'Quantity decreased', {
+          description: (name ? name + ' · ' : '') + 'Qty ' + qty,
+        })
+    }
     if (body?.variantId) select(keyOf(body))
     if (editQty) pendingQuantity.current = keyOf(body)
     refresh()
@@ -779,6 +792,7 @@ function Sale({ canCreate, blocked }) {
       >
         <Receipt
           autoPrint
+          onPrinted={nextSale}
           config={config}
           data={receipt.data}
           date={receipt.date}
