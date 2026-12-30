@@ -404,13 +404,295 @@ dialog.products:not([open]) {
   font-weight: 600;
   margin-right: 6px;
 }
-@media (min-width: 1440px) {
-  .products #product-basic .product-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
 @media (max-width: 700px) {
   .products .control-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Add / Edit Product: the app's layout in the web theme */
+.products.product-form .product-steps {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0;
+}
+.products.product-form .product-steps button {
+  position: relative;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 4px;
+  font-size: 12px;
+  white-space: normal;
+  border: 0;
+  background: none;
+}
+/* The line joining one step circle to the next. */
+.products.product-form .product-steps button:not(:nth-last-child(-n + 2))::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 20px);
+  width: calc(100% - 40px);
+  height: 2px;
+  background: var(--border-color);
+}
+.products.product-form .product-steps button[aria-current] {
+  color: var(--module-link);
+}
+.products.product-form .product-steps button:last-child {
+  flex: none;
+  flex-direction: row;
+  align-self: center;
+}
+.products.product-form .product-heading > svg {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--module-selected);
+  transition: transform 0.15s;
+}
+.products.product-form .product-heading[aria-expanded='true'] > svg {
+  color: white;
+  background: var(--blue);
+}
+.products.product-form .product-grid.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.products.product-form .product-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.products.product-form .affix {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.products.product-form .affix :is(i, b) {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--muted-color);
+}
+.products.product-form .segmented {
+  display: flex;
+  gap: 3px;
+  min-height: 42px;
+  padding: 3px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--dropdown-bg);
+}
+.products.product-form .segmented button {
+  flex: 1;
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+}
+.products.product-form .segmented button[aria-pressed='true'] {
+  color: white;
+  background: var(--blue);
+}
+.products.product-form .image-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.products.product-form .image-choose {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  border-style: dashed;
+}
+.products.product-form .image-choose span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.products.product-form .image-preview {
+  position: relative;
+  flex: none;
+}
+.products.product-form .image-preview img {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.products.product-form .image-preview button {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: white;
+  background: var(--red);
+  border: 0;
+}
+.products.product-form .image-preview button svg {
+  width: 12px;
+  height: 12px;
+}
+.products.product-form label.product-status {
+  align-self: end;
+  min-height: 42px;
+  padding: 0 12px;
+  border: var(--line);
+  border-radius: 10px;
+}
+.products.product-form .variant-save {
+  align-self: end;
+  min-height: 42px;
+  color: white;
+  background: #0f766e;
+  border-color: #0f766e;
+}
+.products.product-form .sub-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.products.product-form .sub-heading > div {
+  border-left: 3px solid var(--blue);
+  padding-left: 8px;
+  margin-right: auto;
+}
+.products.product-form .sub-heading h3 {
+  font-weight: 600;
+}
+.products.product-form .count {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  color: white;
+  background: var(--blue);
+  font-size: 12px;
+}
+.products.product-form .variant-cards .variant-new {
+  place-content: center;
+  justify-items: center;
+  min-width: 120px;
+  border-style: dashed;
+  border-color: var(--blue);
+  color: var(--module-link);
+}
+.products.product-form .section-next {
+  display: flex;
+  justify-content: flex-end;
+}
+.products.product-form .section-next button {
+  border: 0;
+  background: none;
+  color: var(--module-link);
+}
+.products.product-form .product-progress {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  max-width: 340px;
+  margin-inline: auto;
+  text-align: center;
+}
+.products.product-form .product-progress progress {
+  accent-color: var(--green);
+}
+@media (max-width: 900px) {
+  .products.product-form .product-grid.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .products.product-form .product-steps {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .products.product-form .product-steps button {
+    justify-content: center;
+    text-align: center;
+  }
+  .products.product-form .product-steps button::after {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .products.product-form .product-grid.four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Searchable master dropdown */
+.products.product-form .combo {
+  position: relative;
+}
+.products.product-form .combo input {
+  padding-right: 36px;
+}
+.products.product-form .combo .combo-icon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 3px;
+  border: 0;
+  background: none;
+  color: var(--muted-color);
+}
+.products.product-form .combo svg.combo-icon {
+  pointer-events: none;
+}
+.products.product-form .combo-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--dropdown-bg);
+  box-shadow: var(--shadow);
+}
+.products.product-form .combo-list button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.products.product-form .combo-list button[data-at] {
+  background: var(--module-selected);
+}
+.products.product-form .combo-list button[aria-selected='true'] {
+  color: var(--module-link);
+  font-weight: 600;
+}
+.products.product-form .combo-list button.combo-add {
+  justify-content: center;
+  color: var(--module-link);
+  font-weight: 600;
+}
+.products.product-form .combo-list p {
+  padding: 8px 10px;
+  text-align: center;
+  color: var(--muted-color);
 }
