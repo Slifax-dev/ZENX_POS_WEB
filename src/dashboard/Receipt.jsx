@@ -48,8 +48,16 @@ function Code({ value }) {
     return <p role="status">{qr ? 'Unable to render QR' : 'Preparing QR…'}</p>
   return <img className="bill-qr" src={qr} alt="UPI payment QR" />
 }
-export function Receipt({ data, number, date, label, config, children, autoPrint }) {
+export function Receipt({ data, number, date, label, config, children, autoPrint, onPrinted }) {
   const ref = useRef(null)
+  // Latest callback, cleared on close so a late print cannot reset the next sale.
+  const printed = useRef(onPrinted)
+  useEffect(() => {
+    printed.current = onPrinted
+    return () => {
+      printed.current = null
+    }
+  }, [onPrinted])
   const { run, busy } = useAction()
   const user = useSelector((s) => s.auth.user)
   const { businessDetails, billDetails: d, customerDetails: c } = data
@@ -91,6 +99,7 @@ export function Receipt({ data, number, date, label, config, children, autoPrint
       // A bill that cannot be drawn (e.g. a logo from another site) prints as a page.
       await printImage(target.querySelector('.zen-receipt'), page, width).catch(() => window.print())
     else window.print()
+    printed.current?.()
   }
   async function printDirect(kind) {
     setPrinter(await pairPrinter(kind, Number(config?.hardware?.printerBaudRate) || 9600))
