@@ -86,10 +86,14 @@ export async function restoreSession() {
   if (!token || store.getState().auth.token) return
   let saved
   try { saved = JSON.parse(sessionStorage.getItem('zenxpos.user')) } catch { /* Refresh from server */ }
-  store.dispatch(startRestore(token))
+  // Show the cached session at once; the server check below runs behind the open page.
+  if (saved && !isRestaurantAccount(saved)) store.dispatch(setUser({ user: saved, token }))
+  else store.dispatch(startRestore(token))
+  const renewal = store.getState().auth.renewalRequired
+  // False once the user signed out, or a request flagged renewal, while we waited.
   const pending = () => {
     const state = store.getState().auth
-    return state.restoring && state.token === token
+    return state.token === token && state.renewalRequired === renewal
   }
   try {
     const response = await getMethod(api.zenxposGetPermissions)

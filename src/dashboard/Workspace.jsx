@@ -47,8 +47,8 @@ import { hasFeaturePermission } from '../utils/permissions'
 import { ROUTE_MAP, buildMenu, purchaseScreens } from './menu'
 import Dashboard from './Dashboard'
 import AccountDialog from './AccountDialog'
+import Destination from './Destination'
 
-const Destination = lazy(() => import('./Destination'))
 
 const About = lazy(() => import('./About'))
 const Subscription = lazy(() => import('./Subscription'))
