@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/api/:path*", "has": [{ "type": "host", "value": "retail.zenxpos.com" }], "destination": "https://retail-api.zenxpos.com/api/:path*" },
+    { "source": "/uploads/:path*", "has": [{ "type": "host", "value": "retail.zenxpos.com" }], "destination": "https://retail-api.zenxpos.com/uploads/:path*" },
     { "source": "/api/:path*", "destination": "https://staging-retail-api.zenxpos.com/api/:path*" },
     { "source": "/uploads/:path*", "destination": "https://staging-retail-api.zenxpos.com/uploads/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
